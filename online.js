@@ -4,18 +4,25 @@ import {combine,same,updateObject} from './shared.js'
 export const online=location.protocol.startsWith('http')&&location.pathname==='/labor'?JSON.parse(sessionStorage.getItem('netshift.room')):null
 if(location.pathname==='/labor'&&!online)location.replace('/')
 
-let events=[],remote=null,leaving=false,wsOpen=false,rttMs=null,pushTrigger=null,lastBackupAt=0
+let events=[],remote=null,leaving=false,wsOpen=false,rttMs=null,pushTrigger=null,lastBackupAt=0,backupPending=null
 
 function saveRoomBackup(state){
  if(!online||!state)return
  let now=Date.now()
- if(now-lastBackupAt<1200)return
+ if(now-lastBackupAt<2500)return
  lastBackupAt=now
- try{
-  localStorage.setItem('netshift.backup.'+online.code,JSON.stringify({
-   app:'NetShift',version:2,code:online.code,name:online.name,savedAt:new Date().toISOString(),state
-  }))
- }catch{}
+ backupPending=state
+ const write=()=>{
+  let st=backupPending;backupPending=null
+  if(!st)return
+  try{
+   localStorage.setItem('netshift.backup.'+online.code,JSON.stringify({
+    app:'NetShift',version:2,code:online.code,name:online.name,savedAt:new Date().toISOString(),state:st
+   }))
+  }catch{}
+ }
+ if(typeof requestIdleCallback==='function')requestIdleCallback(write,{timeout:800})
+ else setTimeout(write,0)
 }
 
 export function record(text){
@@ -150,16 +157,16 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   }else if(!syncTimer)syncTimer=setTimeout(()=>{syncTimer=0;sendSyncNow(false)},12)
  }
 
- // Ultra-low-latency 50 Hz compact pose sender over open WebSocket (zero HTTP overhead!)
+ // Ultra-low-latency 36 Hz compact pose sender over open WebSocket with zero-bufferbloat guard!
  const r3=n=>Math.round(n*1000)/1000
  function sendMotion(){
-  if(leaving||document.hidden||!ws||ws.readyState!==1)return
+  if(leaving||document.hidden||!ws||ws.readyState!==1||ws.bufferedAmount>512)return
   let pose=position()
   if(!pose)return
   let x=r3(pose.x),y=r3(pose.y),z=r3(pose.z),yaw=r3(pose.yaw),pitch=r3(pose.pitch)
   if(lastSentPose&&x===lastSentPose.x&&y===lastSentPose.y&&z===lastSentPose.z&&yaw===lastSentPose.yaw&&pitch===lastSentPose.pitch)return
   lastSentPose={x,y,z,yaw,pitch}
-  try{ws.send(JSON.stringify({type:'m',pos:{x,y,z,yaw,pitch,t:Math.round(performance.timeOrigin+performance.now())}}))}catch{}
+  try{ws.send('{"type":"m","p":['+x+','+y+','+z+','+yaw+','+pitch+','+Math.round(performance.timeOrigin+performance.now())+']}')}catch{}
  }
 
  function sendActivityAndPing(){
@@ -189,7 +196,11 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    let msg
    try{msg=JSON.parse(e.data)}catch{return}
    if(msg.type==='pong'){rttMs=Math.max(1,Math.round(performance.now()-msg.t));return}
-   if(msg.type==='m'){peerView(msg.peer);return}
+   if(msg.type==='m'){
+    if(Array.isArray(msg.p))peerView({name:msg.n,pos:{x:msg.p[0],y:msg.p[1],z:msg.p[2],yaw:msg.p[3],pitch:msg.p[4],t:msg.p[5]}})
+    else peerView(msg.peer)
+    return
+   }
    if(msg.type==='peer'){handlePeerUpdate(msg.peer);return}
    if(msg.type==='hello'){
     applyIncomingState(msg.rev,msg.state,'')
@@ -236,7 +247,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   fallbackSyncTimer=setInterval(()=>{if(!leaving&&!wsOpen)sendSyncNow(false)},500)
  }
 
- let motionTimer=setInterval(sendMotion,sampleMs)
+ let motionTimer=setInterval(sendMotion,28)
  let pingTimer=setInterval(sendActivityAndPing,2500)
  // Zero-allocation safety check: only serializes if localDirty or queued events exist!
  let dirtyTimer=setInterval(()=>{if(!leaving&&!syncing&&(localDirty||events.length))sendSyncNow(false)},1200)

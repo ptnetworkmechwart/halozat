@@ -1214,7 +1214,8 @@ function launchLaptop(id='LT1'){
  win.className='office pcWin'
  let device=consoleDevice(s,id)
  // Realistic single-device isolation: this laptop ONLY shows its own physical COM1 console!
- win.innerHTML=top('Szerverlabor   /   '+names[id]+' (Soros konzol)','pc')+'<div class="fleet"><section class="consoleCard" id="card'+id+'"></section></div><div class="note">Soros kapcsolat · 9600 8N1 &nbsp; / &nbsp; Tab · kiegészítés &nbsp; / &nbsp; ↑ ↓ · előzmények &nbsp; / &nbsp; ? · súgó &nbsp; / &nbsp; Ctrl + Z · kilépés a konfigurációból</div>'
+ let ltRoom=id==='LT4'?(isSite2(s)?'Burgundia':'Emelet'):'Szerverlabor'
+ win.innerHTML=top(ltRoom+'   /   '+names[id]+' (Soros konzol)','pc')+'<div class="fleet"><section class="consoleCard" id="card'+id+'"></section></div><div class="note">Soros kapcsolat · 9600 8N1 &nbsp; / &nbsp; Tab · kiegészítés &nbsp; / &nbsp; ↑ ↓ · előzmények &nbsp; / &nbsp; ? · súgó &nbsp; / &nbsp; Ctrl + Z · kilépés a konfigurációból</div>'
  let card=$('card'+id)
  card.innerHTML='<div class="cardHead"><b>'+names[id]+'</b> <span class="'+(device?'good':'')+'">'+(device?'●  '+device+'  ·  COM1':'○  Nincs konzolkábel bekötve')+'</span></div>'
  if(device==='SRV')return serverWin('cmd','',id)

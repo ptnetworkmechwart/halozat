@@ -267,7 +267,7 @@ let face=texture(1024,214,(g,w,h)=>{
  txt(g,'#ecffff','Cisco',894,123,36)
 })
 let barcode=texture(256,96,g=>{rect(g,'#e2e8f0',0,0,256,96);for(let i=12;i<244;i+=4)rect(g,'#1e293b',i,6,rand()*4,47);txt(g,'#0f172a','DEB • MECHWART',10,85,26,'monospace')})
-let hw,hw2,upstairsHw,activeHw,marks=[],blocks=[],blinks=[]
+let hw,hw2,upstairsHw,activeHw,r2Group,marks=[],blocks=[],blinks=[]
 function obstacle(x,z,w,d,a=0){blocks.push({x,z,w,d,a})}
 let cableColors=[0x0878e8,0x1e9bbc,0xffb019,0x075ccb,0xe75012]
 function rack(x,z,a,id,active=false){
@@ -527,17 +527,17 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
  light(f2,6,3.2,-2,0xf5f9ff,3.2,10)
  light(f2,4,3.2,3.5,0xfffbf2,2.8,9)
  // Upstairs Rack 02 (contains SW3 + EM 01-04 patch panel + vertical riser conduit to Rack 01!)
- let r2g=obj(scene,9.85,FL2,-1.2,0,-PI/2)
- upstairsHw=hardware(r2g,texture,noise,bloom)
- shadow(r2g,0,.002,0,1.6,1.8)
- box(r2g,0,1.24,0,.84,2.42,.98,black)
- for(let s of [-1,1])box(r2g,s*.41,1.25,0,.04,2.46,1.04,steel)
- box(r2g,0,2.46,0,.86,.11,1.08,steel)
- plane(r2g,0,2.35,.54,.48,.13,label('RACK 02 · EM','#1b3a6b','#ffffff',4,.50))
- box(r2g,0,2.48,.56,.78,.018,.02,ochre)
- plane(r2g,0,1.2,.50,.68,2.12,server)
+ r2Group=obj(scene,9.85,FL2,-1.2,0,-PI/2);r2Group.userData.mobile=new Map()
+ upstairsHw=hardware(r2Group,texture,noise,bloom)
+ shadow(r2Group,0,.002,0,1.6,1.8)
+ box(r2Group,0,1.24,0,.84,2.42,.98,black)
+ for(let s of [-1,1])box(r2Group,s*.41,1.25,0,.04,2.46,1.04,steel)
+ box(r2Group,0,2.46,0,.86,.11,1.08,steel)
+ plane(r2Group,0,2.35,.54,.48,.13,label('RACK 02 · EM','#1b3a6b','#ffffff',4,.50))
+ box(r2Group,0,2.48,.56,.78,.018,.02,ochre)
+ plane(r2Group,0,1.2,.50,.68,2.12,server)
  // Vertical riser conduit pipe connecting Rack 02 straight down through floor to Földszint
- cyl(scene,9.85,FL2-.1,-1.8,.055,1.2,0x475569)
+ cyl(r2Group,-.6,-.1,0,.055,1.2,0x475569)
  anchors['RACK2']={jack:[9.42,FL2+1.28,-1.2],mid:[9.36,FL2+.65,-1.2],drop:[9.24,FL2+.026,-1.2]}
  stations.push({name:'RACK 02 (EMELET)',id:'rack2',room:3,x:9.25,y:FL2+1.68,z:-1.2})
 }
@@ -1282,7 +1282,7 @@ let physicalGroups=[...pcGroups,srvDesk].map((g,j)=>{
  return {g,id,st,original:{...st},pos:g.position.clone(),rot:g.rotation.y,points,key}
 })
 let furniture=[]
-const upstairsBlocks=[{x:9.85,z:-1.2,w:1.10,d:.88},{x:9.4,z:2.2,w:.52,d:.78}]
+const upstairsBlocks=[{x:9.85,z:-1.2,w:1.10,d:.88,rack2Only:true},{x:9.65,z:.45,w:.66,d:1.06,rack2Only:true},{x:9.4,z:2.2,w:.52,d:.78}]
 const stairZone={x:-3,z:5.12,w:6.48,d:1.99}
 function refreshFurniture(placed){
  furniture=[]
@@ -1299,12 +1299,12 @@ function refreshFurniture(placed){
 }
 function touchesStation(x,z,y){
  return furniture.some(b=>Math.abs(b.y-y)<1&&inside(b,x,z))||
-        y>3&&upstairsBlocks.some(b=>inside(b,x,z))
+        y>3&&upstairsBlocks.some(b=>(!b.rack2Only||!site2Mode)&&inside(b,x,z))
 }
 function placement(gx,gz){
  const x=+gx.toFixed(2),z=+gz.toFixed(2),parts=footprint(placeKind,x,z,placeRot)
  const room=placementRoom(parts,floorY,site2Mode,schoolMode)
- const fixed=room===3?upstairsBlocks:blocks
+ const fixed=room===3?upstairsBlocks.filter(o=>!o.rack2Only||!site2Mode):blocks
  if(room<0||parts.some(b=>inside(b,pos.x,pos.z,.26)||overlaps(b,stairZone)||
    fixed.some(o=>overlaps(o,b))||
    furniture.some(o=>o.id!==placingId&&Math.abs(o.y-floorY)<1&&overlaps(o,b))||
@@ -1345,8 +1345,9 @@ function syncSandbox3D(s){
  let sb=s.kind==='sandbox'?sandboxConf(s):null,cab=cabinetState(s)
  prtGroups['PRT1'].visible=!sb||sb.hasPrt!==false
  prtGroups['PRT2'].visible=site2Mode
- lt4Group.visible=site2Mode
- // Position Rack 02, LT-04, PRT-02 dynamically in Burgundia when site2Mode is active!
+ lt4Group.visible=true
+ if(r2Group)r2Group.visible=!site2Mode
+ // Position Rack 02, LT-04, PRT-02 dynamically: Burgundia in site2Mode, 2nd Floor beside Rack 02 otherwise!
  if(site2Mode){
   anchors['RACK2']={jack:[20.05,1.35,.90],mid:[20.05,.68,.98],drop:[20.05,.058,1.04]}
   if(rack2Station)Object.assign(rack2Station,{name:'RACK 02 (BURGUNDIA)',x:20.05,y:1.72,z:.95,room:5})
@@ -1361,6 +1362,10 @@ function syncSandbox3D(s){
  }else{
   anchors['RACK2']={jack:[9.42,FL2+1.28,-1.2],mid:[9.36,FL2+.65,-1.2],drop:[9.24,FL2+.026,-1.2]}
   if(rack2Station)Object.assign(rack2Station,{name:'RACK 02 (EMELET)',x:9.25,y:FL2+1.68,z:-1.2,room:3})
+  lt4Group.position.set(9.65,FL2,.45);lt4Group.rotation.y=-PI/2;lt4Group.updateWorldMatrix(true,false)
+  let p4=(lx,ly,lz)=>lt4Group.localToWorld(new V(lx,ly,lz)).toArray()
+  anchors['LT4:COM']={jack:p4(.265,.81,-.04),mid:p4(.30,.42,-.12),drop:[p4(.30,0,-.12)[0],FL2+.026,p4(.30,0,-.12)[2]]}
+  if(lt4Station)Object.assign(lt4Station,{name:'LT-04 · EMELETI KONZOL',x:9.35,y:FL2+1.12,z:.45,room:3})
  }
  const customAnchors={}
  const site2PcPos={PC13:{x:23.78,y:.034,z:1.25,ry:0,room:5},PC14:{x:26.08,y:.034,z:1.25,ry:0,room:5}}
@@ -1573,7 +1578,7 @@ for(let [i,j] of edges){
   box(scene,x+t*(a-x),y+t*dy-.015,z+t*(c-z),dx?.024:.19,.024,dx?.19:.024,0x9caab5)
  }
 }
-for(let base of [...pcGroups,srvDesk,...Object.values(prtGroups),lt4Group,labSealNorth,labSealEast,schoolGroup,site2Group]){
+for(let base of [...pcGroups,srvDesk,...Object.values(prtGroups),lt4Group,r2Group,labSealNorth,labSealEast,schoolGroup,site2Group]){
  for(let [m,list] of base.userData.mobile){
   let inst=new T.InstancedMesh(cube,m,list.length)
   list.forEach((a,i)=>inst.setMatrixAt(i,a));base.add(inst)
@@ -1649,7 +1654,8 @@ function restore(p){
  if(collide())jump(false)
 }
 function pose(){return {...position(),y:floorY+height}}
-let partner=new T.Group(),track=poseTrack(22),legs=[],stride=0
+const makePeerTrack=()=>poseTrack(36,{adaptive:true,minDelay:30,maxDelay:95,maxExtrap:85})
+let partner=new T.Group(),track=makePeerTrack(),legs=[],stride=0,partnerSettled=true
 let head=new T.Group()
 head.position.y=1.60
 partner.add(head)
@@ -1671,27 +1677,43 @@ let badge=new T.Sprite(new T.SpriteMaterial({transparent:true}))
 badge.scale.set(1.3,.24,1);badge.position.y=2.06;partner.add(badge)
 function peerView(peer){
  if(!peer?.pos){
-  partner.visible=false;track=poseTrack(22);partner.name='';return
+  partner.visible=false;track=makePeerTrack();partner.name='';partnerSettled=true;return
  }
  let p=peer.pos
  if(partner.name!==peer.name){
-  track=poseTrack(22)
-  partner.position.set(p.x,p.y,p.z);partner.name=peer.name
+  track=makePeerTrack()
+  partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw||0;head.rotation.x=(p.pitch||0)*.7
+  partner.name=peer.name
   badge.material.map?.dispose()
   badge.material.map=texture(384,72,g=>{rect(g,'#163561',0,0,384,72);g.textAlign='center';txt(g,'white',peer.name,192,50,31)})
   badge.material.needsUpdate=true
  }
+ partnerSettled=false
  track.push(p,performance.now())
 }
 let smoothVx=0,smoothVz=0
-function peerMoving(){return track.moving()||Math.abs(legs[0].rotation.x)>.005||Math.abs(smoothVx)>.02||Math.abs(smoothVz)>.02||height>0||hand.visible&&handLift<1||phoneHand.visible&&phoneLift<1||doors.some(d=>d.open>.001&&d.open<.999)||[...animCables.values()].some(c=>c.progress!==c.target)}
+function peerMoving(){return !partnerSettled||track.moving()||Math.abs(legs[0].rotation.x)>.005||Math.abs(smoothVx)>.02||Math.abs(smoothVz)>.02||height>0||hand.visible&&handLift<1||phoneHand.visible&&phoneLift<1||doors.some(d=>d.open>.001&&d.open<.999)||[...animCables.values()].some(c=>c.progress!==c.target)}
 function update(dt,time,keys){
  let p=track.read(performance.now())
  if(p){
-  let distance=Math.hypot(partner.position.x-p.x,partner.position.z-p.z)
-  partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw
+  let ox=partner.position.x,oz=partner.position.z
+  let err=Math.hypot(p.x-ox,p.y-partner.position.y,p.z-oz)
+  if(err>2.5){
+   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw;head.rotation.x=p.pitch*.7
+  }else{
+   let k=1-Math.exp(-26*dt)
+   partner.position.x+=(p.x-ox)*k
+   partner.position.y+=(p.y-partner.position.y)*k
+   partner.position.z+=(p.z-oz)*k
+   let dy=p.yaw-partner.rotation.y
+   partner.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k
+   head.rotation.x+=(p.pitch*.7-head.rotation.x)*k
+  }
+  let remErr=Math.hypot(p.x-partner.position.x,p.y-partner.position.y,p.z-partner.position.z)
+  let remYaw=Math.abs(Math.atan2(Math.sin(p.yaw-partner.rotation.y),Math.cos(p.yaw-partner.rotation.y)))
+  partnerSettled=!track.moving()&&remErr<.003&&remYaw<.005
+  let distance=Math.hypot(partner.position.x-ox,partner.position.z-oz)
   partner.visible=Math.hypot(partner.position.x-pos.x,partner.position.y-floorY,partner.position.z-pos.z)>.37
-  head.rotation.x=p.pitch*.7
   stride+=distance*4.4
   let swing=Math.min(1,distance/Math.max(.001,dt*2.7))*Math.sin(stride)*.49
   legs[0].rotation.x+=(swing-legs[0].rotation.x)*Math.min(1,dt*24)

@@ -106,7 +106,7 @@ export function compatible(s,w){
 export function present(s,id){
  if(!id)return false
  if(/^R\d+$|^SW\d+$/.test(id))return !!s.devices[id]
- if(id==='LT4'||id==='PRT2')return isSite2(s)
+ if(id==='PRT2')return isSite2(s)
  if(isSite2(s)&&['PC15','PC16'].includes(id))return false
  if(schoolClients.includes(id)&&!isSchool(s)&&!isSite2(s))return false
  let sb=s.kind==='sandbox'?s.sandbox:null

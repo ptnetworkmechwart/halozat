@@ -100,7 +100,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let file=join(folder,code+'.json')
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
-  let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),writing:false,dirtyDisk:false}
+  let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
  }
@@ -146,28 +146,33 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   room.events.length=Math.min(120,room.events.length)
  }
 
- const inRoom=r=>[...players.values()].filter(p=>p.room===r)
+ const inRoom=r=>[...r.members]
+ const otherInRoom=(r,p)=>{for(let q of r.members)if(q!==p)return q;return null}
  const info=p=>({name:p.name,pos:p.pos,activity:p.activity})
  function peerMotion(p){
-  let peer=inRoom(p.room).find(q=>p!==q)
+  let peer=otherInRoom(p.room,p)
   return peer?.pos?{name:peer.name,pos:peer.pos}:null
  }
 
  function pushMotion(target){
-  let m=peerMotion(target)
-  if(target.ws)target.ws.send({type:'m',peer:m})
+  let peer=otherInRoom(target.room,target)
+  let pos=peer?.pos
+  if(target.ws){
+   if(pos)target.ws.send('{"type":"m","n":'+JSON.stringify(peer.name)+',"p":['+pos.x+','+pos.y+','+pos.z+','+pos.yaw+','+pos.pitch+','+pos.t+']}')
+   else target.ws.send('{"type":"m","peer":null}')
+  }
   let out=target.stream
-  if(out&&!out.destroyed&&!out.writableEnded&&!out.writableNeedDrain)out.write(JSON.stringify(m)+'\n')
+  if(out&&!out.destroyed&&!out.writableEnded&&!out.writableNeedDrain)out.write(JSON.stringify(pos?{name:peer.name,pos}:null)+'\n')
  }
  function pushPeerStatus(room){
-  for(let q of inRoom(room)){
-   let peer=inRoom(room).find(x=>x!==q)
+  for(let q of room.members){
+   let peer=otherInRoom(room,q)
    if(q.ws)q.ws.send({type:'peer',peer:peer?info(peer):null})
    pushMotion(q)
   }
  }
  function pushStateToOthers(room,sender){
-  for(let q of inRoom(room)){
+  for(let q of room.members){
    if(q===sender)continue
    if(q.ws)q.ws.send({type:'state',rev:room.rev,state:room.state})
   }
@@ -177,6 +182,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   if(!players.has(key))return
   players.delete(key)
   let r=p.room
+  r.members.delete(p)
   if(p.ws){let w=p.ws;p.ws=null;w.close()}
   p.stream?.end()
   log(r,p.name,reason)
@@ -324,7 +330,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     need(inRoom(r).length<MAX_PLAYERS,'A lobbi megtelt (2/2). Egy lobbiban legfeljebb 2 játékos lehet.',409)
     need(!inRoom(r).some(p=>p.name.toLowerCase()===name.toLowerCase()),'Foglalt név ebben a lobbiban.',409)
     let token=rand(),p={name,room:r,seen:Date.now(),activity:'Belépés',ws:null}
-    players.set(token,p);log(r,name,'Belépett')
+    players.set(token,p);r.members.add(p);log(r,name,'Belépett')
     pushPeerStatus(r)
     return send({token,name,code,label:r.label,variant:r.variant||'lab',state:r.state,rev:r.rev})
    }
@@ -374,23 +380,34 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    p.seen=Date.now()
    let ws=attachWebSocket(socket,raw=>{
     p.seen=Date.now()
-    let msg=JSON.parse(raw,validate)
-    if(msg.type==='ping'){ws.send({type:'pong',t:msg.t});return}
-    if(msg.type==='m'){
-     let pos=msg.pos
-     if(pos&&['x','y','z','yaw','pitch','t'].every(k=>Number.isFinite(pos[k]))){
-      if(!p.pos?.t||pos.t>p.pos.t){
-       p.pos={x:pos.x,y:pos.y,z:pos.z,yaw:pos.yaw,pitch:pos.pitch,t:pos.t}
-       for(let q of inRoom(r))if(q!==p)pushMotion(q)
+    // Ultra-fast hot path for high-frequency motion & ping packets (zero regex validation overhead!)
+    if(raw.startsWith('{"type":"m"')){
+     let msg=JSON.parse(raw),a=msg.p,pos=msg.pos
+     let x,y,z,yaw,pitch,t
+     if(Array.isArray(a)&&a.length===6){[x,y,z,yaw,pitch,t]=a}
+     else if(pos){({x,y,z,yaw,pitch,t}=pos)}
+     else return
+     if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)&&Number.isFinite(yaw)&&Number.isFinite(pitch)&&Number.isFinite(t)){
+      if(!p.pos?.t||t>p.pos.t){
+       p.pos={x,y,z,yaw,pitch,t}
+       let q=otherInRoom(r,p)
+       if(q)pushMotion(q)
       }
      }
      return
     }
+    if(raw.startsWith('{"type":"ping"')){
+     let msg=JSON.parse(raw)
+     if(Number.isFinite(msg.t))ws.send('{"type":"pong","t":'+msg.t+'}')
+     return
+    }
+    let msg=JSON.parse(raw,validate)
     if(msg.type==='act'){
      let act=String(msg.activity||'Terem').slice(0,80)
      if(act!==p.activity){
       p.activity=act
-      for(let q of inRoom(r))if(q!==p&&q.ws)q.ws.send({type:'peer',peer:info(p)})
+      let q=otherInRoom(r,p)
+      if(q?.ws)q.ws.send({type:'peer',peer:info(p)})
      }
      return
     }
