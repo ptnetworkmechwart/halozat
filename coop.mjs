@@ -85,7 +85,7 @@ function attachWebSocket(socket,onMessage,onClose){
  return {send,close,ping}
 }
 
-export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RENDER?'.netshift-rooms':'../.netshift-rooms'),teacher=process.env.TEACHER_KEY||rand().slice(0,12)){
+export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RENDER?'.netshift-rooms':'../.netshift-rooms'),teacher=process.env.TEACHER_KEY||'dori123'){
  mkdirSync(folder,{recursive:true,mode:0o700})
  const lobbyFile=join(folder,'_lobbies.json')
  const rooms=new Map(),players=new Map()

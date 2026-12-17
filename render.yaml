@@ -10,6 +10,6 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: TEACHER_KEY
-        generateValue: true
+        value: "dori123"
       - key: DEFAULT_LOBBIES
         value: "LAB-01:lab:Kis labor · 1. pár,LAB-02:lab:Kis labor · 2. pár,ISK-01:school:Kis iskola · 1. pár,WAN-01:site2:Két telephely · 1. pár"
