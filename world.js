@@ -140,7 +140,7 @@ let city=texture(4096,1024,(g,w,h)=>{
 let vent=texture(512,128,(g,w,h)=>{grad(g,w,h,'#cfd6de','#b5c0cb','#9aa7b5');for(let y=10;y<122;y+=12)for(let x=8;x<500;x+=36)rect(g,'#5f6b78',x,y,30,7)})
 for(let i=0;i<3;i++){
  let p=obj(scene,0,0,0,0,PI/2*i)
- box(p,0,3.68,-5.95,12,1,.18,wallLight);box(p,0,.26,-5.95,12,.52,.18,0xcbd5e1)
+ box(p,0,3.64,-5.95,12,.92,.18,wallLight);box(p,0,.26,-5.95,12,.52,.18,0xcbd5e1)
  if(i===0||i===1){
  plane(p,0,1.86,-5.91,12,2.73,city)
  for(let x=-6;x<=6;x+=1.5){
@@ -179,14 +179,14 @@ box(scene,5.95,2.66,-2.55,.26,.10,2.16,0x334155)
 {
  let r2=obj(scene,12,0,0)
  // North window wall (z = -5.95)
- box(r2,0,3.68,-5.95,12,1,.18,wallLight);box(r2,0,.26,-5.95,12,.52,.18,0xcbd5e1)
+ box(r2,0,3.64,-5.95,12,.92,.18,wallLight);box(r2,0,.26,-5.95,12,.52,.18,0xcbd5e1)
  plane(r2,0,1.86,-5.91,12,2.73,city)
  for(let x=-6;x<=6;x+=1.5){box(r2,x,1.85,-5.83,.08,2.9,.13,0xdce2e8);box(r2,x+.038,1.85,-5.755,.008,2.9,.008,silver)}
  box(r2,0,.56,-5.77,12,.07,.29,0xd5dce3);box(r2,0,.44,-5.74,12,.026,.04,navy)
  box(r2,0,.13,-5.76,12,.18,.22,0x64748b);box(r2,0,3.18,-5.77,12,.15,.25,0xd5dce3)
  // East window wall (x = +5.95 relative to 12 => world x = 17.95, z in [-6, -0.68])
  let ew2=obj(r2,5.95,0,-3.34,0,-PI/2)
- box(ew2,0,3.68,0,5.4,1,.18,wallLight);box(ew2,0,.26,0,5.4,.52,.18,0xcbd5e1)
+ box(ew2,0,3.64,0,5.4,.92,.18,wallLight);box(ew2,0,.26,0,5.4,.52,.18,0xcbd5e1)
  plane(ew2,0,1.86,.04,5.4,2.73,city)
  for(let x=-2.7;x<=2.7;x+=1.35)box(ew2,x,1.85,.12,.08,2.9,.13,0xdce2e8)
  box(ew2,0,.56,.18,5.4,.07,.29,0xd5dce3);box(ew2,0,.44,.21,5.4,.026,.04,navy)
@@ -209,9 +209,9 @@ box(scene,5.95,2.66,-2.55,.26,.10,2.16,0x334155)
 // Ground-floor ceiling split cleanly around stairwell cutout (x in [-6, -0.45], z in [4.32, 6])
 box(scene,0,3.94,-.84,12,.1,10.32,0xeef2f6)
 box(scene,2.775,3.94,5.16,6.45,.1,1.68,0xeef2f6)
-// Stairwell cutout architectural fascia closing gap between ground ceiling (y=3.94) and 2nd floor (y=4.10)
-box(scene,-2.675,4.00,4.32,4.45,.22,.08,0xe2e8f0)
-box(scene,-.45,4.00,5.16,.08,.22,1.68,0xe2e8f0)
+// Stairwell cutout architectural fascia closing gap between ground ceiling (y=3.89) and 2nd floor (y=4.10) — zero overlap!
+box(scene,-2.655,3.994,4.32,4.49,.20,.08,0xe2e8f0)
+box(scene,-.45,3.994,5.155,.08,.20,1.59,0xe2e8f0)
 for(let x=-6;x<=6;x+=.6){
  if(x<-.45)box(scene,x,3.82,-.84,.022,.08,10.32,0xcbd5e1)
  else box(scene,x,3.82,0,.022,.08,12,0xcbd5e1)
@@ -475,10 +475,10 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
 {
  let steps=18,run=4.30,dx=run/steps,dy=FL2/steps
  for(let k=0;k<steps;k++){
-  let sx=-.60-(k+.5)*dx,sy=(k+1)*dy
-  box(scene,sx,sy/2,5.14,dx+.015,sy,1.36,0x94a3b8)
-  box(scene,sx,sy+.015,5.14,dx+.03,.03,1.38,0xd5dce4)
-  box(scene,sx+dx*.38,sy+.032,5.14,.032,.006,1.34,0x475569)
+  let sx=-.60-(k+.5)*dx,top=(k+1)*dy,riserH=top-.03
+  box(scene,sx,riserH/2,5.14,dx,riserH,1.36,0x94a3b8)
+  box(scene,sx+.008,top-.015,5.14,dx+.016,.03,1.38,0xd5dce4)
+  box(scene,sx+dx*.38,top+.003,5.14,.032,.006,1.34,0x475569)
  }
  // Clean sloped stair handrail on north side (z = 4.44)
  for(let k=0;k<=6;k++){
@@ -495,14 +495,14 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
  addSlab(3,-0.84,18,10.32) // Main 2nd floor: z in [-6, 4.32], x in [-6, 12]
  addSlab(5.775,5.16,12.45,1.68) // South-East 2nd floor: z in [4.32, 6], x in [-0.45, 12]
  addSlab(-5.45,5.16,1.10,1.68) // Flat top-of-stairs landing: z in [4.32, 6], x in [-6, -4.90]
- box(scene,-5.45,FL2-.11,5.16,1.10,.22,1.68,0xd5dce4) // Solid structural underside of top landing
+ box(scene,-5.45,FL2-.116,5.16,1.10,.208,1.68,0xd5dce4) // Solid structural underside of top landing (strictly below FL2 = 4.10!)
  // Safety railing ONLY around the open stairwell drop (top landing x < -4.90 is 100% open!)
- box(scene,-2.675,FL2+.96,4.34,4.48,.048,.048,0x334155)
- box(scene,-2.675,FL2+.52,4.34,4.48,.025,.025,0x64748b)
- box(scene,-.45,FL2+.96,5.14,.048,.048,1.62,0x334155)
- box(scene,-.45,FL2+.52,5.14,.025,.025,1.62,0x64748b)
- for(let x=-4.90;x<=-.45;x+=.74)box(scene,x,FL2+.48,4.34,.034,.96,.034,0x475569)
- for(let z of [4.34,5.14,5.88])box(scene,-.45,FL2+.48,z,.034,.96,.034,0x475569)
+ box(scene,-2.675,FL2+.96,4.34,4.49,.048,.048,0x334155)
+ box(scene,-2.675,FL2+.52,4.34,4.49,.025,.025,0x64748b)
+ box(scene,-.45,FL2+.96,5.102,.048,.048,1.476,0x334155)
+ box(scene,-.45,FL2+.52,5.102,.025,.025,1.476,0x64748b)
+ for(let k=0;k<=6;k++)box(scene,-4.90+k*(4.45/6),FL2+.48,4.34,.034,.96,.034,0x475569)
+ for(let z of [5.14,5.82])box(scene,-.45,FL2+.48,z,.034,.96,.034,0x475569)
  // 2nd Floor Walls (clean, no wall signs!)
  let f2=obj(scene,0,FL2,0)
  // North window wall (z = -5.95, x in [-6, 12])
@@ -510,14 +510,16 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
  plane(f2,3,1.86,-5.91,18,2.73,city)
  for(let x=-6;x<=12;x+=1.8)box(f2,x,1.85,-5.83,.08,2.9,.13,0xdce2e8)
  box(f2,3,.56,-5.77,18,.07,.29,0xd5dce3);box(f2,3,.44,-5.74,18,.026,.04,navy)
- // West window wall (x = -5.95, z in [-6, 6])
+ // West window wall (x = -5.95, z in [-5.85, 5.85] — clean non-overlapping corners)
  let w2=obj(f2,-5.95,0,0,0,PI/2)
- box(w2,0,3.68,0,12,1,.18,wallLight);box(w2,0,.26,0,12,.52,.18,0xcbd5e1)
- plane(w2,0,1.86,.04,12,2.73,city)
- for(let x=-6;x<=6;x+=1.5)box(w2,x,1.85,.12,.08,2.9,.13,0xdce2e8)
+ box(w2,0,3.68,0,11.70,1,.18,wallLight);box(w2,0,.26,0,11.70,.52,.18,0xcbd5e1)
+ plane(w2,0,1.86,.04,11.70,2.73,city)
+ for(let x=-4.5;x<=4.5;x+=1.5)box(w2,x,1.85,.12,.08,2.9,.13,0xdce2e8)
  // East solid wall (x = 11.95, z in [-6, 6]) & South solid wall (z = 5.95, x in [-6, 12])
- box(f2,11.95,1.94,0,.21,3.88,12,wallLight);box(f2,11.83,.13,0,.04,.18,12,0x64748b);box(f2,11.82,.24,0,.03,.02,12,navy)
- box(f2,3,1.94,5.95,18,3.88,.21,wallLight);box(f2,3,.13,5.83,18,.18,.04,0x64748b);box(f2,3,.24,5.82,18,.02,.03,navy)
+ box(f2,11.95,1.94,0,.21,3.88,12,wallLight);box(f2,11.83,.13,-.02,.04,.18,11.66,0x64748b);box(f2,11.82,.24,-.02,.03,.02,11.66,navy)
+ box(f2,3,1.94,5.95,18,3.88,.21,wallLight)
+ box(f2,-5.375,.13,5.83,.95,.18,.04,0x64748b);box(f2,-5.375,.24,5.82,.95,.02,.03,navy)
+ box(f2,5.68,.13,5.83,12.26,.18,.04,0x64748b);box(f2,5.68,.24,5.82,12.26,.02,.03,navy)
  // Ceiling & daylight LED fixtures on 2nd floor
  box(f2,3,3.88,0,18,.1,12,0xeef2f6)
  for(let z=-4.5;z<=4.5;z+=3)for(let x of [-3,3,9]){box(f2,x,3.78,z,.35,.08,1.4,0x94a3b8);box(f2,x,3.73,z,.26,.02,1.3,white)}
@@ -753,7 +755,7 @@ let schoolObstacle=(x,z,w,d,floor=0)=>{schoolBlocks.push({x,z,w,d,floor})}
  for(let x=6.2;x<=17.8;x+=1.6)box(schoolGroup,x,1.85,5.83,.08,2.9,.13,0xdce2e8)
  box(schoolGroup,12,.56,5.77,12,.07,.29,0xd5dce3);box(schoolGroup,12,.44,5.74,12,.026,.04,navy)
  // East window wall (x = 17.95, z in [-0.68, 6])
- box(schoolGroup,17.95,3.68,2.66,.18,1,6.7,wallLight);box(schoolGroup,17.95,.26,2.66,.18,.52,6.7,0xcbd5e1)
+ box(schoolGroup,17.95,3.64,2.66,.18,.92,6.7,wallLight);box(schoolGroup,17.95,.26,2.66,.18,.52,6.7,0xcbd5e1)
  plane(schoolGroup,17.91,1.86,2.66,6.7,2.73,city,0,-PI/2)
  for(let z=-.4;z<=5.6;z+=1.5)box(schoolGroup,17.83,1.85,z,.13,2.9,.08,0xdce2e8)
  // Office filing cabinets along West wall (x = 6.38, north of the z=3.50 doorway)
