@@ -1,0 +1,26 @@
+#window.workshop{width:min(1120px,96vw);height:min(854px,94vh);display:flex;flex-direction:column;background:#fff;color:#1a3352;overflow:hidden}
+.workshop .top{flex:none}
+.wkTabs,.wkLegend{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wkTabs{padding:14px 22px;background:#edf2f7;border-bottom:1px solid #d5dfe9}
+.wkBody{overflow:auto;padding:20px 24px;flex:1;min-height:0;font:17px/1.35 Barlow,Arial,sans-serif}
+.workshop :is(.wkBody,.wkTabs) button,.wkBody select{padding:9px 13px;border:1px solid #c8d4e0;background:white;color:#1c3e65;font:600 16px Barlow;border-radius:6px;cursor:pointer;margin:2px 0}
+.wkBody button:disabled{opacity:.42;cursor:default}
+.workshop :is(.wkBody,.wkTabs) button.chosen,.workshop :is(.wkBody,.wkTabs) button:hover:enabled{color:white;background:#1a4274;border-color:#1a4274}
+.wkBody :is(h2,h3,p){margin:12px 0;line-height:1.28}
+.wkBody h2,.wkBody h3{font-family:Cond,sans-serif;letter-spacing:.015em}
+.wkBody h2{font-size:26px}.wkBody h3{font-size:22px}
+.wkBody small,.wkLegend{font:14px Mono;color:#486683}
+.wkLegend{gap:16px;font:600 15px Barlow}.wkLegend b:nth-child(2){color:#a76b14}
+.wkPlan{width:100%;height:auto;max-height:62vh;display:block;margin:auto;fill:#3a5774;font:600 14px Barlow}
+.wkPlan text{stroke:none}.wkPlan [data-wk]:hover circle{stroke:#f5b740;stroke-width:4}
+.wkSplit,.wkGrid,.wkLoads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.wkSplit{grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr)}
+.wkBody aside,.wkBoard{border:1px solid #d6e0ea;border-top:4px solid #ce8d24;background:#f6f9fc;padding:18px;border-radius:6px}
+.wkBody aside select{width:100%;margin:12px 0}
+.wkBoard meter{width:100%;height:18px;accent-color:#147664}
+.wkLoads{gap:0 24px}
+.wkLoads>div{display:grid;align-items:center;grid-template-columns:75px 60px 1fr 112px;gap:8px;padding:7px 0;border-bottom:1px solid #d3dee9}
+.wkBody pre{background:#102945;color:#e6f4ff;padding:18px;overflow:auto;border-radius:6px;font:15px/1.6 Mono,monospace}
+.wkNote{padding:12px;background:#fff0d6;color:#89430d;margin-bottom:12px}
+.wkBody a{color:#1b508b;font-weight:bold}
+@media(max-width:980px){.wkSplit,.wkGrid,.wkLoads{grid-template-columns:1fr}.wkBody{padding:12px}}

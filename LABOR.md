@@ -1,0 +1,222 @@
+# NetShift • Mechwart Labor
+
+## Gyorsindítás
+
+Nyisd meg a **NetShift.html** fájlt asztali Chrome-ban, WebGL 2 támogatással. Válassz a **Kis labor**, **Kis iskola** és **Két telephely** pályák közül. Az offline játékhoz a HTML-fájl elegendő. A mentés a böngésző profiljához és a megnyitott fájlhoz kötődhet. Frissítés előtt a mentésgombbal mentsd ki a haladást, majd szükség esetén töltsd vissza a fájlt az új példányban.
+
+| Billentyű | Funkció |
+| --- | --- |
+| WASD, egér | Mozgás és körülnézés |
+| E | Kijelölt eszköz használata, kábelvég csatlakoztatása vagy eszköz lerakása |
+| P, majd R | Építő és forgatás |
+| M | Topológia és kábelvizsgáló |
+| F | Munkalap |
+| T | Kézben tartott telefon |
+| Q, X | Hordozott tárgy visszarakása, kábel eltétele |
+| Esc | Nézet bezárása. A rackben megfogott kábelvég a kezedben marad. |
+
+### Kábel átvitele a rackből egy PC-hez
+
+1. Menj a rackhez, nyomj **E**-t, válassz egyenes kábelt, majd kattints egy szabad switchportra, például az **SW1 Fa0/4** aljzatra.
+2. Nyomj **Esc**-et, vagy kattints a **Vissza** gombra. Ha az Eszközök menü nyitva van, az első Esc azt zárja be. A teremben a kézben tartott csatlakozó mellett az induló port nevét is látod.
+3. Menj a PC-hez, nyomj **E**-t, és kattints a LAN-aljzatra. Az **M** gombbal ellenőrizd a kapcsolatot a térképen.
+4. Átkötéshez a rackben kattints a már foglalt portra. A másik vég a helyén marad. Mielőtt kilépsz, a **Mégse** visszaállítja az eredeti kötést. Ha már kivitted a szabad véget a terembe, a **Q** vagy az **X** elteszi a kábelt. A korábbi kötéshez ilyenkor az eredeti portra kell visszadugni.
+
+A PC-k alkalmazásai egy sorban, szűk kijelzőn két sorban jelennek meg. A tálcáról közvetlenül átválthatsz másik alkalmazásra. A rendszer csökkentett mozgás beállításával a legtöbb kísérő animáció kikapcsolható.
+
+Az építő kék előnézete szabad helyet jelez. Piros előnézetnél fordítsd el az eszközt az **R** gombbal, vagy keress másik helyet. PC esetén a széknek is kell hely. A WR1 **Portok** gombjával válthatsz a WAN-aljzat és a négy LAN-aljzat között.
+
+## Műszaki műhely
+
+A **V** billentyűvel vagy az alsó **Műhely** gombbal nyitható meg. A teremben mindkét Shift gyorsít, a szóköz ugrik. Az egyjátékos mentés a böngészőben marad, és a pozíciót is megőrzi. Az azonos böngészőprofilban használt korábbi mentést a játék betölti, ha az eredeti fájl helyén nyitod meg.
+
+### Kábelcsatornák
+
+1. Kösd be a két csatlakozót a teremben, illetve a rackben. Nyisd meg a **V → Kábelcsatornák** fület és válaszd ki a vezetéket. Az M alatti kábelvizsgálóban adott címke itt is megjelenik.
+2. Kattints az ① pontra, majd egyenként a kék csomópontokra egészen a ② pontig. Két emelet között a szaggatott felszállón haladhatsz át. Ha az első és az utolsó pont egybeesik, a közös pontra kattints.
+3. Válassz megfelelő hosszúságú kábelt, majd kattints az **Elvezetés** gombra. A mérés 40 cm szerelési tartalékot tartalmaz. A rövid vezeték állapota SHORT lesz. Ha áthelyezel egy berendezést, szükség lehet az útvonal újratervezésére.
+4. Vezess át egy másik kábelt ugyanazon a szakaszon. A **Közös szakaszok kötegelése** gomb a kijelölt vezeték összes közös szakaszára rögzítőket tesz. A kötegelők a 3D teremben is láthatók. Szakaszonként nyolc vezeték fér el.
+5. A **Kiemelés** visszaállítja a szabad kábelezést. A fizikai kihúzáshoz a portot használd.
+
+### Áramellátás
+
+A **V → Áramellátás** oldalon minden készülékhez kiválaszthatod az áramkört, kihúzhatod a tápkábelét vagy lekapcsolhatod a készüléket. A QF01 és QF02 megszakítók a kis laborban egyenként 2300 W, az iskolában és a két telephelyes pályán 3600 W felett oldanak le. Előbb csökkentsd a terhelést, utána kapcsold vissza az áramkört. A leálló switchen a linkek is megszakadnak. Két tartalék routert érdemes külön áramkörre tenni.
+
+### STP és EtherChannel
+
+Két switchen kösd össze a Gi0/1 és Gi0/2 portokat, majd csatlakoztasd a laptopokat konzolkábellel. A **V → Hálózati állapot** felületen és a konzolon is megfigyelheted az eredményt. Két független párhuzamos linken az egyik port BLK lesz. Az alábbi példa az SW1 konzoljára való.
+
+    enable
+    configure terminal
+    vlan 10
+    exit
+    spanning-tree vlan 10 root primary
+    interface range gi0/1 - 2
+    switchport mode trunk
+    channel-group 1 mode active
+    exit
+    interface port-channel 1
+    switchport trunk allowed vlan 1,10
+    end
+    show spanning-tree vlan 10
+    show etherchannel summary
+    show lacp neighbor
+
+Az SW2-n cseréld a primary szót secondary, az active szót passive értékre. A két tag közös logikai portként jelenik meg. Húzd ki az egyik kábelt, és figyeld meg a másik tagot. A P jelzi az aktív tagot, az s a felfüggesztett portot, a D a kiesett portot.
+
+A PAgP-próbához mindkét oldalon lépj vissza az interfésztartományba, töröld a korábbi beállítást a **no channel-group 1** paranccsal, majd használd az egyik oldalon a **channel-group 1 mode desirable**, a másikon a **channel-group 1 mode auto** parancsot. A **show pagp neighbor** mutatja a partnert. Két passive vagy két auto oldal nem kezdeményez. Az LACP és a PAgP egymással nem tárgyal.
+
+### HSRP és DHCP-relé
+
+A P menüben válassz két routert. Egy switchen hozz létre VLAN 10-et, a routerekhez vezető portokat állítsd trunk módba, a PC portját access VLAN 10-be. Az R1-en add ki a következő parancsokat.
+
+    enable
+    configure terminal
+    interface gi0/0
+    no shutdown
+    interface gi0/0.10
+    encapsulation dot1Q 10
+    ip address 10.1.1.1 255.255.255.0
+    standby 5 ip 10.1.1.254
+    standby 5 priority 120
+    standby 5 preempt
+    end
+    show standby brief
+
+Az R2-n a saját IP-cím legyen 10.1.1.2 és a prioritás 90. A közös virtuális cím maradjon 10.1.1.254. A PC címe lehet 10.1.1.3/24 ezzel az átjáróval. Kapcsold le az R1-et, majd kapcsold vissza. A **preempt** hatását az aktív szerep visszavételén látod. Fizikai interfészes próbához az alinterfész és az encapsulation sorokat hagyd ki, a két switchportot állítsd access VLAN 10-be.
+
+Az **ip helper-address 10.2.1.2** az alinterfészen is működik, ha ez az SRV-01 címe, a szerver mindkét irányban elérhető és van DHCP-készlete a 10.1.1.0/24 hálózathoz. A készlet átjárójának a virtuális címet add meg. Valódi tartalék útvonalhoz mindkét routeren állítsd be a szerver elérését és a relét, majd tesztelj a PC-n az **ipconfig /renew** paranccsal.
+
+## Közös labor és tanári nézet
+
+A közös laborhoz a forráscsomag és Node.js is kell. A kibontott **NetShift-forras** könyvtárban futtasd az `npm ci`, majd az `npm run build` parancsot.
+
+- Egy gépen az `npm run coop` indítja a szervert. Nyisd meg a [belépőoldalt](http://127.0.0.1:8787/). Két játékoshoz használj két külön böngészőablakot, eltérő névvel és azonos szobakóddal. A szobát a tanári oldalon kell létrehozni.
+- Két géphez az `npm run coop -- --lan` paranccsal indítsd a szervert. A második gépen a terminálban kiírt helyi hálózati címet nyisd meg. Az indítóablak maradjon nyitva. Leállításhoz nyomj Ctrl+C-t.
+- A [tanári oldalon](http://127.0.0.1:8787/tanar) az indításkor megjelenő külön kulcs szükséges. A megfigyelő nem foglal játékoshelyet. Látszik a név, az aktuális nézet, a bekötések és a konzolparancsok. A legutóbbi 100 esemény szobánként a szerver memóriájában marad az újraindításig. Valódi jelszót ne írj be.
+- A labor a szerver .netshift-rooms mappájába ment, az offline játéktól függetlenül. Ugyanazzal a kóddal folytatható. A két játékos különböző mezőkön végzett módosításai összeolvadnak. Ütközéskor a szerver korábban elfogadott állapota marad meg, és a játék figyelmeztet.
+- Kilépéshez használd a **V → Közös labor → Mentés és kilépés** gombot. Bezárt ablak után a hely 45 másodperc múlva szabadul fel. Az oldal helyi HTTP-t és szobakódot használ. Csak megbízható helyi hálózaton használd, nyilvános internetre ne tedd ki.
+
+A mozgás és a nézés iránya külön adatfolyamon frissül. A másik játékos mozgását rövid puffer simítja. Frissítéskor mindkét játékos lépjen ki, a gép gazdája indítsa újra a szervert, majd mindketten lépjetek be újra az eredeti szobakóddal.
+
+## Kábelezés és konzol
+
+A teremben nézz közvetlenül a kiválasztott eszközre. A játék legfeljebb **1,35 méter** vízszintes távolságból jelzi a célkereszthez legközelebb eső eszközt. Az **E** és az egérkattintás ugyanazt a közelséget és célzást igényli. Fali aljzatnál nézz le, a magasra szerelt AP-nál nézz fel.
+
+A rack a teljes szélességet kitölti. A jobb felső **Eszközök** menüben éred el a beépítést, a kiszerelést és az Auto-MDIX beállítást. A porttérkép, a feladatsegítség és a kábelpárok listája kikerült a rackből. A szerver soros kábelét csak az eszköznél lehet fizikailag kihúzni.
+
+A kábeldobozból vegyél ki egy vezetéket. Menj az első eszközhöz, nyomd meg az E-t, és kattints az aljzatra. A másik véget vidd a célporthoz. A laptop COM-portjáról türkiz konzolkábellel a router, a switch vagy az SRV-01 CON-portjához csatlakozhatsz. A szerver soros konzolján a services, leases és netstat parancsokat próbáld ki. A szerver LAN-portja külön Ethernet-kábelt igényel.
+
+Az **M → Kábelvizsgáló** nézet a passzív aljzatokon át is követi az összeköttetést. Az E5 az A13-hoz tartozik. Ha az egyik oldal hiányzik, piros jelzés mutatja a nyitott végpontot. Adj egyedi címkét a kábelnek, például EM-PC09. Az UP működő fizikai kapcsolatot jelez. A helyes VLAN-t, átjárót és DNS-t külön kell ellenőrizned.
+
+A két rackben egyenként öt eszköz fér el. Összesen legfeljebb tíz router és switch lehet a laborban, ezen belül hat router és nyolc switch a típusonkénti korlát. A kis laborban 12, az iskolában 16, a két telephelyes pályán 14 munkaállomás fér el, mellettük egy szerver, egy vezeték nélküli router és két AP. A kiválasztott PC és a szerver áthelyezéséhez előbb húzd ki a kábeleket. Az egyedileg elhelyezett routerek és switchek a megfelelő emelet rackjéhez tartoznak. Az eszközszám csökkentése eltávolítja a kivett eszközök vezetékeit is.
+
+### Parancsok és gyorsbillentyűk
+
+A laptop konzolján a **?** az adott módhoz ad súgót. A **Tab** kiegészíti az egyértelmű parancsot. A **Ctrl+Z** visszatér a privilegizált módba. A rackben a Ctrl+Z a kábelezés visszavonása.
+
+Az alábbi példával egyszerre állíthatsz be több trunk portot egy switchen. Üres laborban próbáld ki, mert a VLAN-listát az összes kijelölt porton módosítja.
+
+    enable
+    configure terminal
+    vlan 10,20-22,30
+    interface range fa0/1-4, fa0/8, gi0/1-2
+    switchport mode trunk
+    switchport trunk allowed vlan 10,20-22
+    switchport trunk allowed vlan add 30
+    switchport trunk allowed vlan remove 21
+    do show interfaces fa0/1 switchport
+    end
+    show running-config | section interface FastEthernet0/1
+    show interfaces description
+    show vlan id 10
+
+Az engedélyezett lista most `10,20,22,30`. A `default interface range fa0/1-4, fa0/8, gi0/1-2` konfigurációs módban visszaállítja a kijelölt portok alapértékeit. A `copy running-config startup-config` után Enterrel fogadd el az alapértelmezett fájlnevet.
+
+A routeren a `show ip route static`, a `show ip dhcp binding`, a `show ip nat translations`, a `show access-lists` és a `show ipv6 interface brief` segít ellenőrizni a beállításokat. A `show` kimenetén az `include`, `exclude`, `begin` és `section` egyszerű szövegszűrők használhatók.
+
+## Gyakorlat két routerrel
+
+A PC és az R1 Gi0/0, az R1 Gi0/1 és az R2 Gi0/1, illetve az R2 Gi0/0 és a szerver közötti közvetlen Ethernet-kapcsolatokhoz válassz keresztkábelt. Két laptopról külön konzollal állítsd be a routereket.
+
+### R1
+
+    enable
+    configure terminal
+    interface gi0/0
+    ip address 10.0.1.1 255.255.255.0
+    ip helper-address 10.0.2.10
+    no shutdown
+    exit
+    interface gi0/1
+    ip address 10.0.12.1 255.255.255.252
+    no shutdown
+    exit
+    ip route 10.0.2.0 255.255.255.0 10.0.12.2
+    end
+    show ip route
+
+### R2
+
+    enable
+    configure terminal
+    interface gi0/0
+    ip address 10.0.2.1 255.255.255.0
+    no shutdown
+    exit
+    interface gi0/1
+    ip address 10.0.12.2 255.255.255.252
+    no shutdown
+    exit
+    ip route 10.0.1.0 255.255.255.0 10.0.12.1
+    end
+    show ip route
+
+### SRV-01 és PC
+
+A szerver címe 10.0.2.10, a maszk 255.255.255.0, az átjáró 10.0.2.1 legyen. Kapcsold be a DHCP-t, és adj hozzá készletet a 10.0.1.0/24 hálózathoz. Az első cím 10.0.1.50, az utolsó 10.0.1.60, az átjáró 10.0.1.1, a DNS 10.0.2.10 legyen. Kapcsold be a HTTP-t és a DNS-t. Hozz létre A rekordot az iskola.lan névvel és a 10.0.2.10 címmel.
+
+A munkaállomáson futtasd a következő parancsokat.
+
+    ipconfig /renew
+    tracert 10.0.2.10
+    nslookup iskola.lan
+    curl http://iskola.lan
+
+Az ellenpróbához töröld az R2 visszaútját a no ip route 10.0.1.0 255.255.255.0 10.0.12.1 paranccsal konfigurációs módban. A webpróbának és az új DHCP-kérésnek is meg kell hiúsulnia. Állítsd vissza az útvonalat, majd ismételd meg a tesztet.
+
+### Tartalék útvonal kipróbálása
+
+Az előző gyakorlat Ethernet-kapcsolata mellé kösd össze az R1 és R2 Se0/0/0 portját soros kábellel. Az R1 legyen a DCE vég. Az R1 konfigurációs módjában add ki az alábbiakat.
+
+    interface serial 0/0/0
+    ip address 10.0.13.1 255.255.255.252
+    clock rate 64000
+    no shutdown
+    exit
+    ip route 10.0.2.0 255.255.255.0 serial 0/0/0 120
+    end
+
+Az R2-n a soros cím legyen **10.0.13.2**, a maszk maradjon azonos. Használd a `no shutdown` parancsot, a DTE végen hagyd el a `clock rate` sort. Kilépés után globális konfigurációs módban állítsd be a visszautat az `ip route 10.0.1.0 255.255.255.0 serial 0/0/0 120` paranccsal.
+
+Az R1-en állítsd le a Gi0/1 interfészt a `shutdown` paranccsal. A `do show ip route static` kimenetében most a soros útnak kell látszania 120-as adminisztratív távolsággal. A PC-n próbáld ki a `tracert -d 10.0.2.10` és a `ping -4 -n 2 -l 40 10.0.2.10` parancsot. Az R1 Gi0/1 portján a `no shutdown` állítja vissza az elsődleges kapcsolatot.
+
+## A modell határai
+
+A labor a hálózatot helyben szimulálja. Egy PC-hez egy aktív IP-konfiguráció tartozik. Aktív Wi-Fi esetén ezt a kapcsolatot használja, különben az Ethernetet. A statikus IPv4-útvonalaknál megadhatsz következő ugrást, kilépő interfészt és tartalék útvonalat. A modell az aktív útvonalak közül a leghosszabb illeszkedő előtagot, majd az alacsonyabb adminisztratív távolságot részesíti előnyben. Azonos értékeknél egy utat követ. Az internetkapcsolat az R1 Gi0/1 portjához tartozó szimulált szolgáltatót használja. A számozott standard ACL-ek a NAT-címfordítást szabályozzák. Az IPv6 a közvetlenül csatlakozó hálózatokra és az R1 szimulált külső kapcsolatára terjed ki. Teljes IOS, dinamikus útvonalválasztás, rádióterjedés, valós DHCP-időzítés és teljes csomagszintű szimuláció nincs beépítve.
+
+A kapcsolók VLAN-onként, azonnali újraszámítással választanak gyökeret. A prioritás után az eszköz azonosítója dönt. A portcsatornák logikai összefogást és tagkiesést modelleznek. Az IPv4 HSRP választást, visszavételt és átjáróváltást szimulál. A modell kihagyja a protokollok időzítőit, a tényleges keretenkénti terheléselosztást és az áramtalanítás utáni IOS-újraindítást. Áramkimaradáskor a konfiguráció megmarad. A játékbeli fogyasztások becsült, rögzített értékek. A kábelhosszt az útvonaltervezővel elvezetett egyedi kábeleken ellenőrzi a játék.
+
+## Fejlesztői ellenőrzés
+
+A forrásmappában telepített Node.js és npm mellett futtathatók az alábbi parancsok. Az utolsó hat próbához telepített Chrome is kell. Az npm test elkészíti a HTML-fájlt, majd lefuttatja a hálózati, szerver- és geometriai ellenőrzéseket.
+
+    npm ci
+    npm run build
+    npm test
+    node preview.cjs play6.cjs
+    node preview.cjs check.cjs
+    node preview.cjs play7.cjs
+    node preview.cjs play8.cjs
+    node preview.cjs play9.cjs
+    node multiplayer.cjs

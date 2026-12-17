@@ -1,0 +1,299 @@
+<!doctype html><html lang="hu"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NetShift · Mechwart Labor (Single Player &amp; Co-op)</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:#163453;background:#eef3f8;font:16px/1.5 system-ui,sans-serif}
+header{background:#142f52;color:white;padding:18px 6%;border-bottom:4px solid #d59c37;display:flex;align-items:center;justify-content:space-between}
+header b{font-size:22px;letter-spacing:2px}header span{color:#f4bd55}a{color:inherit;text-decoration:none;font-weight:600}
+main{width:min(1080px,92%);margin:4vh auto}
+.card,form,article{background:white;border:1px solid #d6e0ea;border-radius:12px;padding:26px;box-shadow:0 10px 28px #152f500b}
+.joinWrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
+@media(max-width:820px){.joinWrap{grid-template-columns:1fr}}
+h1,h2,h3{margin:6px 0 12px;line-height:1.2}
+small{font-size:11.5px;font-weight:bold;letter-spacing:1.3px;color:#946019;text-transform:uppercase}
+input,select,button{display:block;width:100%;margin:6px 0 16px;font:inherit;padding:11px 13px;border:1px solid #b8cadd;border-radius:6px;color:inherit;background:white}
+button{color:white;background:#19487b;cursor:pointer;font-weight:bold;border:0;transition:background .15s}
+button:hover:not(:disabled){background:#245d98}button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:#eef3f8;color:#163453;border:1px solid #cbd5e1}button.ghost:hover:not(:disabled){background:#dce6f1}
+button.danger{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}button.danger:hover:not(:disabled){background:#dc2626;color:white}
+label{font-weight:600;display:block}p{color:#425d77;margin:8px 0}#error,.err{color:#b91c1c;font-weight:600;min-height:22px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row button,.row input,.row select{width:auto;margin:0}
+.row input{flex:1;min-width:150px}
+.pill.school{background:#ede9fe;color:#5b21b6}
+.pill.lab{background:#e2e8f0;color:#334155}
+.lobbyList{display:grid;gap:10px;margin-top:12px}
+.lobbyItem{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:2px solid #d6e0ea;border-radius:9px;background:#f8fafc;cursor:pointer;text-align:left;width:100%;margin:0;color:#163453}
+.lobbyItem:hover:not(:disabled){border-color:#19487b;background:#eff6ff}
+.lobbyItem.selected{border-color:#19487b;background:#dbeafe}
+.lobbyItem:disabled{opacity:.58;cursor:not-allowed;background:#f1f5f9}
+.lobbyItem b{font:700 17px ui-monospace,SFMono-Regular,monospace;color:#142f52;display:block}
+.lobbyItem span{font-size:13px;color:#475569;font-weight:500}
+.pill{font:700 12px ui-monospace,monospace;padding:4px 9px;border-radius:99px;white-space:nowrap}
+.pill.open{background:#dcfce7;color:#166534}
+.pill.one{background:#dbeafe;color:#1d4ed8}
+.pill.full{background:#fee2e2;color:#991b1b}
+.pill.locked{background:#fef3c7;color:#92400e}
+article{margin:16px 0}
+.cardHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}.actions button{padding:7px 12px;font-size:13px;width:auto;margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;background:#f2f6fa;padding:14px;border-radius:8px;max-height:240px;overflow:auto;font:13px ui-monospace,SFMono-Regular,monospace;margin:10px 0 0}
+strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;padding:10px 14px;border-radius:7px;margin:6px 0;font-size:14.5px}
+.createBox{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:18px;margin:16px 0 22px}
+.emptyNote{padding:18px;border:1px dashed #94a3b8;border-radius:9px;background:#f8fafc;color:#475569;text-align:center}
+.navLinks{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.soloBanner{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,#142f52,#1d497b);color:white;border-color:#142f52;margin-bottom:24px}
+.soloBanner small{color:#f4bd55}
+.soloBanner p{color:#dbe8f6;margin:6px 0 0;max-width:620px}
+.soloBtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:8px;background:#d59c37;color:#112540;font-weight:800;white-space:nowrap;transition:background .15s,transform .15s}
+.soloBtn:hover{background:#f4bd55;transform:translateY(-1px)}
+</style>
+<header><b>NET<span>SHIFT</span></b><nav class="navLinks"><a href="/single">Egyjátékos mód</a><a href="/tanar" id="link">Tanári nézet →</a></nav></header>
+<main>
+ <div id="studentView">
+  <section class="card soloBanner">
+   <div>
+    <small>EGYJÁTÉKOS MÓD &nbsp; / &nbsp; SINGLE PLAYER</small>
+    <h1 style="margin-bottom:4px">Indítás egyedül</h1>
+    <p>Kis labor, Kis iskola és Két telephely pályák önállóan, azonnali indítással, böngészős automatikus mentéssel és fájlba mentéssel.</p>
+   </div>
+   <a class="soloBtn" id="soloBtn" href="/single">▶ Indítás egyedül (Single Player) →</a>
+  </section>
+  <div class="joinWrap">
+  <form id="joinForm">
+   <small>KÖZÖS LABOR &nbsp; / &nbsp; CO-OP (MAX 2 FŐ)</small>
+   <h1>Csatlakozás lobbihoz</h1>
+   <p>Dolgozz együtt a társaddal élő szinkronizációval. Egy lobbiban legfeljebb <strong>2 fő</strong> lehet.</p>
+   <label>Játékos neve<input id="player" required maxlength="24" autocomplete="off" placeholder="Pl. Dóra"></label>
+   <label>Szobakód<input id="code" required minlength="3" maxlength="24" placeholder="Válassz a listából vagy írd be" autocomplete="off"></label>
+   <p style="font-size:13.5px">A tanár látja a neved, a tevékenységed és a laborparancsokat. A haladást a játékon belül fájlba is mentheted a saját eszközödre.</p>
+   <button id="joinBtn">Belépés a laborba →</button>
+   <div id="error" role="alert"></div>
+  </form>
+  <div class="card">
+   <small>ELÉRHETŐ TANÁRI LOBBIK &nbsp; (MAX 2 FŐ / LOBBI)</small>
+   <h2>Aktív lobbik</h2>
+   <div id="publicLobbies" class="lobbyList"><div class="emptyNote">Lobbik betöltése…</div></div>
+  </div>
+  </div>
+ </div>
+
+ <div id="teacherLogin" hidden>
+  <form id="teacherForm" style="max-width:460px;margin:4vh auto">
+   <small>MECHWART &nbsp; / &nbsp; TANÁRI VEZÉRLŐ</small>
+   <h1>Tanári belépés</h1>
+   <p>A tanári kulcs a szerver indító termináljában látható. Belépés után lobbikat hozhatsz létre, zárolhatsz és élőben követheted a párokat.</p>
+   <label>Tanári kulcs<input id="secret" type="password" required autocomplete="off"></label>
+   <button id="tLoginBtn">Belépés a tanári felületre →</button>
+   <div id="tError" class="err" role="alert"></div>
+  </form>
+ </div>
+
+ <section id="teacherDash" hidden>
+  <div class="card">
+   <small>MECHWART &nbsp; / &nbsp; TANÁRI LOBBIKEZELŐ</small>
+   <h1>Tanári vezérlőpult</h1>
+   <p id="teacherMeta">Élő frissítés · Max. 2 fő / lobbi</p>
+   <div class="createBox">
+    <h3>Új lobbi létrehozása</h3>
+    <div class="row">
+     <select id="newVariant" aria-label="Épület változat">
+      <option value="lab">Kis labor (4 helyiség)</option>
+      <option value="school">Kis iskola (7 helyiség · Titkárság, Tanári, Könyvtár)</option>
+      <option value="site2">Két telephely (Mechwart ↔ Burgundia · WAN)</option>
+     </select>
+     <input id="newCode" placeholder="Szobakód (pl. LAB-01 / ISK-01)" maxlength="24" autocomplete="off">
+     <input id="newLabel" placeholder="Megnevezés (pl. 11.B · 1. pár)" maxlength="60" autocomplete="off">
+     <button id="createLobbyBtn" type="button">+ Lobbi létrehozása</button>
+     <button id="batchLobbyBtn" type="button" class="ghost">+5 gyors lobbi</button>
+    </div>
+    <div id="createErr" class="err" style="margin-top:8px"></div>
+   </div>
+  </div>
+  <div id="teacherList"></div>
+ </section>
+</main>
+<script>
+const $=q=>document.querySelector(q),teacher=location.pathname==='/tanar'
+let teacherSecret='',pollTimer=0
+
+async function request(path,data){
+ let r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{method:'GET'})
+ let result=await r.json();if(!r.ok)throw Error(result.error||'Hiba történt.')
+ return result
+}
+function el(parent,tag,text,cls){
+ let node=document.createElement(tag)
+ if(text!==undefined)node.textContent=text
+ if(cls)node.className=cls
+ parent.append(node);return node
+}
+
+// Student public lobby list
+async function refreshPublicLobbies(){
+ if(teacher)return
+ try{
+  let list=await request('/lobbies'),box=$('#publicLobbies'),cur=$('#code').value.trim().toUpperCase()
+  box.replaceChildren()
+  if(!list.length){
+   el(box,'div','A tanár még nem hozott létre lobbit. Várd meg, amíg megnyitja a szobákat!','emptyNote')
+   return
+  }
+  for(let r of list){
+   let full=r.players>=r.maxPlayers,disabled=full||r.locked
+   let btn=document.createElement('button')
+   btn.type='button'
+   btn.className='lobbyItem'+(cur===r.code?' selected':'')
+   btn.disabled=disabled
+   let left=el(btn,'div')
+   el(left,'b',r.code)
+   el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:''))
+   let badgeCls=r.locked?'locked':full?'full':r.players===1?'one':'open'
+   let badgeTxt=r.locked?'🔒 Zárolva':full?`${r.players}/${r.maxPlayers} Megtelt`:r.players===1?`1/${r.maxPlayers} · 1 hely`:`0/${r.maxPlayers} Szabad`
+   el(btn,'span',badgeTxt,'pill '+badgeCls)
+   btn.onclick=()=>{
+    $('#code').value=r.code
+    $('#error').textContent=''
+    box.querySelectorAll('.lobbyItem').forEach(x=>x.classList.toggle('selected',x===btn))
+    if(!$('#player').value.trim())$('#player').focus()
+   }
+   box.append(btn)
+  }
+ }catch{}
+}
+
+// Teacher dashboard (create form stays static so 1.5s live refresh NEVER resets <select> or inputs!)
+let lastTeacherList=[]
+function renderTeacher(list){
+ lastTeacherList=list
+ $('#teacherMeta').textContent=`Élő frissítés · ${new Date().toLocaleTimeString('hu-HU')} · Aktív lobbik: ${list.length} · Max. 2 fő / lobbi`
+ let root=$('#teacherList')
+ let oldScrolls=new Map([...root.querySelectorAll('article[data-code]')].map(a=>[a.dataset.code,a.querySelector('pre')?.scrollTop||0]))
+ root.replaceChildren()
+
+ if(!list.length){
+  el(root,'div','Még nincs létrehozott lobbi. Válaszd ki fent a Kis labor vagy Kis iskola változatot és hozz létre egy lobbit!','emptyNote').style.marginTop='18px'
+  return
+ }
+
+ for(let r of list){
+  let card=el(root,'article');card.dataset.code=r.code
+  let topRow=el(card,'div',undefined,'cardHead')
+  let titleWrap=el(topRow,'div')
+  el(titleWrap,'small',`LOBBI   /   ${r.players.length} / ${r.maxPlayers} JÁTÉKOS`)
+  el(titleWrap,'h2',r.code+(r.label?' — '+r.label:''))
+  let badgeWrap=el(topRow,'div',undefined,'row')
+  el(badgeWrap,'span',r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor','pill '+(r.variant==='lab'?'lab':'school'))
+  let badgeCls=r.locked?'locked':r.players.length>=r.maxPlayers?'full':r.players.length===1?'one':'open'
+  let badgeTxt=r.locked?'🔒 Zárolva':r.players.length>=r.maxPlayers?'2/2 Megtelt':r.players.length===1?'1/2 Aktív':'0/2 Üres'
+  el(badgeWrap,'span',badgeTxt,'pill '+badgeCls)
+
+  el(card,'p',`${r.devices.join(' · ')}   /   ${r.cables} kábel   /   ${r.rev}. verzió`)
+
+  let acts=el(card,'div',undefined,'actions')
+  let lockBtn=el(acts,'button',r.locked?'🔓 Megnyitás':'🔒 Zárolás','ghost')
+  lockBtn.onclick=async()=>{
+   let res=await request('/teacher/lobby/toggle',{secret:teacherSecret,code:r.code})
+   renderTeacher(res.lobbies)
+  }
+  let dlBtn=el(acts,'button','💾 Mentés letöltése (.json)','ghost')
+  dlBtn.onclick=async()=>{
+   let exp=await request('/teacher/lobby/export',{secret:teacherSecret,code:r.code})
+   let blob=new Blob([JSON.stringify(exp,null,2)],{type:'application/json'})
+   let u=URL.createObjectURL(blob),a=document.createElement('a')
+   a.href=u;a.download=`NetShift-${r.code}.netshift.json`;a.click()
+   setTimeout(()=>URL.revokeObjectURL(u),3000)
+  }
+  let resetBtn=el(acts,'button','↺ Üresre állítás','ghost')
+  resetBtn.onclick=async()=>{
+   if(!confirm(`Visszaállítod a(z) ${r.code} lobbit üres állapotba?`))return
+   let res=await request('/teacher/lobby/reset',{secret:teacherSecret,code:r.code})
+   renderTeacher(res.lobbies)
+  }
+  let delBtn=el(acts,'button','✕ Lobbi törlése','danger')
+  delBtn.onclick=async()=>{
+   if(!confirm(`Biztosan törlöd a(z) ${r.code} lobbit? A bent lévő játékosok kilépnek.`))return
+   let res=await request('/teacher/lobby/delete',{secret:teacherSecret,code:r.code})
+   renderTeacher(res.lobbies)
+  }
+
+  for(let p of r.players){
+   let pr=el(card,'strong',undefined,'playerRow')
+   el(pr,'span',p.name)
+   el(pr,'span',p.activity)
+  }
+  let log=el(card,'pre',r.events.length?r.events.map(e=>`${e.time}   ${e.name}   ${e.msg}`).join('\n'):'Még nincs esemény ebben a lobbiban.')
+  log.scrollTop=oldScrolls.get(r.code)||0
+ }
+}
+const createOneLobby=async()=>{
+ let variant=$('#newVariant').value||'lab'
+ let pref=variant==='site2'?'WAN-':variant==='school'?'ISK-':'LAB-'
+ let code=$('#newCode').value.trim().toUpperCase()
+ if(!code){
+  let n=1;while(lastTeacherList.some(x=>x.code===pref+String(n).padStart(2,'0')))n++
+  code=pref+String(n).padStart(2,'0')
+ }
+ $('#createErr').textContent=''
+ try{
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,code,label:$('#newLabel').value.trim(),variant})
+  $('#newCode').value='';$('#newLabel').value=''
+  renderTeacher(res.lobbies)
+ }catch(e){$('#createErr').textContent=e.message}
+}
+$('#createLobbyBtn').onclick=createOneLobby
+$('#newCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();createOneLobby()}}
+$('#newLabel').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();createOneLobby()}}
+$('#batchLobbyBtn').onclick=async()=>{
+ let variant=$('#newVariant').value||'lab',pref=variant==='site2'?'WAN-':variant==='school'?'ISK-':'LAB-'
+ let codes=[],n=1
+ while(codes.length<5&&n<99){
+  let cand=pref+String(n).padStart(2,'0')
+  if(!lastTeacherList.some(x=>x.code===cand))codes.push({code:cand,label:(variant==='site2'?'Mechwart ↔ Burgundia':variant==='school'?'Kis iskola':'Kis labor')+' · '+n+'. pár',variant})
+  n++
+ }
+ try{
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,codes,variant})
+  renderTeacher(res.lobbies)
+ }catch(e){$('#createErr').textContent=e.message}
+}
+
+async function watchTeacher(){
+ try{
+  let list=await request('/teacher',{secret:teacherSecret})
+  $('#teacherLogin').hidden=true
+  $('#teacherDash').hidden=false
+  renderTeacher(list)
+  clearTimeout(pollTimer)
+  pollTimer=setTimeout(watchTeacher,1500)
+ }catch(e){
+  if(!$('#teacherDash').hidden){
+   clearTimeout(pollTimer)
+   pollTimer=setTimeout(watchTeacher,2500)
+  }else throw e
+ }
+}
+
+if(teacher){
+ $('#studentView').hidden=true
+ $('#teacherLogin').hidden=false
+ $('#link').href='/';$('#link').textContent='Játékos belépése →'
+ $('#teacherForm').onsubmit=async e=>{
+  e.preventDefault();$('#tLoginBtn').disabled=true;$('#tError').textContent=''
+  try{
+   teacherSecret=$('#secret').value.trim()
+   await watchTeacher()
+  }catch(err){$('#tError').textContent=err.message}
+  finally{$('#tLoginBtn').disabled=false}
+ }
+}else{
+ refreshPublicLobbies()
+ setInterval(refreshPublicLobbies,2500)
+ $('#joinForm').onsubmit=async e=>{
+  e.preventDefault();$('#joinBtn').disabled=true;$('#error').textContent=''
+  try{
+   let result=await request('/join',{code:$('#code').value.trim().toUpperCase(),name:$('#player').value.trim()})
+   sessionStorage.setItem('netshift.room',JSON.stringify(result))
+   location.replace('/labor')
+  }catch(err){$('#error').textContent=err.message;refreshPublicLobbies()}
+  finally{$('#joinBtn').disabled=false}
+ }
+}
+</script></html>

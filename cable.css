@@ -1,0 +1,337 @@
+#cabinet{position:fixed;inset:0;user-select:none;--head:72px;--base:96px;--gutter:clamp(16px,2.1vw,34px);background:#e2e8f033}
+.patching #vignette{opacity:.2}
+#rackhead,#tray{position:absolute;left:0;right:0;display:flex;align-items:center;padding:0 var(--gutter);gap:18px}
+#rackhead{top:0;height:var(--head);background:var(--navy);color:#ffffff;border-bottom:3px solid #c98a1d}
+#rackhead h2{font-size:clamp(22px,1.9vw,28px);color:#ffffff}
+#rackhead .row{gap:14px}
+#rackhead small{border-left:1px solid #ffffff45;padding:4px 0 4px 18px;color:#f5c259}
+#leaveRack{font:28px Cond;display:flex;align-items:center;gap:8px;line-height:1;color:#ffffff}
+#leaveRack:hover{color:#f5c259}
+#leaveRack span{font:600 15px Barlow}
+.zoom{display:flex;margin-left:auto}
+.zoom button{border:1px solid #ffffff40;background:#ffffff1a;color:#ffffff;padding:7px 12px;font:14px var(--mono);min-width:38px;text-align:center}
+.zoom button:hover,.zoom button.selRack{background:#ffffff38;color:#ffffff;font-weight:700}
+.conns button{border:1px solid #cbd5e1;background:#eef2f7;color:var(--ink);border-radius:4px;padding:8px 10px;font:600 14px Barlow;text-align:center}
+.conns button:hover{background:#dbeafe;border-color:var(--navy);color:var(--navy)}
+.zoom button:first-child{border-radius:4px 0 0 4px}
+.zoom button:last-child{border-radius:0 4px 4px 0}
+#scale{border-left:0;border-right:0;font-size:12px}
+#field{position:absolute;left:0;top:var(--head);right:0;bottom:var(--base);overflow:hidden;touch-action:none;cursor:grab}
+#field:active{cursor:grabbing}
+#pins,#hover{position:absolute}
+#pins{inset:0}
+#hover{font:13px var(--mono);color:#ffffff;background:#1b3a6bf2;padding:7px 12px;border-left:3px solid #f5c259;border-radius:3px;box-shadow:0 4px 14px #0f172a33;pointer-events:none}
+.socket{position:absolute;transform:translate(-50%,-50%);border-radius:2px;cursor:crosshair}
+.socket.used{cursor:pointer}
+.socket.start,.socket:hover,.socket:focus-visible{outline:2px solid #93c5fd;outline-offset:1px;background:#38bdf822}
+.socket.start{outline-color:#2563eb}
+.socket:hover{outline-color:#ffffff}
+#tray{bottom:0;height:var(--base);gap:12px;justify-content:center;align-items:center;background:#fffffff2;border-top:1px solid #cbd5e1}
+#tray button{display:flex;align-items:center;gap:12px;position:relative;flex:1;max-width:300px;height:70px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:var(--ink);padding:9px 14px}
+#tray button.sel,#tray button:hover{border-color:var(--wire);color:var(--ink);box-shadow:inset 0 -3px var(--wire);background:#ffffff}
+#tray button b{font:700 20px Cond}
+#tray button span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+#tray kbd{position:absolute;right:9px;top:9px;font:11px var(--mono);padding:2px 6px}
+.plug{width:50px;height:40px}
+#rackSettings{position:absolute;right:var(--gutter);top:calc(var(--head) + 10px);width:min(380px,94vw);padding:10px 18px 16px;background:white;color:var(--ink);border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 12px 26px #0f172a30}
+#rackSettings .pairtitle{font:700 19px Cond;display:flex;justify-content:space-between;color:var(--navy)}
+#rackSettings em{font:13px Mono;color:var(--muted)}
+#rackhead .rackTools{display:flex;gap:6px;margin-left:auto}
+#rackhead .zoom{margin-left:0}
+.rackTools button{border:1px solid #ffffff50;border-radius:4px;padding:8px 11px;color:white;font:600 15px Barlow}
+.rackTools button:hover,.rackTools button[aria-expanded=true]{background:#ffffff30}
+.rackTools button:disabled{display:none}
+@media(max-width:980px){#rackhead small,#rackhead h2,#tray kbd{display:none}#rackhead{gap:5px}#rackhead .rackTools{gap:3px}.rackTools button{font-size:13px;padding:7px}#tray button{padding:5px}#tray button span{display:none}}
+@media(max-width:700px){#cabinet{--head:92px}#rackhead{flex-wrap:wrap;justify-content:space-between;align-content:center;gap:5px}#rackhead .rackTools{order:3;justify-content:center;width:100%}#tray .plug{display:none}}
+.mdi{display:flex;justify-content:space-between;font-size:13.5px;margin-top:10px;width:100%;color:#334155;padding:6px 8px;background:#eef2f7;border-radius:4px;border:1px solid #cbd5e1}
+.mdi b{color:var(--navy)}
+#racknext{display:flex;gap:8px}
+#racknext button{margin:0;font-size:14.5px;padding:10px 6px}
+#toast{bottom:13%;font-size:14.5px;padding:13px 18px}
+#pins.simple{overflow:auto;background:#f1f5f9;padding:12px}
+.simple h3{margin:14px 0;font-size:20px;color:var(--navy)}
+.simple button{padding:9px;background:#ffffff;border:1px solid #cbd5e1;margin:4px;border-radius:4px;color:var(--ink)}
+.simple .start,.simple .hinted{outline:2px solid var(--navy)}
+.simple .used{color:var(--green);font-weight:600}
+#cabling{display:flex;align-items:center;background:var(--navy);padding:6px 12px 6px 8px;gap:8px;border-radius:4px;color:#ffffff;font-weight:600;border-color:var(--navy)}
+#cabling:hover{background:#254f91;color:#ffffff}
+#cabling kbd{background:#f5c259;border:none;color:#0f172a;padding:2px 6px}
+.tabs button[data-do="wire"]{color:var(--navy);font-weight:700}
+#setupLink{margin-top:15px}
+.bar button.unplug{opacity:.75;border-style:dashed}
+.bar button.unplug:after{content:"  ○";color:#b45309}
+.bindings{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.bindings button{padding:7px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;font:12.5px Mono;color:var(--ink)}
+.bindings button:hover{background:#dbeafe;border-color:var(--navy)}
+.bindings button.wired{background:#ecfdf5;border-color:#86efac;color:#166534}
+#hud .smallPin:after{height:16px;margin:0}
+#hud .smallPin .info{font-size:15px;padding:4px 8px;margin:0}
+#hud .smallPin.hot .info{background:#c98a1d;color:#ffffff;border-bottom-color:#1b3a6b}
+#hud .smallPin.hot kbd{background:#1b3a6b;color:#ffffff;font:12px Mono}
+footer button{display:flex;align-items:center;gap:7px}
+#window.office{width:min(96vw,1780px);height:min(91vh,1090px)}
+#window.pcWin{width:min(1080px,94vw);height:min(850px,93vh)}
+.office .top{padding:13px 20px}
+.fleetBar,.os nav,.cardHead,.stage,#url,.lease,.patchDesk{display:flex;align-items:center;gap:10px}
+.fleetBar{padding:11px 18px;gap:8px;flex-wrap:wrap;background:#eef2f7;border-bottom:1px solid var(--line)}
+.fleetBar button,.os nav button{border:1px solid #cbd5e1;padding:8px 14px;border-radius:4px;font-weight:600;background:#ffffff;color:var(--ink)}
+.fleetBar button:hover,.os nav button:hover{background:#dbeafe;border-color:var(--navy);color:var(--navy)}
+.fleetBar button.focus,.os nav button.focus{color:#ffffff;background:var(--navy);border-color:var(--navy)}
+.fleetBar button:last-child{margin-left:auto}
+.fleetBar i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d97706;margin:0 8px 1px 0}
+.fleetBar i.lit{background:#16a34a}
+.fleet{display:grid;grid-template-columns:1fr;min-height:0;flex:1;padding:12px;gap:12px;background:#e2e8f0}
+.fleet.multi{grid-template-columns:repeat(3,minmax(0,1fr))}
+.consoleCard{position:static;min-height:0;display:flex;flex-direction:column;min-width:0;background:#111827;border:1px solid #94a3b8;overflow:hidden;border-radius:6px}
+.consoleCard:focus-within{border-color:var(--navy);box-shadow:0 0 0 2px #1b3a6b44}
+.cardHead{padding:12px 14px;background:#1e293b;color:#ffffff;border-bottom:1px solid #334155}
+.cardHead b{font:700 18px Cond;color:#ffffff}
+.cardHead span{font:12px Mono;color:#cbd5e1}
+.cardHead span.good{color:#4ade80}
+.cardHead button{margin-left:auto;color:#93c5fd;font-size:13.5px}
+.cardHead button:hover{color:#ffffff}
+.cliShell{flex:1;padding:16px;background:#0f172a;font:13.5px/1.55 Mono;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;cursor:text;min-height:0;color:#e2e8f0}
+.multi .cliShell{font-size:12.5px;padding:13px}
+.cliShell input{border:none;outline:0;background:none;flex:1;color:#ffffff;padding:0;font:inherit;caret-color:#4ade80}
+.idle{margin:auto;max-width:360px;padding:28px;text-align:center;color:#e2e8f0}
+.idle span svg{width:48px;height:48px;color:#93c5fd;margin-bottom:14px}
+.idle h2{color:#ffffff}
+.idle p{margin:12px 0 18px;color:#cbd5e1;line-height:1.5}
+.os{display:grid;flex:1;grid-template-columns:205px minmax(0,1fr);min-height:0;background:#ffffff}
+.os nav{padding:16px 12px;flex-direction:column;border-right:1px solid var(--line);background:var(--soft)}
+.os nav button{width:100%;padding:10px 12px}
+#osmain{display:flex;flex-direction:column;min-height:0;background:#ffffff}
+#osmain .content{padding:22px 28px}
+#osmain .content h1{margin-bottom:14px}
+#osmain .addr{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:12px 0 16px}
+.addr label{margin:0}
+.addr input{width:100%}
+.lease{justify-content:space-between;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+#rackMount{padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.rackChips{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 9px}
+.rackChip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:4px;background:#eef2f7;border:1px solid #cbd5e1;font:700 12px Mono;color:var(--navy)}
+.rackChip button{background:none;border:none;color:#b91c1c;font:700 14px/1 system-ui;padding:0 2px;cursor:pointer}
+.rackChip button:hover{color:#dc2626}
+.rackAddRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rackAddRow button{padding:7px 8px;border:1px solid var(--navy);border-radius:4px;background:#eff6ff;color:var(--navy);font:600 12px system-ui;cursor:pointer}
+.rackAddRow button:hover:not(:disabled){background:var(--navy);color:#ffffff}
+.rackAddRow button:disabled{opacity:.45;cursor:not-allowed}
+.boardWrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 14px;background:#e2e8f0;min-height:0;gap:10px}
+.boardWrap canvas{max-width:100%;max-height:calc(100% - 48px);width:auto;height:auto;border-radius:8px;box-shadow:0 8px 26px rgba(15,23,42,.18);background:#f8fafc;border:2px solid #94a3b8}
+#window.boardModal{width:min(1680px,97vw);height:min(980px,95vh)}
+#window.adminPortWin{width:min(940px,96vw);max-height:94vh}
+#window.adminPortWin .portStage{padding:14px 20px;gap:12px}
+.hwChassis.adminPanel{width:100%;max-width:none}
+.adminWallGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:10px 12px}
+.awCell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 8px;border-radius:8px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:center}
+.awCell.wait{background:#fffbeb;border-color:#f59e0b}
+.awCell.up{background:#f0fdf4;border-color:#22c55e}
+.awTop{display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.awTop strong{font:700 13.5px Mono;color:var(--navy)}
+.awTop small{font:600 10.5px system-ui;color:#64748b}
+.compactRj{transform:scale(.82);margin:-8px 0 -7px}
+.compactRj .plugAnim{height:44px;align-items:flex-start}
+.compactRj .plugCord{height:28px}
+.portStage:not(.withCable) .plugBody:not(.seated){opacity:0}
+.compactRj .plugBody:not(.seated){opacity:0;pointer-events:none}
+.awMeta{display:flex;flex-direction:column;gap:2px;width:100%;font:11px Mono;color:#475569;border-top:1px solid #e2e8f0;padding-top:4px}
+.awMeta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.awMeta b{color:#0f172a;font-weight:700}
+.awUnplug{margin-top:2px;padding:3px 9px;border-radius:4px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font:600 11px system-ui;cursor:pointer}
+.awUnplug:hover{background:#dc2626;color:#fff}
+.roRow{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid #e2e8f0;border-radius:4px;background:#f8fafc;font-size:13px;margin:4px 0}
+.roRow code{font:12px Mono;color:#475569}
+/* Authentic iOS Smartphone UI */
+#window.iosModal{width:min(410px,94vw);height:min(790px,92vh);background:transparent;border:none;box-shadow:none;overflow:visible}
+.iosBezel{display:flex;flex-direction:column;width:100%;height:100%;border-radius:46px;background:#0f172a;padding:12px;box-shadow:0 24px 64px rgba(0,0,0,.55),inset 0 0 0 2px #475569;overflow:hidden;position:relative}
+.iosStatus{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 8px;color:#ffffff;font:700 13px system-ui;background:#0f172a;border-radius:34px 34px 0 0}
+.iosIsland{width:104px;height:24px;border-radius:14px;background:#020617;border:1px solid #1e293b}
+.iosStatR{display:flex;align-items:center;gap:7px;font-size:12px}
+.iosSig{width:16px;height:16px;stroke:#64748b;fill:none;stroke-width:2.2}
+.iosSig.on{stroke:#38bdf8}
+.iosClose{width:24px;height:24px;border-radius:50%;background:#1e293b;color:#e2e8f0;border:none;font:700 15px/1 system-ui;cursor:pointer;margin-left:4px}
+.iosClose:hover{background:#dc2626;color:#fff}
+.iosHome{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:26px 22px 18px;background:linear-gradient(155deg,#1d4ed8 0%,#2563eb 42%,#38bdf8 100%);border-radius:0 0 34px 34px;min-height:0}
+.iosClock{text-align:center;color:#ffffff;text-shadow:0 2px 12px rgba(15,23,42,.35)}
+.iosClock strong{display:block;font:700 54px/1 system-ui;letter-spacing:-1px}
+.iosClock span{font:600 13px system-ui;opacity:.92}
+.iosGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 12px;margin:auto 0}
+.iosIcon{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:none;color:#ffffff;cursor:pointer;padding:0}
+.iosIcon b{width:62px;height:62px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;box-shadow:0 6px 16px rgba(15,23,42,.28);transition:transform .14s}
+.iosIcon:hover b{transform:scale(1.06)}
+.iosIcon span{font:600 12px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.iosDock{display:flex;justify-content:space-around;padding:12px 14px;border-radius:24px;background:rgba(255,255,255,.22);backdrop-filter:blur(12px)}
+.iosDock .iosIcon b{width:54px;height:54px;font-size:22px}
+.iosApp{flex:1;display:flex;flex-direction:column;background:#f1f5f9;border-radius:0 0 34px 34px;min-height:0;overflow:hidden}
+.iosApp.dark{background:#0b1220;color:#e2e8f0}
+.iosNav{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#ffffff;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:15px}
+.iosNav.dark{background:#111827;border-color:#1e293b;color:#f8fafc}
+.iosNav button{background:none;border:none;color:#2563eb;font:600 14px system-ui;cursor:pointer}
+.iosNav.dark button{color:#38bdf8}
+.iosBody{flex:1;overflow:auto;padding:12px 14px 30px;display:flex;flex-direction:column;gap:10px}
+.iosSec{font:700 11.5px system-ui;color:#64748b;letter-spacing:.4px;padding:4px 6px 0;flex-shrink:0}
+.iosCard{background:#ffffff;border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;flex-shrink:0}
+.iosRow{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid #f1f5f9;font-size:13.5px;color:#0f172a;gap:8px}
+.iosRow:last-child{border-bottom:none}
+.iosRow small{display:block;font-size:11.5px;color:#64748b}
+.iosRow code{font:600 12.5px Mono;color:#1e293b}
+.iosRow.activeNet strong{color:#15803d}
+.iosSwitch{width:46px;height:27px;border-radius:14px;background:#cbd5e1;border:none;position:relative;cursor:pointer;transition:background .2s}
+.iosSwitch i{position:absolute;top:2.5px;left:3px;width:22px;height:22px;border-radius:50%;background:#ffffff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.iosSwitch.on{background:#22c55e}
+.iosSwitch.on i{transform:translateX(18px)}
+.iosNet{border-bottom:1px solid #f1f5f9}
+.iosNet:last-child{border-bottom:none}
+.iosJoin{display:flex;gap:6px;padding:0 14px 11px}
+.iosJoin input{flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}
+.iosJoin button{padding:7px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font:600 12.5px system-ui;cursor:pointer}
+.iosLink{background:none;border:none;color:#2563eb;font:600 13px system-ui;cursor:pointer;padding:0}
+.iosLink.bad{color:#dc2626}
+.iosBadge{font:700 11px system-ui;padding:2px 7px;border-radius:99px;background:#fef3c7;color:#92400e}
+.iosBadge.ok{background:#dcfce7;color:#166534}
+.iosNote{font-size:12px;color:#1e40af;background:#dbeafe;padding:8px 12px;border-radius:10px;margin:0}
+.iosSafariBar{padding:10px 12px;background:#ffffff;border-bottom:1px solid #e2e8f0}
+.iosSafariBar form{display:flex;gap:6px}
+.iosSafariBar input{flex:1;padding:8px 11px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;font-size:13px}
+.iosSafariBar form button{padding:8px 12px;border:none;border-radius:10px;background:#2563eb;color:#fff;font:600 12.5px system-ui;cursor:pointer}
+.iosMarks{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.iosMarks button{padding:4px 9px;border-radius:99px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11.5px;color:#1e293b;cursor:pointer}
+.iosQuick{display:flex;gap:6px;padding:8px 10px;background:#111827;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+.iosQuick button{padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#93c5fd;font:11.5px Mono;cursor:pointer}
+.iosTermLog{flex:1;overflow:auto;padding:12px;font:12.5px/1.5 Mono;white-space:pre-wrap;color:#e2e8f0}
+.iosTermIn{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#111827;border-top:1px solid #1e293b;font:12.5px Mono;color:#38bdf8}
+.iosTermIn input{flex:1;background:none;border:none;outline:none;color:#ffffff;font:inherit}
+.iosHomeBar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:128px;height:5px;border-radius:99px;background:rgba(255,255,255,.72);border:none;cursor:pointer;z-index:5}
+.iosHomeBar:hover{background:#ffffff}
+.iosCarryRow{display:flex;justify-content:center;margin-bottom:8px}
+.iosCarryRow button{padding:7px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.4);background:rgba(15,23,42,.38);color:#ffffff;font:600 12px system-ui;cursor:pointer;backdrop-filter:blur(8px)}
+.iosCarryRow button:hover{background:rgba(15,23,42,.62)}
+.cabPill{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;font:700 11px system-ui}
+.cabPill.cabinet{background:#e2e8f0;color:#475569}
+.cabPill.hand{background:#dbeafe;color:#1d4ed8}
+.cabPill.placed{background:#dcfce7;color:#166534}
+#phoneBtn{background:#1b3a6b;color:#ffffff;border-color:#1b3a6b;font-weight:600}
+#phoneBtn kbd{background:#f5c259;color:#0f172a;border:none}
+#osmain .lease h3{margin:0}
+.stage{padding:13px 0;border-bottom:1px solid var(--line)}
+.stage b{width:155px;color:var(--ink)}
+.stage strong{margin-left:auto;font:600 13px Mono}
+#url{padding:12px 20px;background:var(--soft);border-bottom:1px solid var(--line)}
+#url input{flex:1}
+.patchDesk{background:var(--soft);border:1px solid #cbd5e1;border-radius:6px;justify-content:center;gap:0;padding:14px 10px;margin-bottom:11px}
+.patchDesk button{font:13px Mono;color:#475569;text-align:center;display:grid;place-items:center;gap:6px;min-width:104px}
+.patchDesk button strong{font:600 16px Barlow;color:var(--ink)}
+.patchDesk button span{position:relative;width:52px;height:38px;background:#1e293b;border:4px solid #94a3b8;outline:2px solid #cbd5e1;border-radius:3px}
+.patchDesk button span:before{content:'';position:absolute;inset:2px 5px 18px;background:repeating-linear-gradient(90deg,#d9ae61 0 2px,#1e293b 2px 4px)}
+.patchDesk button:hover span,.patchDesk .picked span{outline-color:var(--navy)}
+.patchDesk.plugged span:after,.patchDesk .picked span:after{content:'';position:absolute;inset:3px;background:#2563eb;border-radius:3px;border:2px solid #1d4ed8}
+.wirePath{position:relative;width:45%;text-align:center;height:0;border-top:2px dashed #94a3b8}
+.wirePath b{position:absolute;font:11px Mono;letter-spacing:1px;color:#64748b;top:-22px;left:50%;transform:translateX(-50%)}
+.plugged .wirePath:before{content:'';position:absolute;height:7px;top:-4px;left:-42px;right:-42px;background:#2563eb;border-top:1px solid #60a5fa;border-bottom:2px solid #1d4ed8;z-index:1}
+#osmain .feedback{color:var(--navy);font-weight:600;margin-top:12px}
+.workIntro .row{margin-top:14px;flex-wrap:wrap}
+details{margin-top:12px;background:var(--soft);border:1px solid var(--line);padding:11px 14px;border-radius:5px}
+summary{cursor:pointer;color:var(--navy);font-weight:600}
+@media(max-height:810px){
+#osmain .content{padding:16px 20px}
+#osmain .content h1{font-size:25px;margin:5px 0 10px}
+#osmain .lease{margin-top:10px;padding-top:9px}
+.patchDesk{padding:10px}
+.fleetBar{padding:9px 14px}
+.office .top{padding:9px 14px}
+}
+@media(max-width:1190px){footer{gap:8px;font-size:13px}.cardHead{gap:8px;padding:11px 9px}.cardHead span,.cardHead button{font-size:11px}.fleet{padding:8px;gap:7px}.multi .cliShell{font-size:12px}}
+@media(max-width:960px){footer span{display:none}.fleetBar button{padding:7px 9px;font-size:13px}.fleet.multi{overflow:auto;display:flex;flex-direction:column}.multi .consoleCard{min-height:380px}.os{display:flex;flex-direction:column}.os nav{flex-direction:row;padding:8px;gap:6px;flex-wrap:wrap}.os nav button{font-size:13px;padding:8px 6px;text-align:center;width:auto;flex:1}.fleetBar button:last-child{margin-left:0}#osmain{flex:1}#hud .smallPin .info{font-size:14px;padding:4px}}
+@media(max-width:640px){footer{font-size:12px;gap:6px}#osmain .addr{display:flex;flex-direction:column}.fleetBar{gap:4px}.stage b{width:100px}#osmain .content{padding:15px}.patchDesk button{min-width:83px}.patchDesk button strong{font-size:14px}}
+.tracePanel{box-sizing:border-box;width:min(1120px,100%);height:100%;overflow:auto;background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:7px;padding:24px}
+.tracePanel>p{margin:16px 0 24px;color:#475569;line-height:1.55}
+.traceRow{border-top:1px solid #d5deea;display:grid;grid-template-columns:58px minmax(0,1fr) min(26%,240px);align-items:center;gap:12px;padding:16px 0}
+.traceRow b{font:600 16px Barlow;overflow-wrap:anywhere}
+.traceRow p{margin:6px 0;color:#52617a;font:13px/1.6 Mono}
+.traceRow strong{color:#a44318}
+.traceRow input{width:100%;background:#fafbfc;color:#243452;border:1px solid #bfccdc;padding:10px}
+.traceState{text-align:center;background:#e2f5eb;color:#166343;padding:7px 3px;border-radius:4px;font:13px Mono}
+.traceState.err{background:#ffe5e5;color:#992337}.traceState.warn{background:#ffefcf;color:#92400e}
+#pickPC{display:block;color:#1e293b;font:16px Barlow;padding:9px 12px;border:1px solid #94a3b8;background:white;border-radius:4px;width:100%}
+
+/* Keep controls reachable on compact screens and with browser zoom. */
+#hud{--map-space:clamp(168px,14vw,218px)}
+#map{display:grid;justify-items:center;max-width:var(--map-space)}
+footer{right:calc(var(--edge) + var(--map-space) + 10px);width:max-content;max-width:calc(100% - var(--edge)*2 - var(--map-space) - 10px);white-space:nowrap;overflow-x:auto}
+footer>*{flex:none}
+#carryBar,#placeBar{width:fit-content;left:var(--edge);transform:none;max-width:calc(100% - var(--edge)*2 - var(--map-space) - 10px);gap:10px}
+#hud:has(#placeBar:not([hidden])) #carryBar{display:none}
+#toast{bottom:82px;transform:translateX(-50%);width:max-content;max-width:min(90vw,620px);border-radius:6px;overflow-wrap:anywhere}
+body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:78px;bottom:auto;left:auto;right:var(--edge,2.5vw);transform:none;max-width:min(46vw,500px)}
+.patching #toast{bottom:calc(var(--base,96px) + 8px)}
+.mark .info{white-space:normal;max-width:48vw;text-align:center}
+.mark .info kbd,.top .close,.winBar .winBtns{flex-shrink:0}
+#rackSettings{max-height:calc(100% - var(--head) - var(--base) - 20px);overflow:auto}
+#rackhead .rackTools,.zoom,#leaveRack{white-space:nowrap}
+#tray button{min-width:0}
+#tray button div{min-width:0;overflow-wrap:break-word}
+#hover{max-width:calc(100% - 12px);overflow-wrap:anywhere}
+#window.adminPortWin .hwRow.single{max-width:100%}
+.awCell,.awMeta,.awTop,.hwChassis,.portStage,.ptMain,.cliShell input,.line,.winApp #osmain .content{min-width:0}
+.portStage .row,#osmain .row,.ptFooter,.hwHead,.hubfoot,.ptRow{flex-wrap:wrap}
+.portStage>*{flex-shrink:0}
+.cliShell .line span{max-width:62%;white-space:pre-wrap;overflow-wrap:anywhere}
+.winApp #osmain .content{overflow:auto}
+.ptBody,.ptDeskGrid,.iosHome{min-height:0;overflow:auto}
+.ptDeskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;padding:12px;justify-items:center}
+.ptMain>*{flex-shrink:0}
+.ptTitleBar{flex-wrap:wrap;row-gap:2px}
+.ptTopTabs,.ptWinActs{max-width:100%;overflow-x:auto}
+.ptTopTabs>*,.ptWinActs>*{flex:none}
+.ptTopTab{white-space:nowrap}
+#window.ptWin .ptMain .ptRow{row-gap:6px}
+#osmain .cmdQuick{max-height:32%;overflow:auto;flex-shrink:0}
+@media(max-width:1250px){#rackhead .row{display:none}footer:has(#siteBtn:not([hidden])) span{display:none}}
+@media(max-width:980px){header .location,footer span{display:none}#tray button{justify-content:center}#tray button b{font-size:16px}}
+@media(max-width:820px),(max-height:500px){
+ #hud{--map-space:0px;--edge:10px}#map{display:none}
+ #carryBar,#placeBar{bottom:68px;padding:7px 10px;max-width:calc(100% - 20px)}
+ #carryBar span,#placeBar span{font-size:12px}footer{bottom:9px;max-width:calc(100% - 20px)}
+ footer button{font-size:12px;padding:5px 7px}#task p,#task .row,header .location{display:none}
+ #task{width:auto;max-width:38vw;padding:7px 10px}#task h2{margin:2px 0 0;font-size:17px}
+ .ptTopTabs{order:3;flex-basis:100%}.ptSide{width:99px}.ptSplit{gap:4px;padding:4px}
+ .ptBody{padding:5px}.ptMain{padding:4px}
+}
+@media(max-width:680px){
+ #rackhead .rackTools{overflow-x:auto;justify-content:flex-start}#tray{gap:5px}#tray button b{font-size:14px}
+ .brand .school,header time,.top small,.ioDeco,#task{display:none}
+ .top h2{font-size:17px}.office .top,.top,.portStage{padding:10px 12px}
+ .adminWallGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px}
+ .hwChassis{padding:10px}.ioStrip{justify-content:center}.hwHead{gap:6px}
+ .builderGrid{grid-template-columns:repeat(2,1fr)}
+ .modes{grid-template-columns:1fr}
+ .ptWinActs{flex-wrap:wrap}
+}
+@media(max-height:520px){
+ #cabinet{--base:56px}#tray button{height:44px}#tray button span,#tray kbd{display:none}
+ .iosGrid{gap:6px}.iosIcon b{width:42px;height:42px}.iosClock strong{font-size:32px}
+ .iosHome{padding:10px 12px}.hubfoot{max-height:33vh;overflow:auto}
+}
+/* Short, interruptible motion with no delayed input or state changes. */
+@keyframes nsOpen{from{opacity:.35;translate:0 6px;scale:.992}to{opacity:1;translate:0;scale:1}}
+@keyframes nsSlide{from{opacity:.25;translate:0 6px}to{opacity:1;translate:0}}
+@keyframes nsSeat{0%{transform:translateY(6px)}78%{transform:translateY(-51px)}100%{transform:translateY(-48px)}}
+@keyframes nsUnseat{0%{transform:translateY(-48px);opacity:1}55%{opacity:1}100%{transform:translateY(6px);opacity:0}}
+@keyframes nsPulse{from{box-shadow:0 0 0 2px #63d8ff}to{box-shadow:0 0 0 10px transparent}}
+@media(prefers-reduced-motion:no-preference){
+ #overlay:not([hidden]) #window,.winApp,.winStartMenu,#rackSettings,.iosHome,.ptDeskGrid{animation:nsOpen .16s cubic-bezier(.2,.8,.24,1)}
+ #tray,#rackhead,#carryBar,#placeBar,#toast,.mark .info,.wkTabs+.wkBody,.ptMain,.winDesktop.empty .winIcons{animation:nsSlide .14s ease-out}
+ .plugBody.removing{animation:nsUnseat .19s ease-out}
+ .plugBody.inserting{animation:nsSeat .24s cubic-bezier(.2,.65,.25,1)}
+ .socket.start,.socket.used:focus{animation:nsPulse .28s ease-out}
+ .winIcon b,.ptDeskIco,.cablePick,.action,.rackTools button,.winTask,.builderGrid button,.modes button,#tray button{transition:translate .13s ease-out,scale .1s,box-shadow .15s,background-color .15s,border-color .15s}
+ .winIcon:hover b,.ptDeskApp:hover .ptDeskIco,.cablePick:hover,.builderGrid button:hover,#tray button:hover{translate:0 -2px}
+ button:is(.action,.winTask,.winIcon,.cablePick,.ptDeskApp):active,.rackTools button:active,#tray button:active{scale:.97}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.wrPorts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,.64vw,9px);width:100%;max-width:620px;align-self:center}
+.wrPorts button{display:grid;text-align:center;gap:3px;padding:8px 1px;border-radius:6px;border:1px solid #b6c7da;background:#f8fafc;color:#153459;font:600 clamp(12px,1.3vw,15px) Barlow,sans-serif;cursor:pointer}
+.wrPorts button:hover{border-color:#1d6cc4}
+.wrPorts [aria-pressed=true]{background:#1b3a6b;color:white;border-color:#1b3a6b}
+#window .wrPorts button small{color:inherit;text-transform:none;letter-spacing:normal;font-size:clamp(10px,1.1vw,12px)}

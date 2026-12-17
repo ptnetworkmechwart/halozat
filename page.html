@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NetShift — Mechwart Hálózati Labor</title><style>/*STYLE*/</style></head>
+<body>
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="1"/><path d="M12 17v4M7 21h10M6 8l3 2-3 2M11 12h5"/></symbol>
+<symbol id="i-rack" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><path d="M5 7h3m-3 10h3M16 7h2m-2 10h2"/></symbol>
+<symbol id="i-srv" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h4M15 17h1"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8h18v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8zm0 0 3-4h12l3 4M9 12h6"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0q0 5-8 13Z"/><circle cx="12" cy="9" r="2.7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m3 12 6 6L21 5"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v13H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h9V3M7 21v-7h10v7"/></symbol>
+</defs></svg>
+<canvas id="world"></canvas><div id="vignette"></div>
+<div id="hud">
+ <header><div class="brand"><svg viewBox="0 0 54 36"><path fill="currentColor" stroke="none" d="M0 33 11 3h10l10 17 6-17h11L37 33H27L17 16l-6 17z"/></svg>NET<span>SHIFT</span><b class="school">MECHWART</b></div>
+ <div class="location"><svg><use href="#i-pin"/></svg>DEBRECEN <b>/</b> MECHWART LABOR</div><time id="clock"></time>
+ <button id="saveBtn" title="Haladás mentése fájlba (.netshift.json)"><svg><use href="#i-save"/></svg></button><button id="audio" title="Hang be- és kikapcsolása"></button><button id="full" title="Teljes képernyő"><svg><use href="#i-full"/></svg></button><button id="menu" title="Játékmódok"><span>Játékmódok</span><svg><use href="#i-menu"/></svg></button></header>
+ <button id="task"></button>
+ <div id="cross"></div><div id="carryBar" hidden></div><div id="placeBar" hidden></div><footer><button id="phoneBtn" hidden></button><button id="siteBtn" hidden>⇄ Mechwart / Burgundia</button><button id="mapBtn"><kbd>M</kbd> Topológia</button><button id="buildBtn" hidden><kbd>P</kbd> Építő</button><button id="shopBtn"><kbd>V</kbd> Műhely</button><button id="sheetBtn"><kbd>F</kbd> Munkalap</button><span><kbd>W A S D</kbd> Mozgás · Shift · Szóköz</span><span><kbd>E</kbd> Használat</span></footer>
+ <div id="map"><canvas width="312" height="312" id="radar"></canvas><div id="area">SZERVERLABOR <em>01</em></div></div>
+ <div id="loading">MECHWART HÁLÓZATI LABOR BETÖLTÉSE…</div>
+</div>
+<div id="cabinet" hidden></div><section id="overlay" hidden><div id="window"></div></section>
+<div id="toast" hidden></div>
+<script>/*GAME*/</script></body></html>
