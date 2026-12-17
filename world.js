@@ -1119,23 +1119,23 @@ function buildPrinter3D(id,x,y0,z,ry,roomIdx){
  let g=obj(scene,x,y0,z,0,ry);g.userData.mobile=new Map()
  if(y0===0)obstacle(x,z,.76,.62,ry)
  shadow(g,0,.003,0,1.05,.92)
- // Printer cabinet stand (strictly grounded at y = 0.000!)
+ // Printer cabinet stand (strictly grounded at y = 0.000, non-overlapping layers)
  obj(g,0,.72,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.74,.045,.58,3,.010),mat(deskTop)))
- box(g,0,.35,0,.64,.70,.50,0x334155)
- box(g,0,.35,.256,.58,.60,.010,0x475569)
- // Laser printer body sitting flush on tabletop
+ box(g,0,.348,0,.64,.696,.50,0x334155)
+ box(g,0,.35,.258,.58,.60,.012,0x475569)
+ // Laser printer body sitting flush on tabletop (y in [0.745, 1.085], z in [-0.23, 0.23])
  obj(g,0,.915,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.56,.34,.46,3,.016),mat(0xe2e8f0)))
  box(g,0,.81,.04,.46,.10,.42,0x1e293b) // paper input tray
- box(g,0,1.05,-.02,.44,.07,.32,0x334155) // top output cavity
- box(g,0,1.09,-.16,.46,.04,.12,0xcbd5e1) // scanner lid
- // Animated printed sheet sliding out of output bin
+ box(g,0,1.086,.01,.44,.022,.24,0x334155) // top output tray (strictly proud of body top 1.085 — zero Z-fighting!)
+ box(g,0,1.098,-.17,.46,.036,.10,0xcbd5e1) // scanner lid (clear of output tray)
+ // Animated printed sheet sliding out of output bin (strictly above tray & body)
  let sheet=new T.Mesh(new T.BoxGeometry(.26,.004,.30),mat(0xffffff))
- sheet.position.set(0,1.095,.12);sheet.rotation.x=.14;sheet.visible=false;g.add(sheet)
- // Front LCD control panel + badge + link LED
- box(g,.11,1.00,.232,.22,.08,.014,0x0f172a)
- plane(g,.11,1.00,.241,.20,.066,label(names[id],'#0f766e','#ffffff',3,.46))
+ sheet.position.set(0,1.112,.10);sheet.rotation.x=.10;sheet.visible=false;g.add(sheet)
+ // Front LCD control panel + badge + link LED (clean Z separation — zero Z-fighting!)
+ box(g,.11,1.00,.234,.22,.08,.014,0x0f172a)
+ plane(g,.11,1.00,.245,.20,.066,label(names[id],'#0f766e','#ffffff',3,.46))
  let led=new T.Mesh(new T.BoxGeometry(.024,.024,.016),mat(amberLed))
- led.position.set(-.18,1.00,.232);g.add(led)
+ led.position.set(-.18,1.00,.234);g.add(led)
  g.updateWorldMatrix(true,false)
  let lp=(lx,ly,lz)=>g.localToWorld(new V(lx,ly,lz)).toArray()
  anchors[id+':LAN']={jack:lp(0,.88,-.24),mid:lp(0,.42,-.30),drop:[lp(0,0,-.26)[0],y0+(y0>0?.026:.022),lp(0,0,-.26)[2]]}
