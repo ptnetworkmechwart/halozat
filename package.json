@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node build.cjs && node test.mjs && node test4.mjs && node test5.mjs && node test6.mjs && node test7.mjs && node test8.mjs && node test9.mjs && node test10.mjs && node testLive.mjs && node performance.mjs",
+    "test": "node build.cjs && node test.mjs && node test4.mjs && node test5.mjs && node test6.mjs && node test7.mjs && node test8.mjs && node test9.mjs && node test10.mjs && node testLive.mjs && node testPower.mjs && node performance.mjs",
     "coop": "node coop.mjs",
     "start": "node coop.mjs --lan",
     "build": "node build.cjs",

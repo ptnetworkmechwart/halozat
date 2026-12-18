@@ -1,4 +1,5 @@
 export const accessPoints=['AP1','AP2','AP3','AP4']
+import {labNow} from './labClock.js'
 import {initRuns,installed,runKey} from './wall.js'
 export const extraUpstairs=['PC17','PC18','PC19','PC20']
 export const adminRacks=[1,3,4,10,11]
@@ -138,7 +139,7 @@ export function state(s,w,raw=false){
  if(!w)return 'EMPTY'
  if([w.a,w.b].some(k=>!installed(s,runKey(k))))return 'WALL'
  if([w.a,w.b].some(k=>!present(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'DOWN'
- if(w.type==='con'&&[w.a,w.b].some(k=>s.live?.boot[dev(k)]))return 'COM'
+ if(w.type==='con'&&[w.a,w.b].every(k=>supplied(s,dev(k)))&&[w.a,w.b].some(k=>s.live?.boot[dev(k)]))return 'COM'
  if(!raw&&s.live&&[w.a,w.b].some(k=>s.live.err[k]||s.live.ports[k]?.phase==='NEG'))return 'WAIT'
  if([w.a,w.b].some(k=>!powered(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'POWER'
  if(w.via?.length&&w.metres<w.required)return 'SHORT'
@@ -161,8 +162,7 @@ export function defaultPatch(s){
  Object.keys(s.devices).slice(0,3).forEach((id,i)=>s.cables.push({a:laptops[i]+':COM',b:id+':CON',type:'con'}))
 }
 export function migrate(s){
- // Older saves can contain tripped breakers or devices left switched off.
- delete s.power
+ if(!s.power?.sockets)delete s.power
  initRuns(s)
  if(isSite2(s)&&s.sandbox?.pcs>14)s.sandbox.pcs=14
  if(s.walls){while(s.walls.length<allClients.length)s.walls.push(false);for(let id of [...extraClients,...floor2Clients,...schoolClients,...extraUpstairs,...phones,...printers]){s.clients??={};s.clients[id]??={}}for(let d of Object.values(s.devices||{})){if(d.id?.startsWith('R')){d.ports['Se0/0/0']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''};d.ports['Se0/0/1']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''}}}return}
@@ -178,19 +178,61 @@ export function migrate(s){
  }
 }
 
+// Physical lab sockets are dedicated to the station or to a rack bay.
+// Passive patch panels, risers and the simulated ISP need no local supply.
+export const mainsDevice=id=>/^(?:PC\d*|SW\d+|R\d+|SRV|LT\d+|AP\d+|WR1|PRT\d+)$/.test(id)
+export function appliances(s){
+ return [...Object.keys(s.devices),'SRV',...allClients,...laptops,'WR1',...accessPoints,...printers].filter(id=>present(s,id))
+}
+export function initPower(s,connected=false){
+ if(!s.power?.sockets){
+  if(s.live)delete s.live.feed
+  s.power={sockets:{},breaker:{},battery:{}}
+  if(connected)for(const id of appliances(s))s.power.sockets[id]=true
+ }
+ s.power.breaker??={};s.power.battery??={}
+}
 export function circuit(s,id){
+ if(s.power?.sockets){
+  if(isPhone(id))return 1
+  const room=s.wirelessPos?.[id]?.room??s.sandbox?.placed?.find(q=>q.targetId===id)?.room
+  if(room!=null)return room===5?3:room===3?2:1
+  if(isSite2(s)&&(['PC13','PC14','PRT2','LT4'].includes(id)||s.rackSlots?.[2]?.includes(id)))return 3
+ }
  return s.power?.plug?.[id]??((s.rackSlots?.[2]||[]).includes(id)||(s.rackSlots?.[5]||[]).includes(id)||isUpstairsPC(id)||s.wirelessPos?.[id]?.room===3||id==='AP2'&&!s.wirelessPos?.AP2||id==='PRT2'||id==='LT4'?2:1)
 }
+export const circuitName=c=>['','Földszint','Emelet','Burgundia'][c]
+export const plugged=(s,id)=>s.power?.sockets?.[id]===true
+const discharge=30*60000,charge=10000
+export function battery(s,id,now=labNow()){
+ const b=s.power?.battery?.[id]
+ if(!b)return 0
+ const dt=Math.max(0,now-b.at)
+ return Math.max(0,Math.min(1,b.level+(b.charging?dt/charge:-dt/discharge)))
+}
+export function chargePhone(s,id,on,now=labNow()){
+ s.power.battery[id]={at:now,level:battery(s,id,now),charging:on}
+ if(on)s.power.sockets[id]=true
+ else delete s.power.sockets[id]
+}
+export function supplied(s,id,now=labNow()){
+ if(s.power?.sockets){
+  if(isPhone(id))return battery(s,id,now)>0
+  if(!mainsDevice(id))return true
+  return plugged(s,id)&&!s.power.breaker[circuit(s,id)]
+ }
+ const c=circuit(s,id)
+ return !!c&&!s.power?.breaker?.[c]&&!s.power?.off?.[id]
+}
 export function powered(s,id){
- let c=circuit(s,id)
- return !s.live?.boot[id]&&!!c&&!s.power?.breaker?.[c]&&!s.power?.off?.[id]
+ return !s.live?.boot[id]&&supplied(s,id)
 }
 export function watts(id){return id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
 export function circuitCap(s){return isSchool(s)||isSite2(s)?3600:2300}
-export function loads(s){
- let list=[...Object.keys(s.devices),'SRV',...allClients,...laptops,'WR1',...accessPoints].filter(id=>present(s,id))
- let load=[0,0,0],cap=circuitCap(s)
- for(let id of list)if(!s.power?.off?.[id])load[circuit(s,id)]+=watts(id)
- for(let i of [1,2])if(load[i]>cap){s.power??={};(s.power.breaker??={})[i]='trip'}
+export function loads(s,trip=true){
+ const list=appliances(s),load=[0,0,0,0],cap=circuitCap(s)
+ if(s.power?.sockets)list.push(...phones.filter(id=>plugged(s,id)))
+ for(const id of list)if(s.power?.sockets?plugged(s,id):!s.power?.off?.[id])load[circuit(s,id)]+=watts(id)
+ if(trip)for(let i of [1,2,3])if(load[i]>cap){s.power??={};(s.power.breaker??={})[i]='trip'}
  return {list,load,cap}
 }

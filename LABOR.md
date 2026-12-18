@@ -14,9 +14,23 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 | B | A Kis laborban egy szabad fali aljzat elhelyezése vagy áthelyezése fúrás előtt |
 | F | Munkalap |
 | T | Kézben tartott telefon |
+| G | A célzott eszköz tápkábelének bedugása vagy kihúzása a teremben |
 | Q | Kilépés a rackből a megfogott kábelvéggel. Az egérrel azonnal körülnézhetsz. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
 | X | Kábel eltétele a teremben |
 | Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
+
+### Tápellátás és áramkimaradás
+
+Új pályán a PC-k, laptopok, szerverek, nyomtatók, routerek, switchek, AP-k és a vezeték nélküli router kihúzott dugóval indulnak. A hálózati kábelt áram nélkül is csatlakoztathatod. A kapcsolat csak az eszközök indítása után épül fel.
+
+- **Terem.** Nézz a konnektorra, és az **E** gombbal dugd be vagy húzd ki a tápkábelt. Az eszközre nézve a **G** ugyanezt teszi. Ha a gépre nézel, az első **E** bedugja a tápkábelt, és megnyitja az indítási képernyőt. Az **Esc** bezárja ezt az ablakot, az indítás folytatódik. A gép indulását a 3D monitoron is láthatod.
+- **Rack.** Nyisd ki az **E** gombbal. A bal oldali **230 V** elosztón válaszd ki az adott eszköz aljzatát. Az újonnan beszerelt eszközt is külön csatlakoztasd. A narancssárga fény indítást jelez, a zöld üzemkész állapotot. Kiszerelés előtt húzd ki a dugót.
+- **Telefon.** Az eszközszekrényben kattints a **Töltő bedugása** gombra. A játékban a teljes töltés 10 másodpercig tart, az akkumulátor 30 percig működik. Kézbevételkor a töltő lecsatlakozik. A telefon a **T** gombbal nyitható meg. A **Q** visszateszi a szekrénybe.
+- **Áramkörök.** A földszint és az emelet külön áramkör. A kéttelephelyes pályán Burgundiának is van saját áramköre. A játék áramkörönként a Kis laborban 2300 W, a többi pályán 3600 W felett oldja le a biztosítékot. Az **M → Hálózati napló** mutatja a csatlakoztatott eszközök összesített névleges terhelését. Húzz ki annyi fogyasztót, hogy a terhelés a határ alá kerüljön. A helyi rack elosztóján kattints a **Visszakapcsolás** gombra, vagy nézz a már kihúzott eszközre, és nyomj **G**-t. A bedugva maradt eszközök újraindulnak.
+
+**Páros feladat.** Mentsétek a switch konfigurációját a `write memory` paranccsal, majd változtassátok meg a nevét mentés nélkül. Az egyik játékos egy PC-n indítson folyamatos pinget egy másik elérhető gépre. A társa húzza ki a közös switch tápkábelét, majd dugja vissza. A hálózati kábelek a helyükön maradnak. Mérjétek meg, mikor tér vissza az első válasz. Miért hosszabb a kiesés a switch 40 másodperces indításánál? Ellenőrizzétek, melyik név maradt meg.
+
+A játékállás megőrzi a csatlakozókat, az indítási időket és a leoldott biztosítékokat. A korábbi verzióból betöltött, már működő vagy bekábelezett labor meglévő eszközeit a játék csatlakoztatva veszi át. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
 
 ### Mentés és visszatérés a főmenübe
 
@@ -303,4 +317,5 @@ A forrásmappában telepített Node.js és npm mellett futtathatók az alábbi p
     node preview.cjs play9.cjs
     node preview.cjs play10.cjs
     node preview.cjs playLive.cjs
+    node preview.cjs playPower.cjs
     node multiplayer.cjs

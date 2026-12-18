@@ -353,3 +353,20 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
 .netWatch .bad,#watchAlert{background:#fee2e2;color:#991b1b}
 #watchAlert,.watchPane p{padding:12px 18px}.netWatch .row{justify-content:center}
 @media(max-width:800px){.watchPane{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.netWatch{gap:6px}.watchHead h2{font-size:21px}}
+
+#rackPower{position:absolute;left:var(--gutter);top:calc(var(--head) + 12px);max-height:calc(100% - var(--head) - var(--base) - 24px);overflow:auto;width:125px;background:#102441eb;border:1px solid #526985;border-radius:10px;padding:7px;box-shadow:0 6px 20px #10244133;color:white}
+#rackPower section{padding:4px 5px 7px;display:grid;gap:3px}
+#rackPower b{font:700 19px Cond}
+#rackPower section b{color:#ffcb60}
+#rackPower span{font:10px Mono}
+#rackPower meter{width:100%;height:8px}
+#rackPower button{border:1px solid #59718c;border-radius:6px;background:#1f395b;display:flex;align-items:center;text-align:left;width:100%;padding:7px 5px;gap:9px;color:white;margin-top:4px}
+#rackPower button:hover{border-color:#ffcb60;background:#324e72}
+#rackPower small{display:block;color:#dbebff;font-size:12px}
+#rackPower i{flex:none;position:relative;width:35px;height:35px;background:radial-gradient(circle at 30% 50%,#132538 0 11%,transparent 12%),radial-gradient(circle at 70% 50%,#132538 0 11%,transparent 12%),#c3cfd8;border-radius:50%;border:3px solid #fff;box-shadow:inset 0 2px 3px #152b4855}
+#rackPower .inserted i:before{content:'';position:absolute;inset:2px;border-radius:50%;background:#102039;border:2px solid #344966;box-shadow:0 2px 4px #071422}
+#rackPower .inserted i:after{content:'';position:absolute;left:11px;top:13px;width:7px;height:23px;background:linear-gradient(90deg,#091123,#485974,#091123);border-radius:3px}
+#rackPower .inserted b{color:#81efbc}
+#rackPower .starting b{color:#ffd175}
+#rackPower .trip b,#rackPower .trip{color:#ffa799}
+@media(max-width:850px),(max-height:600px){#rackPower{left:5px;width:94px;padding:3px}#rackPower i{width:25px;height:25px}#rackPower b{font-size:15px}#rackPower button{gap:4px;padding:3px}#rackPower .inserted i:after{left:7px;top:9px;width:5px;height:16px}#rackPower span{font-size:9px}}

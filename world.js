@@ -8,7 +8,10 @@ import {CableTube,floorRoute,upper as FL2} from './cablepath.js'
 import {selectTarget} from './proximity.js'
 import {peerTrack} from './motion.js'
 import {nodes,edges,measure,occupancy,recalc} from './trays.js'
-import {powered} from './physical.js'
+import {labNow} from './labClock.js'
+import {bootSeconds,bootText} from './live.js'
+import {outletScene} from './outlets3d.js'
+import {powered,supplied} from './physical.js'
 import {six} from './ipv6.js'
 import {clients,allClients,floor2Clients,schoolClients,isSchool,isSite2,laptops,names,consoleDevice,client,wire,state,wallMeta,adminForWall,wallForAdmin} from './physical.js'
 import {network,diagnostics,serverConf,serverDiag,wirelessConf,wirelessPos,cabinetState,sandboxConf,linkReady,effectivePeer,printerConf} from './sim.js'
@@ -302,7 +305,7 @@ function rack(x,z,a,id,active=false){
  if(active&&j>=5&&j<=10)continue
  box(p,0,y-.084,.519,.684,.012,.033,black)
  for(let s of [-1,1])box(p,s*.313,y,.544,.022,.126,.06,dark)
- let c=rand()<.16?amberLed:mint
+ let c=0x172135
  box(p,.274,y,.511,.014,.013,.012,c)
  }
  if(id==='01'){
@@ -317,7 +320,7 @@ function rack(x,z,a,id,active=false){
  for(let j of [-1,1]){
  box(p,0,1.53+j*.435,.53,.675,.19,.043,dark)
  plane(p,0,1.53+j*.435,.558,.647,.16,vent)
- for(let i=0;i<3;i++)box(p,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,i===1?amberLed:mint)
+ for(let i=0;i<3;i++)box(p,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,0x172135)
  plane(p,.201,1.53+j*.435,.584,.13,.048,barcode)
  }
  }else if(active){
@@ -327,7 +330,7 @@ function rack(x,z,a,id,active=false){
  }
  for(let j=0;j<6;j++)tube(p,[[.13-j*.042,2.48,0],[.13-j*.042,2.82,-.05],[.21-j*.046,3.04,-.24],[.24-j*.045,3.26,-.53]],.019,j%3?black:0x145383)
  for(let j=0;j<4;j++){
- let b=plane(p,-.24+j*.065,.241+.176*j,.512,.018,.011,j===3?amberLed:mint);blinks.push(b)
+ let b=plane(p,-.24+j*.065,.241+.176*j,.512,.018,.011,j===3?amberLed:mint);b.userData.rack=Number(id);blinks.push(b)
  }
 }
 rack(2.48,1.42,-.82,'01',true)
@@ -400,6 +403,7 @@ light(scene,.67,2.85,-.14,0xfffdf8,2.0,5)
 light(scene,2.43,3.1,-3.9,0xfffbf2,3.4,7.5)
 light(scene,-2.6,3.1,-3.94,0xf5f9ff,3.4,7.5)
 const stations=[...annexStations],monitors=[],animCables=new Map(),anchors={},pcGroups=[]
+const outlets=outletScene(scene),powerLeds=[]
 function monitor(id,lt=false){
  let tex=texture(768,440,()=>{})
  monitors.push({tex,id,lt,key:null})
@@ -441,7 +445,8 @@ function buildPC(i,x,y0,z,roomIdx,hasWall=false){
  box(g,.778,1.121,-.111,.303,.59,.489,dark)
  plane(g,.778,1.168,.135,.257,.346,vent)
  plane(g,.778,.924,.136,.214,.071,label(names[id],'#1b3a6b','#ffffff',3))
- box(g,.778,1.38,.139,.03,.01,.011,mint)
+ outlets.add(id,g,-.78,.961,-.301,[[.715,.955,-.356],[.62,.858,-.427],[-.47,.85,-.423],[-.58,.85,-.224]],-.5,1)
+ powerLeds.push([id,dynBox(g,.778,1.38,.139,.03,.01,.011,mint),mint])
  box(g,.767,1.32,-.369,.04,.032,.039,black)
  let dropX=x+.767,dropZ=z-.37
  anchors['PP:'+String(i+1).padStart(2,'0')]={jack:[dropX,y0+1.32,dropZ],mid:[dropX,y0+.95,dropZ-.21],drop:[dropX,y0,dropZ-.22]}
@@ -720,7 +725,7 @@ let site2Obstacle=(x,z,w,d)=>{site2Blocks.push({x,z,w,d})}
  for(let j of [-1,1]){
   box(rb,0,1.53+j*.435,.53,.675,.19,.043,dark)
   plane(rb,0,1.53+j*.435,.558,.647,.16,vent)
-  for(let i=0;i<3;i++)box(rb,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,i===1?amberLed:mint)
+  for(let i=0;i<3;i++)box(rb,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,0x172135)
  }
  hw2=hardware(rb,texture,noise,bloom)
 
@@ -945,7 +950,8 @@ let wrGroup=obj(scene,6.4,FL2,2.4,0,-PI/3)
  dynBox(wrGroup,0,.80,0,.34,.06,.22,0x1f2937)
  for(let a of [-.12,0,.12])cyl(wrGroup,a,.95,-.09,.009,.28,0x111827,-.18)
  plane(wrGroup,0,.80,.114,.18,.045,label('WR1','#1b3a6b','#ffffff',3.5))
- let wrLed=plane(wrGroup,.11,.80,.114,.02,.015,mint);blinks.push(wrLed)
+ let wrLed=plane(wrGroup,.11,.80,.114,.02,.015,mint);powerLeds.push(['WR1',wrLed,mint])
+ outlets.add('WR1',wrGroup,.272,.847,-.11,[[.146,.799,-.09],[.171,.785,.04],[.258,.782,.068]],-.5,-1,.78)
 }
 const wrStation={name:'WR1 WIRELESS ROUTER',id:'WR1',room:3,x:6.4,y:FL2+1.26,z:2.4}
 stations.push(wrStation)
@@ -972,7 +978,8 @@ const apGroups=[],apStations=[]
 function buildWallAP(id,x,y,z,ry,roomIdx){
  let g=obj(scene,x,y,z,0,ry)
  cyl(g,0,0,.035,.17,.05,0xf8fafc,PI/2)
- cyl(g,0,0,.065,.10,.012,0x2563eb,PI/2)
+ powerLeds.push([id,cyl(g,0,0,.065,.10,.012,0x2563eb,PI/2),'!3686ff'])
+ outlets.add(id,g,.325,0,.03,[[.11,-.1,.05],[.16,-.26,.058],[.29,-.23,.096]],0,1)
  plane(g,0,-.22,.025,.18,.052,label(id,'#1b3a6b','#ffffff',3.4))
  apGroups.push(g)
  let st={name:id+' ACCESS POINT',id,room:roomIdx,x,y:y+.18,z}
@@ -1105,9 +1112,7 @@ for(let i=0;i<3;i++){
  // Bend over the rear edge of the desk, independent of the laptop rotation.
  const edge=(x,y,z)=>desk.localToWorld(new V(x,y,z)).toArray()
  anchors[id+':COM']={jack:wpt(.402,.028,-.124),mid:edge(x+.43,.87,-.605),drop:edge(x+.43,0,-.615)}
- const power=g.localToWorld(new V(-.375,.027,-.224))
- desk.worldToLocal(power)
- tube(desk,[power.toArray(),[x-.417,.861,-.49],[x-.417,.854,-.575],[x-.417,.76,-.60],[x-.417,.12,-.60],[x-.417,.035,-.60],[x-.35,.024,-.60],[x-.1,.024,-.60]],.008,black)
+ outlets.add(id,g,-.3,.114,.345,[[-.38,.027,-.17],[-.417,.035,-.09],[-.41,.039,.275],[-.33,.038,.44]],-.65,1,.78)
 }
 function circleDot(lid){cyl(lid,0,.243,.016,.005,.003,steel,PI/2)}
 stations.push({name:'RACK 01',id:'rack',room:0,x:1.99,z:1.88,y:1.68})
@@ -1132,6 +1137,7 @@ box(srvDesk,-.16,.83,-.04,.26,.025,.2,dark)
 obj(srvDesk,-.16,1.17,-.02,0,0,0,new T.Mesh(new RoundedBoxGeometry(.60,.40,.045,3,.014),mat(black)))
 plane(srvDesk,-.16,1.175,.005,.56,.35,monitor('SRV',false))
 box(srvDesk,-.16,.84,.17,.40,.02,.14,dark)
+outlets.add('SRV',srvDesk,-.31,.696,.28,[[.25,.98,-.207],[.23,.82,-.32],[-.19,.535,-.28],[-.28,.51,.168],[-.31,.526,.338]],-.18,1)
 srvDesk.updateWorldMatrix(true,false)
 let sp=(lx,ly,lz)=>{let v=srvDesk.localToWorld(new V(lx,ly,lz));return [v.x,v.y,v.z]}
 anchors['SRV:LAN']={jack:sp(.24,1.05,-.23),mid:sp(.30,.98,-.34),drop:[sp(.34,0,-.26)[0],.022,sp(.34,0,-.26)[2]]}
@@ -1167,6 +1173,7 @@ function buildPrinter3D(id,x,y0,z,ry,roomIdx){
  let lp=(lx,ly,lz)=>g.localToWorld(new V(lx,ly,lz)).toArray()
  anchors[id+':LAN']={jack:lp(0,.88,-.24),mid:lp(0,.42,-.30),drop:[lp(0,0,-.26)[0],y0+(y0>0?.026:.022),lp(0,0,-.26)[2]]}
  stations.push({name:names[id]+' NYOMTATÓ',id,room:roomIdx,x,y:y0+1.06,z})
+ outlets.add(id,g,-.186,.554,.277,[[-.242,.91,-.153],[-.36,.74,-.155],[-.346,.421,.279],[-.22,.39,.357]],0,1)
  prtGroups[id]=g;prtLeds[id]=led;prtSheets[id]=sheet
 }
 // Reuse a single canvas per desk or tray instead of allocating a texture per job.
@@ -1221,7 +1228,7 @@ for(const [x,y,z,room] of bins){
  }
  stations.push({id:'bin'+room,name:'PAPÍRGYŰJTŐ',room,x,y:y+.55,z})
 }
-buildPrinter3D('PRT1',-4.35,0,-3.85,PI/2,1)
+buildPrinter3D('PRT1',-4.86,0,-2.36,PI/2,1)
 buildPrinter3D('PRT2',24.90,.034,4.95,PI,5)
 prtGroups['PRT2'].visible=false
 
@@ -1244,6 +1251,7 @@ let lt4Group=obj(scene,21.55,.034,.55,0,0);lt4Group.userData.mobile=new Map()
  obj(lid4,0,0,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.52,.33,.022,3,.008),mat(black)))
  plane(lid4,0,.002,.014,.49,.295,monitor('LT4',true))
  box(lt4Group,.255,.81,-.04,.024,.016,.038,black)
+ outlets.add('LT4',lt4Group,-.401,.892,.002,[[-.25,.81,-.03],[-.29,.819,-.022],[-.30,.816,.15],[-.413,.809,.173]],-.5,1,.82)
  lt4Group.updateWorldMatrix(true,false)
  let p4=(lx,ly,lz)=>lt4Group.localToWorld(new V(lx,ly,lz)).toArray()
  anchors['LT4:COM']={jack:p4(.265,.81,-.04),mid:p4(.30,.42,-.12),drop:[p4(.30,0,-.12)[0],.056,p4(.30,0,-.12)[2]]}
@@ -1828,7 +1836,26 @@ function move(dt,keys){
  pos.y=floorY+1.57
  return Math.hypot(pos.x-oldX,pos.z-oldZ)
 }
+const startingMonitors=new Set()
+let nextBootFrame=0
+function paintStartup(m,now){
+ const g=m.tex.image.getContext('2d'),id=m.id
+ const progress=Math.max(0,Math.min(1,1-(m.state.live.boot[id]-now)/(1000*bootSeconds(id))))
+ rect(g,'#0e2038',0,0,768,440)
+ rect(g,'#f3b73b',0,0,768,10)
+ txt(g,'#f6c157','NETSHIFT   /   '+names[id],48,75,27,'monospace')
+ txt(g,'#ffffff','Rendszerindítás',48,191,55)
+ txt(g,'#c7d7e8',bootText(m.state,id,now),48,269,23,'monospace')
+ rect(g,'#385276',48,337,670,14)
+ rect(g,'#f3b73b',48,337,670*progress,14)
+ m.tex.needsUpdate=true
+}
 function update(dt,time,keys,work){
+ if(startingMonitors.size&&time>=nextBootFrame){
+  nextBootFrame=time+.5
+  const now=labNow()
+  for(const m of startingMonitors)paintStartup(m,now)
+ }
  let p=track.read(performance.now())
  if(p){
   let ox=partner.position.x,oz=partner.position.z
@@ -1940,7 +1967,7 @@ function update(dt,time,keys,work){
   let ang=d.open*1.48*d.dir
   d.left.rotation.y=ang;d.right.rotation.y=-ang
  }
- for(let i=0;i<blinks.length;i++)blinks[i].visible=Math.sin(time*(4+i%8)+4*i)>.1
+ for(let i=0;i<blinks.length;i++)blinks[i].visible=!!blinks[i].userData.on&&Math.sin(time*(4+i%8)+4*i)>.1
  if(work?.active){
   const room=floorY>=FL2/2?3:pos.z>=wallZ?0:pos.x>=5.95?2:1
   work.tick(dt,time,room)
@@ -1979,7 +2006,7 @@ function available(st){
 function target(){
  let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
  let f=Math.cos(pitch),dir={x:-Math.sin(yaw)*f,y:Math.sin(pitch),z:-Math.cos(yaw)*f}
- let q=selectTarget(dynamicStations.length?stations.concat(dynamicStations):stations,camera.position,dir,roomIdx,available)
+ let q=outlets.hit(camera.position,dir,roomIdx)||selectTarget(dynamicStations.length?stations.concat(dynamicStations):stations,camera.position,dir,roomIdx,available)
  if(!q)return null
  let p=new V(q.x,q.y,q.z).project(camera)
  if(p.z<=0||p.z>=1||Math.abs(p.x)>.97||Math.abs(p.y)>.97)return null
@@ -2003,7 +2030,7 @@ function target(){
    }
   }
  }
- return {name:q.name,id:q.id,outlet,x:(p.x+1)*50,y:(1-p.y)*50}
+ return {name:q.name,id:q.id,power:q.power,outlet,x:(p.x+1)*50,y:(1-p.y)*50}
 }
 const lamp=light(scene,1.47,2.02,2.06,0xfffbf4,.8,2.5)
 function wiring(s,rackId=1){
@@ -2051,6 +2078,9 @@ function status(s,owner){
  }
  eachRack((unit,n)=>{unit.sync(s,n);unit.hold(carryRef)})
  syncSandbox3D(s)
+ outlets.sync(s,stations)
+ for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
+ for(const b of blinks)b.userData.on=s.rackSlots[b.userData.rack]?.some(id=>powered(s,id))
  // Refresh live 2D Topology Whiteboard whenever cables, devices, IPs, or Wi-Fi change
  let topoKey=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
  const net=network(s)
@@ -2064,8 +2094,14 @@ function status(s,owner){
 
  }
  const hosts6=six(s,net).hosts
+ startingMonitors.clear()
  for(let m of monitors){
  let {id,lt,tex}=m
+ if(s.live?.boot[id]&&supplied(s,id)){
+  m.state=s;m.key='boot';startingMonitors.add(m);paintStartup(m,labNow())
+  continue
+ }
+ delete m.state
  if(!powered(s,id)){
   if(m.key!=='off'){rect(tex.image.getContext('2d'),'#090e13',0,0,768,440);tex.needsUpdate=true;m.key='off'}
   continue

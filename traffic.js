@@ -1,5 +1,5 @@
 import {labNow} from './labClock.js'
-import {client,dev,portname,allEndpoints,present} from './physical.js'
+import {powered,client,dev,portname,allEndpoints,present} from './physical.js'
 import {wifiNetworks,network,tracePath,publicIP,dnsServers,diagnostics,resolveDNS,ipok,logNat,plan,hasWAN} from './sim.js'
 import {ping6,status6,web6} from './ipv6.js'
 
@@ -24,7 +24,7 @@ export function counters(s,key){
  return (c.rx||0)+' packets input, '+(c.tx||0)+' packets output, '+(c.bytes||0)+' bytes, '+(c.crc||0)+' CRC, '+(c.collisions||0)+' collisions, '+(c.flood||0)+' flooded'
 }
 export function radioQuality(s,id,n,list){
- const peers=allEndpoints.filter(k=>k!==id&&present(s,k)&&client(s,k)?.wifi?.target===n.id&&!client(s,k).wifiOff&&!client(s,k).wifi.ready&&
+ const peers=allEndpoints.filter(k=>k!==id&&present(s,k)&&powered(s,k)&&client(s,k)?.wifi?.target===n.id&&!client(s,k).wifiOff&&!client(s,k).wifi.ready&&
   (!n.bandKey||n.bandKey===(client(s,k).wifi.bandKey||'24'))).length
  const busy=list.filter(o=>o!==n&&o.band===n.band&&Math.abs(n.channel-o.channel)<(n.band===5?1:5)&&o.signal>15).length
  const dbm=Math.round(-92+n.signal*.59)
@@ -102,6 +102,7 @@ function learn(s,net,legs,size,now){
  return {ports,cold,delivered}
 }
 export function probe(s,id,ip,size=32,source='',now=labNow(),random=Math.random){
+ if(!powered(s,id))return {ok:false,ms:1,ttl:0,rate:0}
  const l=s.live,net=network(s)
  const ios=!!s.devices[id],external=[...dnsServers,publicIP,'198.51.100.1'].includes(ip)
  const path=tracePath(s,ip,id,source,net,true)

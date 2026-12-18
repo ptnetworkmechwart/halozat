@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict')
 const {createSlot}=await import('./scenarios.js')
 const lab=createSlot('empty')
+ ;(await import('./physical.js')).initPower(lab,true)
 let key=k=>page.keyboard.press(k)
 await page.addInitScript(()=>{
  const seed=sessionStorage.getItem('lab-seed')

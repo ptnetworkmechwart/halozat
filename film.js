@@ -44,7 +44,7 @@ export function film(canvas,scene){
   const mat=o.material
   if(mat?.isMeshStandardMaterial&&!mat.transparent){
    if(!lambert.has(mat)){
-    const simple=new MeshLambertMaterial({map:mat.map,side:mat.side})
+    const simple=new MeshLambertMaterial({map:mat.map,side:mat.side,vertexColors:mat.vertexColors})
     simple.color=mat.color // preserve live colours, e.g. the cable in hand
     lambert.set(mat,simple)
    }

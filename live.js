@@ -1,17 +1,17 @@
 import {labNow} from './labClock.js'
 // Coarse, serializable deadlines. Nothing here runs on the render loop.
 // The lab opens with its existing links settled. A changed link starts afresh.
-import {dev,portname,client,allClients,accessPoints,present} from './physical.js'
+import {plugged,supplied,loads,circuitName,phones,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
 import {resolveEffCables,network,makeDevice,dhcpDetail,wifiNetworks,wirelessConf,recoverStartup} from './sim.js'
 import {frame} from './traffic.js'
 import {advanceRouting} from './routing.js'
-import {advanceLeases} from './leases.js'
-export const bootSeconds=id=>id.startsWith('SW')?40:id==='SRV'?45:id.startsWith('PC')?14:id.startsWith('AP')||id==='WR1'?20:28
+import {clearLease,advanceLeases} from './leases.js'
+export const bootSeconds=id=>id.startsWith('SW')?40:id==='SRV'?45:id.startsWith('PC')?14:id.startsWith('LT')?9:id.startsWith('PRT')?8:id.startsWith('AP')||id==='WR1'?20:28
 export function bootText(s,id,now=labNow()){
  const end=s.live?.boot[id]
  if(!end)return ''
  const left=Math.max(0,Math.ceil((end-now)/1000)),ratio=1-left/bootSeconds(id)
- const os=s.devices[id]?'IOS':id==='SRV'?'Server OS':id.startsWith('PC')?'Windows':'Firmware'
+ const os=s.devices[id]?'IOS':id==='SRV'?'Server OS':/^(PC|LT)/.test(id)?'Windows':'Firmware'
  const phase=ratio<.17?'POST · hardverellenőrzés':ratio<.33?'RAM · memória ellenőrzése':ratio<.72?os+' betöltése':ratio<.9?'Konfiguráció betöltése':'Szolgáltatások indítása'
  return id+' · '+phase+' · '+left+' s'
 }
@@ -20,19 +20,20 @@ export function saveStartup(d,running){
  d.startup=structuredClone(config)
  d.saved=running(d)
 }
-export function restart(s,id,now=labNow()){
- const live=s.live,d=s.devices[id]
- if(!live||live.boot[id])return
- if(d){
-  const next=d.startup?{...structuredClone(d.startup),saved:d.saved,startup:d.startup}:makeDevice(id)
-  s.devices[id]=next
-  for(const key in live.err)if(dev(key)===id)delete live.err[key]
- }
+function resetVolatile(s,id,restoreConfig){
+ const l=s.live,d=s.devices[id]
+ if(d&&restoreConfig)s.devices[id]=d.startup?{...structuredClone(d.startup),saved:d.saved,startup:d.startup}:makeDevice(id)
+ if(id==='R1')s.translations=[]
+ for(const table of [l.arp,l.mac,l.dns])delete table[id]
+ for(const table of [l.stats,l.err])for(const k in table)if(dev(k)===id)delete table[k]
+}
+export function restart(s,id,now=labNow(),firstPower=false){
+ const live=s.live
+ if(!live||live.boot[id]||!supplied(s,id,now))return
+ resetVolatile(s,id,!firstPower)
  live.boot[id]=now+bootSeconds(id)*1000
  record(s,id,'Rendszerindítás · '+bootSeconds(id)+' s',now)
- for(const table of ['arp','mac','dns'])delete live[table][id]
- for(const key in live.stats)if(dev(key)===id)delete live.stats[key]
- if(id.startsWith('PC')){
+ if(allEndpoints.includes(id)){
   const p=client(s,id)
   delete p.discover
   if(p.dhcp){p.ip='';p.retry=live.boot[id];delete p.expires;delete p.renew}
@@ -151,7 +152,7 @@ function updateLinks(s,now,settled){
 }
 function roaming(s,now){
  for(const [id,p] of [['PC',s.pc],...Object.entries(s.clients)]){
-  if(!p?.wifi?.target||p.wifiOff){if(p?.wifi)delete p.wifi.ready;continue}
+  if(!p?.wifi?.target||p.wifiOff||!supplied(s,id,now)||s.live.boot[id]){if(p?.wifi)delete p.wifi.ready;continue}
   const w=p.wifi
   if(w.ready){
    if(w.ready>now)continue
@@ -168,14 +169,58 @@ function roaming(s,now){
   }
  }
 }
+// A power cut also cancels a partially completed boot. Preserve only NVRAM.
+function powerLost(s,id,now){
+ resetVolatile(s,id,true)
+ delete s.live.boot[id]
+ if(allEndpoints.includes(id)){
+  const p=client(s,id)
+  clearLease(p)
+  if(p.dhcp)Object.assign(p,{ip:'',mask:'',gw:'',dns:''})
+  if(p.wifi)delete p.wifi.ready
+ }
+ record(s,id,'Tápellátás megszűnt',now)
+}
+function updatePower(s,now){
+ const l=s.live,p=s.power,prev=l.feed
+ const {list}=loads(s)
+ for(const c of [1,2,3]){
+  if(!!l.trips?.[c]!==!!p.breaker[c])record(s,'230 V',circuitName(c)+(p.breaker[c]?' · Túlterhelés, biztosíték leoldott':' · Biztosíték visszakapcsolva'),now)
+ }
+ l.trips={...p.breaker}
+ for(const id of Object.keys(p.sockets))if(!list.includes(id))delete p.sockets[id]
+ const active={}
+ for(const id of phones){
+  const charging=plugged(s,id)&&!p.breaker[1]
+  if(!!p.battery[id]?.charging!==charging){
+   const level=battery(s,id,now)
+   p.battery[id]={at:now,level,charging}
+  }
+  if(!list.includes(id)&&present(s,id))list.push(id)
+ }
+ for(const id of list){
+  if(!supplied(s,id,now))continue
+  active[id]=true
+  if(prev&&!prev[id]){
+   if(isPhone(id)){
+    const c=client(s,id)
+    if(c.dhcp)c.retry=now
+   }else restart(s,id,now,true)
+  }
+ }
+ for(const id in prev)if(!active[id])powerLost(s,id,now)
+ l.feed=active
+ return list
+}
 export function advance(s,now=labNow(),settled=false){
  const l=s.live
  if(!l)return
  for(const table of [l.arp,l.mac,l.dns])for(const entries of Object.values(table)){
   for(const key in entries)if(entries[key].until<=now)delete entries[key]
  }
- const ids=[...Object.keys(s.devices),...accessPoints.filter(id=>present(s,id)),...allClients.filter(id=>present(s,id)),'SRV','WR1'].filter(id=>present(s,id))
- for(const id of ids)if(!settled&&!l.known.includes(id))restart(s,id,now)
+ const manual=!!s.power?.sockets
+ const ids=manual?updatePower(s,now):[...Object.keys(s.devices),...accessPoints.filter(id=>present(s,id)),...allClients.filter(id=>present(s,id)),'SRV','WR1'].filter(id=>present(s,id))
+ for(const id of ids)if(!manual&&!settled&&!l.known.includes(id))restart(s,id,now)
  l.known=ids
  for(const id in l.boot)if(l.boot[id]<=now||!ids.includes(id)){
   if(ids.includes(id))record(s,id,'Indítás kész',now)
@@ -228,6 +273,7 @@ export function advance(s,now=labNow(),settled=false){
 export function due(s,now=labNow()){
  const l=s.live
  if(!l)return true
+ if(s.power?.sockets&&phones.some(id=>!!l.feed?.[id]!==((present(s,id)||plugged(s,id))&&battery(s,id,now)>0)))return true
  return Object.values(l.boot).some(t=>t<=now)||Object.values(l.ports).some(p=>p.next&&p.next<=now)||
   Object.values(l.neighbors).some(p=>p.next<=now)||Object.values(l.gateways).some(p=>p.until&&p.until<=now)||
   [s.pc,...Object.values(s.clients)].some(p=>p&&(p.wifi?.ready<=now||p.discover?.next<=now||p.retry<=now||p.expires<=now||p.renew<=now))

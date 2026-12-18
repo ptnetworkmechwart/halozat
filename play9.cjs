@@ -32,6 +32,7 @@ await page.addInitScript(()=>{
 async function load(slot,wr=false){
  const {createSlot}=await import('./scenarios.js')
  const lab=createSlot(slot)
+ ;(await import('./physical.js')).initPower(lab,true)
  if(slot==='empty')lab.wallRuns.F1=(await import('./wall.js')).finishedRun()
  if(wr)lab.cabinet={WR1:'placed',PH1:'cabinet',PH2:'cabinet',AP1:'placed',AP2:'placed'}
  await page.evaluate(({lab,slot})=>sessionStorage.setItem('lab-seed',JSON.stringify({states:[lab,lab,lab],slot,extra:{[slot]:lab}})),{lab,slot})

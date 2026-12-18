@@ -2,7 +2,7 @@ import {CableTube} from './cablepath.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {state,types,wire,wallMeta} from './physical.js'
+import {supplied,powered,state,types,wire,wallMeta} from './physical.js'
 import {rackSlots,linkReady} from './sim.js'
 const V=T.Vector3,pi=Math.PI,S=.000424
 export function hardware(host,texture,noise,bloom){
@@ -11,7 +11,7 @@ host.add(root);root.position.set(0,1.53,.575);root.scale.setScalar(S)
 let base=new T.Group(),overview=new T.Group(),dynamic=new T.Group(),preview=new T.Group(),loose=new T.Group()
 root.add(base,overview,dynamic,preview,loose)
 overview.visible=false
-let sockets={},cache=new Map(),lights=[],leds,lastBuild='',signature='',ghostKey='',curRackH=1370
+let indicators=[],sockets={},cache=new Map(),lights=[],leds,lastBuild='',signature='',ghostKey='',curRackH=1370
 const std=(color,metalness=.17,roughness=.38)=>new T.MeshStandardMaterial({color,metalness,roughness})
 function mat(c){if(c.isMaterial)return c
  if(!cache.has(c))cache.set(c,c.startsWith('!')?new T.MeshBasicMaterial({color:'#'+c.slice(1)}):std(c))
@@ -120,9 +120,10 @@ function device(y,w,h,m,x=0){
  face(base,x,y,3.5,w-6,h-6,m)
  for(let j of [-1,1])for(let i of [-1,1])screw(x+j*(w/2-24),y+i*(h/2-30))
 }
-function lightbar(x,y,color){
+function lightbar(id,x,y,color){
  box(base,x,y,10,28,12,11,black)
- box(base,x,y,16,23,7,2,'!'+color)
+ indicators.push({id,color:'!'+color,index:lights.length})
+ lights.push([x,y])
 }
 function buildSwitch(id,y){
  device(y,1594,234,panelTexture(1590,230,g=>{
@@ -142,7 +143,7 @@ function buildSwitch(id,y){
  port(id+':CON',-527,y-9,true)
  for(let j=0;j<24;j++)port(id+':Fa0/'+(j+1),370+78*Math.floor(j/2)+Math.floor(j/8)*16-795,y+(j%2?-40:22))
  port(id+':Gi0/1',602,y-9);port(id+':Gi0/2',697,y-9)
- lightbar(-669,y+77,'22c55e')
+ lightbar(id,-669,y+77,'22c55e')
 }
 function buildBlank(y,caption){
  device(y,1594,234,panelTexture(1590,230,g=>{
@@ -175,7 +176,7 @@ function buildRouter(id,y,hasG2=false){
  port(id+':Gi0/0',1035-795,y-2)
  port(id+':Gi0/1',1155-795,y-2)
  if(hasG2)port(id+':Gi0/2',1275-795,y-2)
- lightbar(666,y+62,'22c55e');lightbar(666,y+25,'38bdf8')
+ lightbar(id,666,y+62,'22c55e');lightbar(id,666,y+25,'38bdf8')
 }
 function buildWR1(y){
  device(y,1594,234,panelTexture(1590,230,g=>{
@@ -186,10 +187,10 @@ function buildWR1(y){
   text(g,1190,126,'WIRELESS ROUTER · 2.4 / 5 GHz',24,'#cbd5e1')
  }))
  port('WR1:WAN',315-795,y-2);port('WR1:LAN1',425-795,y-2);port('WR1:LAN2',525-795,y-2);port('WR1:LAN3',625-795,y-2);port('WR1:LAN4',725-795,y-2)
- lightbar(-669,y+77,'22c55e')
+ lightbar(id,-669,y+77,'22c55e')
 }
 function build(s,rackId=1){
- release(base);hold(null);sockets={};lights=[]
+ release(base);hold(null);sockets={};lights=[];indicators=[]
  let list=rackSlots(s)[rackId]||[]
  let n=list.length
  // Dynamic rack vertical layout: non-overlapping spacing for up to 5 routers/switches + bottom panel
@@ -330,6 +331,7 @@ function directCable(group,p,type,n){
 function sync(s,rackId=1){
  let bKey=[rackId,(rackSlots(s)[rackId]||[]).join(','),Object.keys(s.devices).sort().join(',')].join('|')
  if(lastBuild!==bKey){lastBuild=bKey;build(s,rackId);buildLights();signature='';preview.visible=false;ghostKey=''}
+ for(const lamp of indicators)setLight(lamp.index,!supplied(s,lamp.id)?'#172a27':powered(s,lamp.id)?lamp.color:'!ffb627')
  let str=rackId+'|'+s.cables.filter(w=>sockets[w.a]||sockets[w.b]).map(w=>[w.a,w.b,w.type].join('/')).join('|')
  if(str!==signature){
  signature=str;release(dynamic)

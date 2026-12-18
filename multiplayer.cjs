@@ -95,7 +95,7 @@ try{
  await b.waitForFunction(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.pc.ip==='10.1.1.20',null,{timeout:4000})
  let syncMs=Date.now()-t0
  assert(syncMs<1500,'Sync was too slow: '+syncMs+'ms')
- assert.equal(await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power),undefined)
+ assert(await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power.sockets.SW1))
 
  // The server advances links and DHCP even when a student is paused.
  for(const p of [a,b])await p.waitForFunction(()=>{
@@ -105,6 +105,16 @@ try{
  const stateAt=p=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.live.ports['SW1:Fa0/1'])
  assert.deepEqual(await stateAt(a),await stateAt(b))
  console.log('PASS synchronized port deadlines and DHCP retries in both sessions')
+ // The cables stay attached when one partner cuts power to a switch.
+ const cut=await a.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state)
+ delete cut.power.sockets.SW1
+ await a.keyboard.press('Escape')
+ await load({...progressFile,state:cut})
+ await b.waitForFunction(()=>{
+  const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
+  return !s.power.sockets.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
+ },null,{timeout:4200})
+ console.log('PASS synchronized power loss, persistent physical cable')
  // 8. Teacher sees live log & both players
  await t.getByText('Mentés betöltve',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})

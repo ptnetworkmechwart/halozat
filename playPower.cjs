@@ -1,0 +1,93 @@
+// Camera placement is exposed only in this test build.
+const assert=require('node:assert/strict'),fs=require('fs'),url=page.url()
+const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
+ name:'power-check',
+ setup(b){
+ b.onLoad({filter:/outlets3d\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {add,sync,hit}', 'return {add,sync,hit,units}')}))
+ b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
+ window.sceneTest={position,restore,stations,available,target,check(){
+  const initial=position(),miss=[]
+  for(const u of outlets.units.filter(u=>u.shown)){
+   let found=false
+   const y=u.room===3?4.1:0
+   for(const d of [1.12,1.33,.91,.72,.51])for(let i=0;i<32&&!found;i++){
+    const yaw=i*Math.PI/16,x=u.pos.x+d*Math.sin(yaw),z=u.pos.z+d*Math.cos(yaw)
+    const region=y?3:z>=wallZ?(site2Mode&&x>=18.2?5:schoolMode&&x>=5.95?4:0):x>=5.95?2:1
+    if(region!==u.room||Math.abs(Math.atan2(u.pos.y-1.57-y,d))>1.37)continue
+    restore({x,z,y,yaw,pitch:0})
+    if(Math.hypot(pos.x-x,pos.z-z)>.001)continue
+    const eye=new V(x,y+1.57,z)
+    found=outlets.hit(eye,u.pos.clone().sub(eye).normalize(),region)?.id===u.id
+   }
+   if(!found)miss.push([u.id,u.pos.toArray()])
+  }
+  restore(initial)
+  return miss
+ }}
+ return {position,pose,`)}))}
+}]})
+const html=fs.readFileSync(require('node:url').fileURLToPath(url),'utf8').replace(/<script>[\s\S]*?<\/script>/,()=>'<script>'+outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
+await page.route(url,r=>r.fulfill({contentType:'text/html',body:html}))
+const key=k=>page.keyboard.press(k),click=q=>page.locator(q).first().click({timeout:4200})
+const saveState=()=>page.evaluate(()=>{
+ window.dispatchEvent(new Event('pagehide'))
+ return JSON.parse(localStorage.getItem('netshift.hu.v1')).extra.empty
+})
+async function look(x,z,yaw,pitch,id){
+ await page.evaluate(p=>sceneTest.restore(p),{x,z,yaw,pitch,y:0})
+ await page.waitForSelector('.mark:visible[data-target="'+id+'"]',{timeout:4400})
+ await page.waitForTimeout(300)
+}
+await page.reload();await click('[data-do=level][data-n=empty]')
+assert.deepEqual((await saveState()).power.sockets,{})
+assert.deepEqual(await page.evaluate(()=>sceneTest.check()),[])
+await look(-2.29,-3.84,-.25,-.48,'PC2')
+await shot('power-off')
+assert(await page.evaluate(()=>sceneTest.target()?.power))
+await key('e')
+let s=await saveState()
+assert(s.power.sockets.PC2&&s.live.boot.PC2)
+await page.waitForTimeout(420)
+await shot('power-in')
+await look(1.99,3.12,0,0,'rack')
+await key('e')
+await click('[data-mains=R1]')
+await click('[data-mains=SW1]')
+await shot('power-rack')
+await key('q')
+s=await saveState()
+assert(s.live.boot.R1&&s.live.boot.SW1&&!s.live.boot.SW2)
+await look(-.72,-3.55,.41,-.22,'PC2')
+await key('e')
+await page.waitForSelector('.winScreen',{timeout:18000})
+await key('Escape')
+await key('g')
+s=await saveState()
+assert(!s.power.sockets.PC2&&!s.live.boot.PC2)
+await key('g')
+assert((await saveState()).live.boot.PC2)
+await page.reload();await click('[data-do=level][data-n=empty]')
+s=await saveState()
+assert(s.power.sockets.SW1&&s.power.sockets.PC2&&!s.power.sockets.SW2)
+await look(1.99,3.12,0,0,'rack')
+await key('e');await click('[data-mains=SW1]');await key('q')
+s=await saveState()
+assert(!s.power.sockets.SW1&&!s.live.boot.SW1)
+console.log('PASS 3D socket, PC startup and cutoff, individual rack sockets, save and reload')
+
+await look(3.43,4.65,-Math.PI/2,-.11,'cabinet')
+await key('e')
+await click('[data-cab="charge"][data-id="PH1"]')
+await page.waitForFunction(()=>parseInt(document.querySelector('[data-charge="PH1"]').innerText)>1,null,{timeout:3500})
+await click('[data-cab="takePh"][data-id="PH1"]')
+await key('t')
+await page.waitForSelector('.iosStatus',{timeout:3500})
+assert(!(await saveState()).power.sockets.PH1)
+await key('Escape');await key('q')
+console.log('PASS cabinet charger, unplugging and portable phone use')
+for(const slot of ['school','site2']){
+ await key('Escape');await click('#returnHome');await click('#skipSave')
+ await click('[data-do=level][data-n='+slot+']')
+ assert.deepEqual(await page.evaluate(()=>sceneTest.check()),[])
+}
+console.log('PASS outlet reach on all three maps')

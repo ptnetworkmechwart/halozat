@@ -1,6 +1,6 @@
 import {installed,runStatus} from './wall.js'
 import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
-import {present,isSchool,isSite2,isPrinter} from './physical.js'
+import {powered,supplied,plugged,present,isSchool,isSite2,isPrinter} from './physical.js'
 import {allClients,phones,printers,allEndpoints,wallOutlets,outletInfo,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
 import {network,rackSlots,serverConf,wirelessConf,wirelessPos,cabinetState,wifiConnected,diagnostics,linkReady,printerConf} from './sim.js'
 
@@ -618,8 +618,9 @@ export function drawTopology(canvas,s,net=network(s)){
   g.fillText(title,x+10,y+25,n.w-32)
 
   // Subtitle (IP / VLAN / SSID / Room)
-  let sub=deviceSub(s,id)
-  g.fillStyle='#475569'
+  const off=!supplied(s,id),starting=!!s.live?.boot[id]
+  let sub=off?(n.kind==='phone'?'Lemerült':plugged(s,id)?'Biztosíték leoldott':'Nincs tápellátás'):starting?'Indítás…':deviceSub(s,id)
+  g.fillStyle=off?'#a43624':starting?'#935800':'#475569'
   g.font='600 11px ui-monospace, SFMono-Regular, monospace'
   let maxCh=Math.max(10,Math.floor((n.w-20)/6.7))
   if(sub.length>maxCh)sub=sub.slice(0,maxCh-1)+'…'
@@ -660,12 +661,12 @@ export function drawTopology(canvas,s,net=network(s)){
     let st=portStatus(s,'WR1:'+pn)
     drawPortChip(g,x+8+idx*(cw+gap),py,cw,30,pn.replace('LAN','L'),st)
    })
-   let wfOn=wirelessConf(s).WR1?.enabled
+   let wfOn=powered(s,id)&&wirelessConf(s).WR1?.enabled
    drawPortChip(g,x+8+5*(cw+gap),py,cw,30,'WiFi',wfOn?'wifi':'free')
   }else if(n.kind==='ap'){
    let cw=(pw-5)/2
-   drawPortChip(g,x+8,py,cw,30,'PoE LAN',portStatus(s,id+':LAN'))
-   drawPortChip(g,x+8+cw+5,py,cw,30,'Wi-Fi',wirelessConf(s)[id]?.enabled?'wifi':'free')
+   drawPortChip(g,x+8,py,cw,30,'LAN',portStatus(s,id+':LAN'))
+   drawPortChip(g,x+8+cw+5,py,cw,30,'Wi-Fi',powered(s,id)&&wirelessConf(s)[id]?.enabled?'wifi':'free')
   }else if(n.kind==='srv'){
    drawPortChip(g,x+8,py,(pw-4)/2,30,'LAN',portStatus(s,'SRV:LAN'))
    drawPortChip(g,x+10+pw/2,py,(pw-4)/2,30,'CON',portStatus(s,'SRV:CON'))

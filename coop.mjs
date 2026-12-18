@@ -1,5 +1,7 @@
 import {enableLive,advance,due} from './live.js'
 import {inHand,putSheet,releaseSheets} from './paper.js'
+import {initPower} from './physical.js'
+import {rackSlots,cabinetState} from './sim.js'
 import {initRuns} from './wall.js'
 import http from 'node:http'
 import {gzipSync} from 'node:zlib'
@@ -117,7 +119,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let file=join(folder,code+'.json')
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
-  delete state.power
+  cabinetState(state);rackSlots(state)
+  initPower(state,!!(state.live||state.cables.length))
   initRuns(state)
   releaseSheets(state)
   enableLive(state)
@@ -157,11 +160,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
 
  function commit(room,state,tick=false){
   need(state.variant===room.variant)
-  delete state.power
   initRuns(state)
   if(!tick){
    // combine() may share branches with the revision history.
    state=structuredClone(state)
+   cabinetState(state);rackSlots(state);initPower(state)
    enableLive(state);advance(state)
   }
   room.state=state;room.history.set(++room.rev,state)

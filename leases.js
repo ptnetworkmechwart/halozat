@@ -1,5 +1,5 @@
 import {labNow} from './labClock.js'
-import {client,allEndpoints,present,allClients} from './physical.js'
+import {supplied,client,allEndpoints,present,allClients} from './physical.js'
 
 export function clearLease(p){
  for(const key of ['expires','renew','retry','discover','apipa','leaseMsg'])delete p[key]
@@ -22,7 +22,7 @@ function clearAddress(p){
 export function advanceLeases(s,now,allocate){
  for(const id of allEndpoints){
   const p=client(s,id)
-  if(!p?.dhcp||!present(s,id)){if(p?.discover||p?.retry||p?.expires)clearLease(p);continue}
+  if(!p?.dhcp||!present(s,id)||!supplied(s,id,now)){if(p?.discover||p?.retry||p?.expires)clearLease(p);continue}
   if(p.expires<=now){
    clearAddress(p);clearLease(p);p.retry=now
   }

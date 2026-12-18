@@ -24,7 +24,7 @@ for(const [slot,name] of [['school','Kis iskola'],['site2','Két telephely'],['e
   await page.setInputFiles('#progressFile',{name:'school.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({state}))})
   await page.waitForSelector('#gameMenu',{state:'hidden',timeout:3500})
   assert.equal((await saveState()).extra.school.pc.ip,state.pc.ip)
-  assert.equal((await saveState()).extra.school.power,undefined)
+  assert.deepEqual((await saveState()).extra.school.power,{sockets:{},breaker:{},battery:{}})
   await key('Escape')
  }
  await click('#returnHome')

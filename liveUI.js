@@ -1,7 +1,7 @@
 import {labNow} from './labClock.js'
 import {parseProbe,stream} from './traffic.js'
 import {enableLive,advance,bootText,bootSeconds,listen,due,restart,remoteLinks} from './live.js'
-import {client} from './physical.js'
+import {supplied,powered,client} from './physical.js'
 import {ask} from './leases.js'
 
 // Keep the terminal editable when unsolicited IOS messages arrive.
@@ -9,13 +9,13 @@ export function timedCommand(s,t,cmd,input,write,save){
  if(input.stopJob)return true
  if(!s.live||s.live.boot[t.id]||t.confirm||t.copy)return false
  const job=parseProbe(s,t,cmd)
- if(!job)return false
+ if(!job||!powered(s,job.id||t.id))return false
  if(job.error){write(job.error+'\n');return true}
  const live=s.live
  input.readOnly=true
  input.value=''
  const finish=()=>{input.readOnly=false;input.stopJob=null;if(s.live===live)save()}
- input.stopJob=stream(s,job,write,finish,()=>input.isConnected&&s.live===live&&!live.boot[job.id])
+ input.stopJob=stream(s,job,write,finish,()=>input.isConnected&&s.live===live&&powered(s,job.id))
  input.onkeydown??=interrupt
  return true
 }
@@ -24,7 +24,7 @@ export function interrupt(e){
   e.preventDefault();e.currentTarget.stopJob()
  }
 }
-export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode,desktop,phoneWin,serverWin,wirelessWin,win}){
+export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode,launchLaptop,printerWin,desktop,phoneWin,serverWin,wirelessWin,win}){
  let booting='',lastStorm='',lastState
  const leases=new Map()
  function setup(){
@@ -43,6 +43,7 @@ export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode
   if(!s.live?.boot[id])return false
   booting=id
   win.innerHTML='<div class="top"><h2>Rendszerindítás</h2><button class="action ghost" data-do="close">Bezárás · Esc</button></div><div class="dialog"><pre id="bootPhase"></pre><progress id="bootProgress" max="1"></progress></div>'
+  win.querySelector('#bootPhase').dataset.boot=id
   paintBoot(s)
   return true
  }
@@ -55,6 +56,7 @@ export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode
  function reboot(id){
   const s=get()
   if(!s.live||!id||s.live.boot[id])return
+  if(!supplied(s,id))return toast(id+' · Előbb csatlakoztasd a tápkábelt!')
   if(!confirm(id+' újraindítása?'+(s.devices[id]?' A nem mentett beállítások elvesznek.':'')))return
   restart(s,id)
   refresh()
@@ -91,12 +93,14 @@ export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode
   if(!p.discover&&mode()==='printer'&&win.dataset.printer===id)toast(p.leaseMsg)
  }
  function changed(s,pending,joining){
-  for(const id of pending)if(!s.live.boot[id]){
+  for(const id of pending)if(!s.live.boot[id]&&supplied(s,id)){
    for(const term of Object.values(terms()))if(term.t.id===id)term.write?.('System ready.\n')
    if(booting===id&&win.querySelector('#bootPhase')){
     booting=''
     if(id==='SRV')serverWin()
     else if(id.startsWith('PC'))desktop(id)
+    else if(id.startsWith('LT'))launchLaptop(id)
+    else if(id.startsWith('PRT'))printerWin(id)
     else wirelessWin(id)
    }
   }

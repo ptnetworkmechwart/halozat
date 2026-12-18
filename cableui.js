@@ -1,3 +1,4 @@
+import {renderStrip} from './powerUI.js'
 import {portInfo,bootText} from './live.js'
 import {rackLabel} from './physical.js'
 import {names,types,dev,label,portname,wire,other,state,patch,dceEnd} from './physical.js'
@@ -16,6 +17,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  root.innerHTML=`<div id="rackhead"><button id="leaveRack" title="Vissza a terembe a kábellel (Q)">‹ <span>Vissza · Q</span></button><div class="row"><small id="rackTag">${rackLabel(activeRack)} · ${activeRack===2&&s.variant==='site2'?'BURGUNDIA':activeRack===2||activeRack===5?'EMELET':'ADMIN'}</small><h2>Kábelezés</h2></div><div class="rackTools"><button id="undo" data-op="undo" title="Visszavonás">↶ Visszavonás</button><button id="cancel" data-op="cancel">Mégse</button><button id="removeWire" data-op="remove" hidden>Kihúzás</button><button id="carryOut" data-op="carryOut" hidden>Kivitel · Q</button><button id="rackOptions" data-op="options" aria-expanded="false" aria-controls="rackSettings">Eszközök ▾</button></div><div class="zoom"><button data-op="minus" aria-label="Kicsinyítés">−</button><button data-op="center" title="Alaphelyzet" id="scale">100%</button><button data-op="plus" aria-label="Nagyítás">+</button></div></div>
  <div id="field"><div id="pins"></div><div id="hover" hidden></div></div>
  <div id="tray">${Object.entries(types).map(([k,v],i)=>`<button data-type="${k}" style="--wire:${v.color}">${plug(v.color)}<div><b>${v.name}</b><span>${v.note}</span></div><kbd>${i+1}</kbd></button>`).join('')}</div>
+ <aside id="rackPower" aria-label="Rack tápcsatlakozók" hidden></aside>
  <section id="rackSettings" hidden><div id="rackMount"></div><button data-op="auto" class="mdi">Auto-MDIX <b id="autoState"></b></button></section>`
  const settings=$('rackSettings')
  function showOptions(on){
@@ -23,7 +25,10 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  }
  let field=$('field'),pins=$('pins'),tip=$('hover'),historyKey=()=>JSON.stringify([s.cables,s.autoMDIX])
  function defaults(){z=1;px=py=0;ax=-.068;ay=.068;dirty=true}
+ let stripTime=0
+ function powerStrip(){renderStrip(s,$('rackPower'),s.rackSlots[activeRack]||[])}
  function refresh(){
+ powerStrip()
  dirty=true
  for(let b of root.querySelectorAll('[data-type]'))b.classList.toggle('sel',b.dataset.type===type)
  $('undo').disabled=!undo.length&&!held
@@ -131,12 +136,17 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  let b=e.target.closest('button');if(!b)return
  if(b.id==='leaveRack'){leave();return}
  let d=b.dataset
+ if(d.mains||d.reset){
+  if(orig)cancel()
+  handlers.power(d.mains||d.reset,!!d.reset)
+  dirty=true;refresh();return
+ }
  if(d.adddev){
   if(orig)cancel();undo=[]
   let res=addRackDevice(s,activeRack,d.adddev)
   if(!res.ok){handlers.toast(res.reason);return}
   pins.innerHTML='';room?.wiring(s,activeRack);handlers.change();dirty=true;refresh()
-  handlers.toast('✓ '+res.id+' beépítve a '+rackLabel(activeRack)+' szekrénybe!')
+  handlers.toast('✓ '+res.id+' beépítve a '+rackLabel(activeRack)+' szekrénybe! Dugd be a 230 V-os elosztóba.')
   return
  }
  if(d.rmdev){
@@ -237,6 +247,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  let resized=field.clientWidth!==lastWidth||field.clientHeight!==lastHeight
  if(!dirty&&!resized&&t-last<125)return
  lastWidth=field.clientWidth;lastHeight=field.clientHeight
+ if(dirty||t-stripTime>450){powerStrip();stripTime=t}
  last=t;dirty=false
  if(hover&&!tip.hidden&&tip.dataset.base){
   const info=portInfo(s,hover)

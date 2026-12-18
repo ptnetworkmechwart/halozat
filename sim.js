@@ -6,7 +6,7 @@ import {arpTable,macTable,counters,radioQuality,frame} from './traffic.js'
 import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
-import {powered} from './physical.js'
+import {powered,plugged} from './physical.js'
 import {present,rackNumbers,extraUpstairs,accessPoints} from './physical.js'
 import {same6,parse6,cfg6,run6,iface6,show6,ping6,info6,status6,web6} from './ipv6.js'
 import {clients,allClients,floor2Clients,phones,printers,allEndpoints,wallOutlets,adminForWall,wallForAdmin,isPhone,isPrinter,isSchool,isSite2,client,names,laptops,laptopFor,socket,other} from './physical.js'
@@ -172,6 +172,7 @@ export function addRackDevice(s,rackId,kind){
 export function removeRackDevice(s,rackId,id){
  if(id==='WR1'||id==='R1'||id==='SW1')return {ok:false,reason:'Az alapeszköz ('+id+') nem szerelhető ki.'}
  if(!s.kind&&id==='SW2'&&plan(s.index).dual)return {ok:false,reason:'Az SW2 szükséges ehhez a küldetéshez.'}
+ if(plugged(s,id))return {ok:false,reason:'Kiszerelés előtt húzd ki a tápkábelt!'}
  let slots=rackSlots(s)[rackId]||[]
  let idx=slots.indexOf(id)
  if(idx<0)return {ok:false,reason:'Az eszköz nincs ebben a rackben.'}
@@ -269,6 +270,7 @@ export function wifiSignal(s,id,radio,band){
  return Math.max(0,Math.round(100*(1-distance/radius)))
 }
 export function wifiNetworks(s,receiver){
+ if(receiver&&!powered(s,receiver))return []
  let w=wirelessConf(s),sb=s.kind==='sandbox'?sandboxConf(s):null,cab=s.cabinet
  let list=[]
  if((!sb||sb.hasWr)&&cab?.WR1!=='cabinet'){
@@ -348,7 +350,7 @@ let access=(d,n,v)=>{let p=d.ports['Fa0/'+n];return p.up&&p.mode==='access'&&p.a
 function trunk(d,n,v){return !!d.vlans[v]&&allows(d.ports['Gi0/'+n],v)}
 export function up(s,d,n){
  let p=d.ports[n]
- if(!p?.up||s.live?.boot[d.id])return false
+ if(!p?.up||!powered(s,d.id))return false
  if(svi(n)){
  let v=+n.slice(4)
  return !!d.vlans[v]&&Object.keys(d.ports).some(k=>!svi(k)&&up(s,d,k)&&(d.ports[k].mode==='trunk'?allows(d.ports[k],v):d.ports[k].access===v))
@@ -673,6 +675,7 @@ export function diagnostics(s,id,net=network(s)){
  return {link,wifi:wf.ok,address,gateway,internet,dns,localDns,stages,issue:stages.find(x=>!x[1])?.[2]||'',online:dns}
 }
 export function dhcpDetail(s,id,preview=false){
+ if(!powered(s,id))return {ok:false,reason:'Nincs tápellátás vagy még tart az indítás.'}
  let p=client(s,id),r=s.devices.R1,srv=serverConf(s),wconf=wirelessConf(s)
  let wf=wifiConnected(s,id)
  if(s.live&&preview){
@@ -796,6 +799,7 @@ function translations(s){
  return (s.translations||[]).filter(t=>Date.now()-t.time<(t.proto==='tcp'?300000:60000))
 }
 export function serverCmd(s,text){
+ if(!powered(s,'SRV'))return 'Az eszköz nem üzemel.'
  let line=text.trim().toLowerCase().replace(/\s+/g,' '),[cmd,arg]=line.split(' '),srv=serverConf(s),sd=serverDiag(s)
  if(cmd==='ipconfig')return 'SRV-01 / Ethernet 0 · '+(sd.link?'Connected ('+sd.peer+')':sd.state)+'\nIPv4 address    : '+(srv.ip||'0.0.0.0')+'\nSubnet mask     : '+(srv.mask||'0.0.0.0')+'\nDefault gateway : '+(srv.gw||'—')+'\nÁtjáró elérhető : '+(sd.gateway?'Igen':'Nem')
  if(cmd==='netstat'||cmd==='services'){
@@ -853,6 +857,7 @@ export function printJob(s,fromId,targetAddr,title='Tesztoldal',body=''){
  return {ok:true,printer:hit,printerName:names[hit],ip,job,viaDns}
 }
 export function pcCmd(s,id,text){
+ if(!powered(s,id))return 'Az eszköz nem üzemel.'
  let line=text.trim().toLowerCase().replace(/\s+/g,' '),[cmd,arg]=line.split(' '),p=client(s,id),d=diagnostics(s,id)
  if(line==='arp -a')return arpTable(s,id)
  if(line==='arp -d *'){if(s.live)delete s.live.arp[id];return ''}

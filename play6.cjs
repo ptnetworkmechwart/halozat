@@ -51,6 +51,9 @@ let testCode=(await require('esbuild').build({bundle:true,entryPoints:['app.js']
 }]})).outputFiles[0].text
 let html=fs.readFileSync(require('node:url').fileURLToPath(url),'utf8').replace(/<script>[\s\S]*?<\/script>/,()=>'<script>'+testCode.replaceAll('</script','<\\/script')+'</script>')
 await page.route(url,r=>r.fulfill({contentType:'text/html',body:html}))
+// The serial console exercise starts after POST on the laptop and server.
+await page.addInitScript(async seed=>localStorage.setItem('netshift.hu.v1',JSON.stringify({states:[seed,seed,seed],extra:{empty:seed}})),
+ {...(await import('./scenarios.js')).createSlot('empty'),power:{sockets:{LT1:true,SRV:true},breaker:{},battery:{}}})
 await page.reload();await page.click('[data-do=level][data-n=empty]')
 const click=q=>page.locator(q).first().click({timeout:4500}),key=k=>page.keyboard.press(k)
 let views=await page.evaluate(()=>Object.fromEntries(testLab.stations.filter(testLab.available).map(st=>[st.id,testLab.check(st)])))
