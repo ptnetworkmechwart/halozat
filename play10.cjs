@@ -90,26 +90,30 @@ for(const [id,x,z,yaw] of [['AP3',12,-2.03,Math.PI],['AP4',21.32,1.88,-Math.PI/2
  await key('Escape')
 }
 await load('empty')
-await page.evaluate(()=>testLab.restore({x:-4.49,z:-2.40,y:0,yaw:Math.PI/2,pitch:-.68}))
-await page.waitForSelector('.mark:visible[data-target="WO:F2"]',{timeout:2600})
-await key('e')
+const origin={x:2.27,z:-2.05,y:0,yaw:Math.PI,pitch:-.42}
+await page.evaluate(p=>testLab.restore(p),origin)
+await page.waitForTimeout(300)
+await key('b')
 await page.waitForSelector('#wallJob:visible',{timeout:3400})
-await key('r');await page.mouse.wheel(0,90)
-await page.waitForFunction(()=>wallRun.offset<0&&wallRun.level<1.82,null,{timeout:3500})
-await key('r')
+await page.mouse.wheel(0,90)
+await page.waitForFunction(()=>document.querySelector('#wallJob').innerText.includes('F2'),null,{timeout:3500})
+await shot('place')
+await key('e')
+await page.waitForFunction(()=>window.wallRun?.outlet?.room===1,null,{timeout:3500})
 assert(await page.locator('#overlay').isHidden())
+assert.equal((await flush()).wallRuns.F2.outlet.x,origin.x)
 await page.evaluate(()=>{
  window.follow=false
  function aimAtRing(){
   if(window.follow&&window.targetInfo){
-   const {position,restore}=testLab,p=position()
-   // Aim the test camera at the next physical work point.
-   const {path}=targetInfo,r=wallRun
-   const reverse=[2,4,7,8,11].includes(r.step)
-   const target=[0,5,9,10].includes(r.step)?path.jack.clone():path.point(path.length*(reverse?1-r.progress:r.progress))
-   target.z=.097
-   const t=path.toWorld(target),dx=t.x-p.x,dz=t.z-p.z
-   restore({...p,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(t.y-1.57-p.y,Math.hypot(dx,dz))})
+   const {position,restore}=testLab
+   const goal=targetInfo.path.goal(wallRun)
+   const t=goal.point
+   // Follow the wall along both faces. Keep the camera inside a walkable
+   // part of the current room, including around the rack and the doorway.
+   const x=goal.room===1?t.x:Math.max(t.x,3.10),z=goal.room===1?-2.05:.45
+   const dx=t.x-x,dz=t.z-z
+   restore({x,z,y:0,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(t.y-1.57,Math.hypot(dx,dz))})
   }
   requestAnimationFrame(aimAtRing)
  }
@@ -120,8 +124,13 @@ const hold=async(step,condition='done')=>{
  await page.waitForFunction(()=>targetInfo.valid,null,{timeout:4200})
  await page.mouse.down()
  try{
-  await page.waitForFunction(({step,condition})=>condition==='part'?wallRun.progress>.36:wallRun.step!==step||wallRun.fault,{step,condition},{timeout:13000})
+  await page.waitForFunction(({step,condition})=>condition==='part'?wallRun.progress>.36:wallRun.step!==step||wallRun.fault,{step,condition},{timeout:19000}).catch(async e=>{
+   console.log(await page.evaluate(()=>[wallRun,testLab.position(),targetInfo.goal,document.querySelector('#wallJob').innerText]))
+   await shot('stuck')
+   throw e
+  })
   if(step===1&&condition==='part')await shot('cutting')
+  console.log('stage',step,condition,await page.evaluate(()=>[wallRun.step,wallRun.progress,targetInfo.goal.room]))
  }finally{await page.mouse.up()}
 }
 await follow(true)
@@ -134,10 +143,10 @@ await hold(1,'part');await shot('chisel')
 await follow(false);await key('q')
 const partial=(await flush()).wallRuns.F2
 assert(partial.step===1&&partial.progress>.3)
-await page.evaluate(()=>testLab.restore({x:-4.49,z:-2.4,y:0,yaw:Math.PI/2,pitch:-.68}))
+await page.evaluate(p=>testLab.restore(p),origin)
 await page.waitForSelector('.mark:visible[data-target="WO:F2"]',{timeout:2600})
 await key('e');await follow(true)
-await hold(1);await hold(2);await hold(3,'part');await shot('cable')
+await hold(1);await shot('to-panel');await hold(2);await hold(3,'part');await shot('cable')
 await hold(3);await hold(4)
 const pins=async order=>{
  for(const k of order){
@@ -149,7 +158,7 @@ const pins=async order=>{
 await shot('pins')
 await pins('72518346')
 await follow(false)
-assert.equal(await page.evaluate(()=>wallRun.step),6)
+assert.equal(await page.evaluate(()=>wallRun.step),9)
 await page.waitForTimeout(250);await page.mouse.down();await page.waitForTimeout(300);await page.mouse.up()
 assert.equal(await page.evaluate(()=>wallRun.progress),0)
 await page.evaluate(()=>testLab.restore({x:4.19,z:.65,y:0,yaw:0,pitch:0}))
@@ -161,7 +170,7 @@ await key('e')
 await page.waitForSelector('#wallJob:visible',{timeout:3500})
 assert(await page.locator('#overlay').isHidden())
 await follow(true)
-for(let step of [6,7,8])await hold(step)
+
 await pins('72518364')
 await hold(10)
 assert(await page.evaluate(()=>wallRun.fault))
@@ -172,6 +181,11 @@ await pins('72518346')
 await hold(10);await hold(11)
 await follow(false)
 assert.equal((await flush()).wallRuns.F2.step,12)
+await page.evaluate(p=>testLab.restore(p),origin)
+await page.waitForSelector('.mark:visible[data-target="WO:F2"]',{timeout:3500})
+await key('e')
+await page.waitForSelector('#sockMain',{timeout:3500})
+await key('Escape')
 assert(await page.locator('#wallJob').isHidden())
 await aim('ADMIN_F');assert(await page.locator('[data-riser="WA:A2"]').isVisible())
 await key('Escape')

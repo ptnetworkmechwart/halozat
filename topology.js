@@ -1,7 +1,7 @@
 import {installed} from './wall.js'
 import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
 import {present,isSchool,isSite2,isPrinter} from './physical.js'
-import {allClients,phones,printers,allEndpoints,wallOutlets,wallMeta,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
+import {allClients,phones,printers,allEndpoints,wallOutlets,outletInfo,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
 import {network,rackSlots,serverConf,wirelessConf,wirelessPos,cabinetState,wifiConnected,diagnostics,linkReady,printerConf} from './sim.js'
 
 function roundRect(g,x,y,w,h,r=10){
@@ -543,7 +543,7 @@ export function drawTopology(canvas,s,net=network(s)){
    // Tiny room/peer note
    g.fillStyle='#475569'
    g.font='600 8.5px system-ui, sans-serif'
-   let note=wRoom?names[dev(other(wRoom,wo))]||dev(other(wRoom,wo)):wallMeta[wk].room.split('·')[0].trim().slice(0,11)
+   let note=wRoom?names[dev(other(wRoom,wo))]||dev(other(wRoom,wo)):outletInfo(s,wk).room.split('·')[0].trim().slice(0,11)
    g.fillText(note,n.x,y+70)
   }else{
    let dn='RISER:DN'+it.num,upP='RISER:UP'+it.num

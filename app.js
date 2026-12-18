@@ -1,4 +1,5 @@
 import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
+import {outletInfo} from './physical.js'
 import {installed,betaWall} from './wall.js'
 import {installation} from './wallUI.js'
 import {accessPoints,rackLabel} from './physical.js'
@@ -475,7 +476,7 @@ function openPortPlug(id,stepState=null){
    let rackSide=isWo?'WP:'+id.slice(3):''
    let rackPeer=isWo?peer(s,rackSide):''
    let woKey=isWo?id.slice(3):''
-   let woInfo=isWo?wallMeta[woKey]:null
+   let woInfo=isWo?outletInfo(s,woKey):null
    let adminCode=woInfo?.admin||''
    let adminPeer=adminCode?peer(s,'WA:'+adminCode):''
    let farPeer=adminPeer||rackPeer
@@ -515,7 +516,7 @@ function openPortPlug(id,stepState=null){
     : 'Minden port közvetlen fali összeköttetésben áll a saját párjával ('+(isFloor1?'A1↔F1 … A8↔F8':'A9↔E1 … A16↔E8')+'). Vegyél ki egy UTP kábelt a Kábeldobozból vagy hozz egyet a Rackből (Kivitel · Q)!'
    body=`<div class="hwRow single"><div class="hwChassis wall adminPanel"><div class="hwHead"><span>ADMIN FALI ELOSZTÓ · ${isFloor1?'A1–A8 (↔ FÖLDSZINT F1–F8)':'A9–A16 (↔ EMELET E1–E8)'}</span><span>CAT 6 FALBAN</span></div>
     <div class="adminWallGrid">${aPorts.map(aid=>{
-     let p='WA:'+aid,wk=wallForAdmin(aid),wo='WO:'+wk,meta=wallMeta[wk]
+     let p='WA:'+aid,wk=wallForAdmin(aid),wo='WO:'+wk,meta=outletInfo(s,wk)
      let w=wire(s,p),wRoom=wire(s,wo),holding=carry?.from===p,seated=!!(w||holding),col=w?types[w.type].color:wireCol,eff=linkReady(s,p)
      if(!installed(s,wk))return `<div class="awCell"><div class="awTop"><strong>${aid} ↔ ${wk}</strong><small>${meta.room.split('·')[0]}</small></div><button class="action wallStart" data-work-key="${wk}">${s.wallRuns?.[wk]?'Folytatás':'Kiépítés'} →</button></div>`
      let roomTxt=wRoom?label(peer(s,wo)):'üres'
@@ -535,7 +536,7 @@ function openPortPlug(id,stepState=null){
      </div>`
     }).join('')}</div>
    </div></div>`
-   if(betaWall(s))hint='Fali szerelés · BÉTA — válassz egy kiépítendő aljzatot. A kész portot UTP kábellel kötheted a switchhez.'
+   if(betaWall(s))hint='Új aljzathoz nyomj B-t a teremben, vagy válassz ki egy meglévő helyet. A kész portot UTP kábellel kötheted a switchhez.'
    actions=(carry?.from&&carry.from.startsWith('WA:')?'<button class="action" data-do="close">Tovább a Rack 01-hez →</button>':'')
 
     +'<button class="action ghost" data-do="close">Vissza · Esc</button>'
@@ -819,7 +820,7 @@ function markers(){
  m.classList.add('hot')
  const wallKey=q.id.startsWith('WO:')?q.id.slice(3):q.outlet
  let caption=q.name
- if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · 3D')
+ if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · B áthelyezés')
  if(inHand(s,playerName))caption=q.id.startsWith('bin')?'Lap kidobása':allClients.includes(q.id)?'Lap az asztalra · '+names[q.id]:'Keress asztalt vagy papírgyűjtőt'
  else if(!carry&&sheetsAt(s,q.id).length)caption='Nyomtatott lap · '+q.name
  if(carry&&!isBox){
@@ -839,7 +840,8 @@ function radar(now=0){
  let {pos,yaw,blocks,school,site2,floor}=frame
  if(now-lastRadarAt<48)return
  let rk=`${pos.x.toFixed(2)}|${pos.z.toFixed(2)}|${yaw.toFixed(2)}|${site2?2:school?1:0}|${floor}`
- if(rk===lastRadarKey)return
+ if(rk===lastRadarKey&&!wallJob.active)return
+ if(wallJob.active)rk+='|wall'
  lastRadarAt=now;lastRadarKey=rk
  let g=$('radar').getContext('2d')
  g.clearRect(0,0,312,312);g.save();g.translate(156,156)
@@ -875,6 +877,7 @@ function radar(now=0){
   g.moveTo(-6,-6);g.lineTo(18,-6);g.lineTo(18,-.68);g.lineTo(6,-.68);g.lineTo(6,6);g.lineTo(-6,6);g.closePath();g.stroke()
  }
  for(let b of blocks){g.save();g.translate(b.x,b.z);g.rotate(-b.a);g.fillStyle=b===blocks[0]?'#1b3a6b':b.w>4?'#94a3b8':b.w>2?'#c98a1d':'#64748b';g.fillRect(-b.w/2,-b.d/2,b.w,b.d);g.restore()}
+ wallJob.radar(g,floor)
  g.translate(pos.x,pos.z);g.rotate(-yaw)
  g.fillStyle='#1b3a6b28';g.beginPath();g.moveTo(0,0);g.arc(0,0,4.5,-2.27,-.87);g.fill()
  g.fillStyle='#1b3a6b';g.beginPath();g.moveTo(0,-1.1);g.lineTo(.78,.82);g.lineTo(0,.48);g.lineTo(-.78,.82);g.fill();g.restore()
@@ -975,7 +978,7 @@ function menu(){
  if(playing||online)return
  open('menu');win.className='launcher'
  const list=[
-  ['empty','Kis labor','Két gépterem, 16 PC és hat rack.'],
+  ['empty','Kis labor','16 PC, hat rack · B – fali aljzat elhelyezése.'],
   ['school','Kis iskola','Hét helyiség, két szint, 20 PC.'],
   ['site2','Két telephely','Mechwart és Burgundia, soros WAN-kapcsolattal.']
  ]
@@ -1674,6 +1677,13 @@ window.addEventListener('keydown',e=>{
  sound();keys[e.code]=true
  if(wantLock&&walkLockKeys.has(e.code)&&document.pointerLockElement!==canvas)lockLook()
  if(e.repeat)return
+ if(e.code==='KeyB'&&!wallJob.active&&betaWall(s)&&frame){
+  if(placing||carry||inHand(s,playerName))return toast('Előbb tedd el a kézben lévő tárgyat a Q gombbal.')
+  const q=room.target()
+  wallJob.moveOutlet(frame.room,q?.id.startsWith('WO:')?q.id.slice(3):null)
+  if(wallJob.active){wantLock=true;lookWithoutLock=true;lockLook()}
+  return
+ }
  if(wallJob.active&&e.code!=='KeyM'&&e.code!=='Space'){
   wallJob.press(e.code);return
  }

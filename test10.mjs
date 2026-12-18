@@ -1,4 +1,5 @@
-import {route} from './wall3d.js'
+import {route,placement,normal,rayHit} from './wallPath.js'
+import {Vector3 as V} from 'three'
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
 import {client,patch,present,rackNumbers,migrate,extraUpstairs} from './physical.js'
@@ -27,22 +28,42 @@ for(const slot of ['empty','school','site2']){
  assert(!effectivePeer(s,'PP:20'))
  if(slot!=='empty')assert.equal(patch(s,'WO:F2','PP:01','lan'),'')
 }
-const room=route({id:'F2',x:-5.69,y:.68,z:-2.4,ry:Math.PI/2,room:1},null,newRun())
-const admin=route({id:'F2'}, {x:4.36,z:-.52},newRun())
-function finish(r,path,reverse=false){
+const panel={x:4.36,z:-.52}
+const room=route({id:'F2',x:-5.69,y:.68,z:-2.4,ry:Math.PI/2,room:1},panel)
+const admin=room
+function finish(r,path){
  const step=r.step
- for(let i=0;i<200&&r.step===step&&!r.fault;i++){
-  const p=step===0||step===10?path.jack:path.point((reverse?1-r.progress:r.progress)*path.length)
-  assert(stroke(r,.05,path,p))
+ for(let i=0;i<2400&&r.step===step&&!r.fault;i++){
+  const goal=path.goal(r)
+  const eye=goal.point.clone().addScaledVector(normal(goal.yaw),1)
+  const dir=normal(goal.yaw).negate()
+  assert(!rayHit(goal,eye,dir,99)||goal.room===4)
+  assert(stroke(r,.05,path,rayHit(goal,eye,dir,goal.room)),JSON.stringify([step,r.progress,goal]))
  }
  assert(r.step!==step||r.fault)
+}
+const eye=new V(-2.44,1.57,-1.96)
+assert.equal(placement(eye,new V(0,0,1),1).x,-2.44)
+assert.equal(placement(new V(.64,1,-1.8),new V(0,0,1),1),null)
+assert.equal(placement(eye,new V(0,0,-1),1),null)
+for(const [wo,rooms] of [
+ [{id:'F3',room:2,x:12,z:-.82,y:.87,ry:Math.PI},[2,1,0]],
+ [{id:'E3',room:3,x:11.82,z:-3.2,y:5,ry:-Math.PI/2},[3,4,0]],
+ [{id:'F6',room:1,x:-2.44,z:-.82,y:.7,ry:Math.PI},[1,0]]
+]){
+ const path=route(wo,panel),r=newRun()
+ assert.deepEqual([...new Set(path.segments.map(seg=>seg.room))],rooms)
+ assert(path.length>5)
+ assert.equal(path.segments.filter(seg=>seg.bore).length,wo.room===3?0:wo.room)
+ for(let n=0;n<5;n++)finish(r,path)
+ assert.equal(r.step,5)
 }
 const repair={step:10,ends:['10234567',standard],fault:true,progress:0}
 assert(retry(repair)&&punch(repair,0)&&retry(repair))
 assert.deepEqual(repair.ends,['',standard])
 for(const pin of standard)assert(punch(repair,+pin))
 finish(repair,admin)
-finish(repair,admin,true)
+finish(repair,admin)
 const s=createSlot('empty')
 assert.match(patch(s,'WO:F2','PP:01','lan'),/fali/)
 const run=s.wallRuns.F2=newRun()
@@ -52,14 +73,11 @@ assert(!stroke(run,.1,room,room.point(room.length)))
 for(let i=0;i<100;i++)stroke(run,.1,room,room.point(0))
 assert(run.step===1&&run.progress<.1)
 finish(run,room)
-finish(run,room,true)
 finish(run,room)
-finish(run,room,true)
+finish(run,room)
+finish(run,room)
 for(const pin of standard)assert(punch(run,+pin))
-assert.equal(run.step,6)
-finish(run,admin)
-finish(run,admin,true)
-finish(run,admin,true)
+assert.equal(run.step,9)
 for(const pin of '01234576')assert(punch(run,+pin))
 finish(run,admin)
 assert(run.fault)
@@ -68,12 +86,12 @@ assert(!stroke(run,.1,admin,admin.jack)&&!installed(s,'F2'))
 assert(retry(run))
 for(const pin of standard)assert(punch(run,+pin))
 finish(run,admin)
-finish(run,admin,true)
+finish(run,admin)
 assert(installed(s,'F2'))
 const legacy=structuredClone(s)
 legacy.wallRuns.F2={step:8,ends:['012','']}
 migrate(legacy)
-assert.equal(legacy.wallRuns.F2.step,5)
+assert.equal(legacy.wallRuns.F2.step,1)
 assert.equal(legacy.wallRuns.F2.ends[0],'012')
 for(const [a,b] of [['WO:F2','PP:01'],['WA:A2','SW1:Fa0/1'],['PRT1:LAN','SW1:Fa0/2']])assert.equal(patch(s,a,b,'lan'),'')
 s.walls[0]=true

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {tracing,backwards,punching,installed,betaWall} from './wall.js'
-
+import {tracing,punching,installed,betaWall} from './wall.js'
+import {route,placement,normal,rayHit} from './wallPath.js'
 
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
 const amber=0xffb335,navy=0x1a304a,steel=0x92a6ba,rubber=0x223040,blue=0x168afa
@@ -18,31 +18,7 @@ function mesh(g,geo,material,x=0,y=0,z=0){
  const o=new T.Mesh(geo,material)
  o.position.set(x,y,z);g.add(o);return o
 }
-// The cutter works in wall-local metres. Each end has its own wall normal and
-// reach check. The admin drops have separate lanes above the patch panel.
-export function route(wo,admin,r){
- const side=!!admin,i=Number(wo.id[1])-1
- const level=clamp(Number(r.level)||1.82,1.52,1.94)
- const high=side?.81:level-(wo.room===3?wo.y-4.1:wo.y)-.12
- const dx=side?0:Math.sign(r.offset||1)*Math.min(.6,wo.id==='F7'&&r.offset<0?.35:.6)
- const length=high+Math.abs(dx),sign=Math.sign(dx)
- const point=d=>new V(sign*Math.max(0,d-high),Math.min(high,d),0)
- const jack=side?new V((i%4-1.5)*.2-(i-3.5)*.108,-.245-Math.floor(i/4)*.185,0):new V(0,-.10,0)
- const yaw=side?0:wo.ry
- const base=side?new V(admin.x+(i-3.5)*.108,1.625,admin.z+.065):new V(wo.x,wo.y+.12,wo.z)
- const normal=new V(Math.sin(yaw),0,Math.cos(yaw))
- const right=new V(normal.z,0,-normal.x)
- const toWorld=v=>base.clone().addScaledVector(right,v.x).addScaledVector(normal,v.z).addScaledVector(new V(0,1,0),v.y)
- function hit(eye,dir,room){
-  if(room!==(side?0:wo.room))return null
-  const depth=eye.clone().sub(base).dot(normal),facing=-dir.dot(normal)
-  if(depth<.05||facing<.12||(depth-.097)/facing>2.55)return null
-  const local=eye.clone().addScaledVector(dir,(depth-.097)/facing).sub(base)
-  return new V(local.dot(right),local.y,0)
- }
- return {length,point,base,yaw,high,dx,jack,side,hit,toWorld}
-}
-export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture,noise,reduceMotion}){
+export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,texture,noise,reduceMotion}){
  const parts=new Map(),defs=new Map(wallOutletDefs.map(w=>[w.id,w]))
  const root=group(scene)
  const box=(g,x,y,z,w,h,d,c,r=0)=>mesh(g,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),mat(c),x,y,z)
@@ -55,46 +31,54 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
   noise(g,w,h,70)
  }))
  function track(path){
-  const g=group(root);g.position.copy(path.base);g.rotation.y=path.yaw
-  const {dx,high,length,jack,side}=path
-  const width=side?.078:.108
-  const slides=[]
-  // Solid gypsum is progressively removed, exposing the back and the two
-  // cut faces. Each pass fills the same recess, including around the corner.
-  function strip(x,y,angle,len,start){
-   const b=group(g,x,y);b.rotation.z=angle
-   box(b,0,len/2,.006,width,len,.012,masonry)
-   for(const sign of [-1,1]){
-    box(b,sign*(width/2-.004),len/2,.034,.008,len,.048,0x866d5a)
-    box(b,sign*(width/2+.006),len/2,.037,.015,len,.051,plaster)
+  const g=group(root),slides=[]
+  const dash=new T.LineDashedMaterial({color:0xf1a01b,dashSize:.089,gapSize:.047})
+  dash.userData.own=true
+  const guide=group(g)
+  const guidePoints=[path.jack,...path.segments.map(seg=>seg.end)]
+  const line=new T.Line(new T.BufferGeometry().setFromPoints(guidePoints),dash)
+  line.computeLineDistances();guide.add(line)
+  for(const seg of path.segments){
+   const b=group(g),{len,tangent,yaw,start}=seg
+   b.position.copy(seg.from)
+   const z=seg.bore?new V(0,1,0):normal(yaw)
+   const x=tangent.clone().cross(z).normalize()
+   b.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,tangent,x.clone().cross(tangent)))
+   // Only the part actually reached by the tool is uncovered or filled.
+   const channel=group(b)
+   if(seg.bore){
+    rod(channel,0,.5,0,.063,1,rubber)
+   }else{
+    box(channel,0,.5,-.043,.108,1,.022,masonry)
+    for(const dir of [-1,1]){
+     box(channel,.053*dir,.5,-.024,.012,1,.038,0x92745f)
+     box(channel,.066*dir,.5,-.028,.015,1,.049,plaster)
+    }
    }
-   const fill=box(b,0,0,.037,width,1,.052,plaster)
-   slides.push((a,z)=>{
-    const from=clamp(a-start,0,len),to=clamp(z-start,0,len)
-    fill.visible=from<to;fill.scale.y=Math.max(.0001,to-from);fill.position.y=(to+from)/2
+   const pipe=rod(b,0,0,-.015,.034,1,steel)
+   const cable=rod(b,0,0,.012,.015,1,'!0082ff')
+   const section=(o,a,end)=>{
+    const y0=clamp(a-start,0,len),y1=clamp(end-start,0,len)
+    o.visible=y1-y0>.0001
+    if(o.visible){o.position.y=(y1+y0)/2-(o===channel?(y1-y0)/2:0);o.scale.y=y1-y0}
+   }
+   slides.push((a,b,c,d)=>{
+    section(channel,0,Math.min(a,d))
+    section(pipe,b,d)
+    section(cable,b,Math.min(c,d))
    })
   }
-  strip(0,0,0,high,0)
-  let corner
-  if(dx){
-   strip(0,high,-Math.sign(dx)*pi/2,Math.abs(dx),high)
-   corner=box(g,-Math.sign(dx)*.028,high+.028,.006,.058,.058,.012,masonry)
-  }
-  const tip=path.point(length)
-  // The sleeve above each pull box leads into the existing ceiling duct.
-  const rise=(side?3.07:3.10)-(path.base.y%4.1)-tip.y
-  if(rise>.10){
-   rod(g,tip.x,tip.y+.03+rise/2,.029,.024,rise,0x899eb2)
-   for(const at of [.25,.8])box(g,tip.x,tip.y+.03+rise*at,.034,.077,.034,.053,navy)
-  }
-  box(g,tip.x,tip.y+.03,.038,side?.098:.17,.15,.075,navy,.009)
-  box(g,tip.x,tip.y+.03,.079,side?.076:.142,.124,.012,0xc0cfdd)
-  box(g,tip.x,tip.y+.035,.087,side?.046:.086,.072,.008,rubber)
-  const bore=group(g,jack.x,jack.y,.068)
+  const last=path.segments.at(-1).end
+  const exit=group(g,last.x,last.y,last.z)
+  const tip=rod(exit,0,0,0,.048,.048,navy);tip.rotation.x=pi/2
+  const tail=mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3([last,last.clone().add(new V(.042,-.08,.12)),path.socket]),16,.012,8,false),mat('!0082ff'))
+  const base=group(g),socket=group(g)
+  base.position.copy(path.jack)
+  base.rotation.y=path.segments[0].yaw
+  const bore=group(base)
   for(const [z,radius,color] of [[0,.072,0xa07d60],[.008,.062,0x4d3e35],[.016,.052,rubber]]){
    rod(bore,0,0,z,radius,.012,color).rotation.x=pi/2
   }
-  const socket=group(g,jack.x,jack.y,.067)
   box(socket,0,0,.009,.149,.092,.026,navy,.008)
   const pins=[]
   for(let j=0;j<8;j++){
@@ -104,42 +88,27 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
    const band=box(pin,0,-.011,.010,.012,.012,.003,0xffffff)
    pins.push({ins,band})
   }
-  const routePts=[new V(0,0,0)]
-  if(dx)routePts.push(new V(0,high-.09,0),new V(.02*Math.sign(dx),high-.02,0),new V(.09*Math.sign(dx),high,0))
-  routePts.push(tip)
-  const curve=new T.CatmullRomCurve3(routePts)
-  const detail=72,sides=10
-  function tube(z,r,c){
-   const m=mesh(g,new T.TubeGeometry(curve,detail,r,sides,false),mat(c),0,0,z)
-   return (from,to)=>{
-    const a=Math.floor(detail*from),n=Math.ceil(detail*to)-a
-    m.visible=n>0;m.geometry.setDrawRange(a*sides*6,Math.max(0,n)*sides*6)
-   }
-  }
-  const pipe=tube(.033,width*.31,steel),cable=tube(.061,.014,'!007de0')
-  const dashed=new T.Line(new T.BufferGeometry().setFromPoints(curve.getPoints(48)),new T.LineDashedMaterial({color:0xe69616,dashSize:.043,gapSize:.026}))
-  dashed.material.userData.own=true;dashed.position.z=.087;dashed.computeLineDistances();g.add(dashed)
   function show(r,selected){
-   const n=r.step,p=r.progress
-   const cut=side?6:1,seal=side?11:4
-   const value=k=>n<k?0:n===k?p:1
-   const a=value(cut),b=value(cut+1),c=value(cut+2),d=value(seal)
-   // Cutting opens the strip from bottom to top. Patching closes it in reverse.
-   for(const resize of slides)resize(Math.min(a,1-d)*length,length)
-   pipe(1-b,1-d)
-   cable(side?1-c:0,Math.min(side?1:c,1-d))
-   dashed.visible=selected&&n<=cut
-   if(corner)corner.visible=a*length>=high&&(1-d)*length>=high
-   bore.visible=!side&&n<5
-   bore.scale.setScalar(n===0?Math.max(.001,p):1)
-   const end=r.ends[+side]
-   socket.visible=(side?n>=9:n>=5)&&end.length<8
-   for(let j=0;j<8;j++){
-    const pin=pins[j],color=+end[j]
-    pin.ins.material=mat(j<end.length?wireColors[color]:j===end.length?amber:0x435369)
-    pin.band.visible=stripe.includes(color)
+   const n=r.step,value=k=>n<k?0:n===k?r.progress:1
+   const len=path.length
+   for(const resize of slides)resize(value(1)*len,(1-value(2))*len,value(3)*len,(1-value(4))*len)
+   guide.visible=selected&&n<=1
+   exit.visible=n>=2
+   tail.visible=n>=4&&n<=9
+   bore.visible=n<5
+   bore.scale.setScalar(n===0?Math.max(.001,r.progress):1)
+   const end=r.ends[+(n===9)]
+   socket.visible=punching(n)
+   if(socket.visible){
+    socket.position.copy(n===5?path.jack:path.socket)
+    socket.rotation.y=n===5?base.rotation.y:0
+    for(let j=0;j<8;j++){
+     const pin=pins[j],color=+end[j]
+     pin.ins.material=mat(j<end.length?wireColors[color]:j===end.length?amber:0x435369)
+     pin.band.visible=stripe.includes(color)
+    }
    }
-   g.visible=selected||n>=cut&&n<=seal
+   g.visible=selected||n>0
   }
   return {g,path,show}
  }
@@ -147,7 +116,7 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
  function sync(s){
   state=s
   for(const [id,p] of parts){
-   if(!betaWall(s)||installed(s,p.key)||!s.wallRuns?.[p.key]){
+   if(!betaWall(s)||installed(s,id)||!s.wallRuns?.[id]){
     destroy(p.g);parts.delete(id)
    }
   }
@@ -157,16 +126,35 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
   }
  }
  function obtain(key,r){
-  const side=r.step>=6,id=key+Number(side),signature=[r.level,r.offset].join()
-  let part=parts.get(id)
+  const signature=JSON.stringify(r.outlet||null)
+  let part=parts.get(key)
   if(!part||part.signature!==signature){
    if(part)destroy(part.g)
-   const path=route(defs.get(key),side?adminWallDefs[+(key[0]==='E')]:null,r)
-   part={...track(path),signature,key};parts.set(id,part)
+   const path=route({...defs.get(key),...r.outlet},adminWallDefs[+(key[0]==='E')])
+   part={...track(path),signature,key};parts.set(key,part)
   }
-  const other=parts.get(key+Number(!side))
-  if(other)other.g.visible=false
   return part
+ }
+ const preview=group(root)
+ preview.visible=false
+ const plate=box(preview,0,0,.04,.28,.23,.074,'!44edbf',.012)
+ box(preview,0,.025,.08,.102,.069,.015,navy)
+ box(preview,0,-.057,.08,.20,.026,.008,navy)
+ function place(key,room){
+  const eye=camera.position,dir=camera.getWorldDirection(new V())
+  const o=placement(eye,dir,room)
+  tool?.hide()
+  if(active)parts.get(active)?.show(state.wallRuns[active],false)
+  active=''
+  preview.visible=!!o
+  if(!o)return null
+  preview.position.set(o.x,o.y,o.z);preview.rotation.y=o.ry
+  const taken=wallOutletDefs.some(p=>{
+   const other=state.wallRuns?.[p.id]?.outlet||p
+   return p.id!==key&&Math.hypot(o.x-other.x,o.z-other.z)<.35&&Math.abs(o.y-other.y)<.29
+  })||mounts.some(p=>Math.hypot(o.x-p.x,o.z-p.z)<.36&&Math.abs(o.y-p.y)<.34)
+  plate.material=mat(taken?'!ff604c':'!44edbf')
+  return taken?null:o
  }
  function gear(){
   const rig=group(camera),drill=group(rig),spool=group(rig),trowel=group(rig),tester=group(rig),punch=group(rig)
@@ -200,6 +188,7 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
   const cutter=mesh(scene,new T.CylinderGeometry(.056,.05,.058,20),mat(steel))
   cutter.rotation.x=pi/2
   const blade=box(scene,0,0,0,.055,.022,.097,0x64748b)
+  ring.material.depthTest=false;ring.material.depthWrite=false;ring.renderOrder=10
   const flakes=Array.from({length:13},(_,i)=>box(scene,0,0,0,.012+i%3*.009,.019,.016,i%2?0xb09272:0xd9d3c7))
   const glove=group(rig)
   // Palm, thumb and the four padded fingers around the tool grip.
@@ -219,7 +208,7 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
    rig.visible=ring.visible=cutter.visible=blade.visible=false
    flakes.forEach(o=>o.visible=false)
   },draw(n,path,point,valid,working,t,near,r){
-   const dest=path.toWorld(point)
+   const dest=point
    ring.position.copy(dest);ring.quaternion.setFromAxisAngle(yAxis,path.yaw)
    ring.material.color.setHex(valid?0x3be4b1:amber)
    const hammer=[0,1,6].includes(n),reel=[2,3,7,8].includes(n),wire=[3,8].includes(n)
@@ -263,24 +252,21 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture
   }}
  }
  function aim(key,r,room){
-  active=key
+  active=key;preview.visible=false
   const part=obtain(key,r),path=part.path
   part.show(r,true)
-  const n=r.step,f=backwards(n)?1-r.progress:r.progress
-  const point=tracing(n)?path.point(path.length*f):path.jack.clone()
-  point.z=.097
-  const target=path.toWorld(point),eye=camera.position
-  const hit=path.hit(eye,camera.getWorldDirection(new V()),room)
+  const n=r.step,goal=path.goal(r),target=goal.point,eye=camera.position
+  const hit=rayHit(goal,eye,camera.getWorldDirection(new V()),room)
   const local=camera.worldToLocal(target.clone()),distance=eye.distanceTo(target)
-  const near=distance<2.8&&room===(path.side?0:defs.get(key).room)
-  const valid=!!hit&&Math.hypot(hit.x-point.x,hit.y-point.y)<=(tracing(n)?.265:.155)
+  const near=distance<3.12&&(goal.room===room||goal.room===4&&eye.z>4.1&&eye.x<.55)
+  const valid=near&&!!hit&&hit.distanceTo(target)<=(tracing(n)?.31:.155)
   tool??=gear()
-  return {path,hit,valid,distance,local,near,draw:(working,t)=>tool.draw(n,path,point,valid&&!r.fault,working,t,near,r)}
+  return {path,hit,valid,distance,local,near,goal,draw:(working,t)=>tool.draw(n,goal,target,valid&&!r.fault,working,t,near,r)}
  }
  function stop(){
-  tool?.hide()
+  preview.visible=false;tool?.hide()
   for(const p of parts.values())if(p.key===active)p.show(state.wallRuns?.[active]||{step:12,ends:['','']},false)
   active=''
  }
- return {sync,aim,stop}
+ return {sync,aim,stop,place}
 }

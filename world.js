@@ -850,6 +850,12 @@ const wallOutletDefs=[
  {id:'E7',name:'E7 · FALI PORT (↔ A15)',room:3,x:11.82,y:FL2+.68,z:-2.60,ry:-PI/2},
  {id:'E8',name:'E8 · FALI PORT (↔ A16)',room:3,x:11.82,y:FL2+.68,z:-4.50,ry:-PI/2}
 ]
+// Masonry behind the upper route across the west windows and along the
+// stairwell. Only the small lab has a player-built link on this wall.
+const backing=obj(scene,0,0,0)
+dynBox(backing,-5.80,6.78,1.80,.24,.31,7.86,wallLight)
+dynBox(backing,-5.80,2.95,-1.43,.24,.31,1.38,wallLight)
+dynBox(backing,-2.8,4,5.905,5.4,.45,.16,wallLight)
 const wallOutletLeds={},wallCovers={}
 for(let wo of wallOutletDefs){
  let g=obj(scene,wo.x,wo.y,wo.z,0,wo.ry)
@@ -860,18 +866,23 @@ for(let wo of wallOutletDefs){
   for(const z of [-.79,.79])box(scene,-5.71,middle+1.68,wo.z+z,.046,3.35,.04,0x899eb2)
  }
  let code=wallMeta[wo.id].code,adm=wallMeta[wo.id].admin
- box(g,0,0,0,.28,.23,.05,0xe2e8f0)
- box(g,0,.02,.03,.19,.10,.02,0xffffff)
- box(g,0,.02,.042,.048,.044,.012,black)
+ dynBox(g,0,0,0,.28,.23,.05,0xe2e8f0)
+ dynBox(g,0,.02,.03,.19,.10,.02,0xffffff)
+ dynBox(g,0,.02,.042,.048,.044,.012,black)
  plane(g,0,-.070,.032,.24,.062,label(code+' ↔ '+adm,'#1b3a6b','#ffffff',3.9))
  let led=dynBox(g,.068,.05,.042,.020,.013,.01,0x334155)
  wallOutletLeds[wo.id]=led
  const cap=dynBox(g,0,.02,.055,.194,.104,.013,0xeca532)
- wallCovers[wo.id]={cap}
- g.updateWorldMatrix(true,false)
- let jw=g.localToWorld(new V(0,.02,.06)),dw=g.localToWorld(new V(0,-wo.y+(wo.room===3?FL2:0)+.026,.14))
- anchors['WO:'+wo.id]={jack:[jw.x,jw.y,jw.z],drop:[dw.x,dw.y,dw.z]}
- stations.push({name:wo.name,id:'WO:'+wo.id,room:wo.room,x:jw.x,y:wo.y+.02,z:jw.z})
+ const station={name:wo.name,id:'WO:'+wo.id}
+ stations.push(station)
+ wallCovers[wo.id]={cap,move(o){
+  g.position.set(o.x,o.y,o.z);g.rotation.y=o.ry
+  g.updateWorldMatrix(true,false)
+  const jack=g.localToWorld(new V(0,.02,.06)),drop=g.localToWorld(new V(0,-o.y+(o.room===3?FL2:0)+.026,.14))
+  anchors[station.id]={jack:jack.toArray(),drop:drop.toArray()}
+  Object.assign(station,{room:o.room,x:jack.x,y:jack.y,z:jack.z})
+ }}
+ wallCovers[wo.id].move(wo)
 }
 // Admin Room (Szerverlabor) Wall Patch Panels: A1..A8 (<-> F1..F8) and A9..A16 (<-> E1..E8) cleanly on North wall beside GERINC G1/G2!
 const adminWallDefs=[
@@ -1417,6 +1428,7 @@ const prt2Station=stations.find(q=>q.id==='PRT2')
 function syncSandbox3D(s){
  site2Mode=isSite2(s)
  schoolMode=isSchool(s)
+ backing.visible=s.variant==='lab'
  schoolGroup.visible=schoolMode
  site2Group.visible=site2Mode
  labSealNorth.visible=!schoolMode
@@ -1501,6 +1513,7 @@ function syncSandbox3D(s){
  })
  // True 3-state LEDs on Wall Outlets (F1-F8, E1-E8), Admin Wall Panels (A1-A16) & Wall Riser Plates
  for(let wo of wallOutletDefs){
+  wallCovers[wo.id].move(s.variant==='lab'&&s.wallRuns?.[wo.id]?.outlet||wo)
   wallCovers[wo.id].cap.visible=!installed(s,wo.id)
   let aid=adminForWall(wo.id)
   let wRoom=wire(s,'WO:'+wo.id),wAdm=wire(s,'WA:'+aid),wRack=wire(s,'WP:'+wo.id)
@@ -1542,7 +1555,7 @@ function syncSandbox3D(s){
   const rec=animCables.get(key)
   rec.target=1;rec.active=state(s,w)==='COM'||linkReady(s,w.a)
  }
- let dSig=JSON.stringify([s.variant,wp,sb?.placed,s.rackSlots,s.ties,s.cables.filter(w=>w.via?.length)])
+ let dSig=JSON.stringify([s.variant,wallOutletDefs.map(w=>s.wallRuns?.[w.id]?.outlet),wp,sb?.placed,s.rackSlots,s.ties,s.cables.filter(w=>w.via?.length)])
  if(dSig!==lastDynWireSig){
   lastDynWireSig=dSig
   dynamicWiresGroup.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
@@ -2010,7 +2023,7 @@ function jump(lab){
  else{floorY=FL2;pos.set(1.5,FL2+1.57,-.9);yaw=0;pitch=-.11}
 }
 let lastScene=''
-const buildWall=wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture,noise,reduceMotion})
+const buildWall=wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts:[...apMountPoints,...riserDefs],mat,texture,noise,reduceMotion})
 function status(s,owner){
  buildWall.sync(s)
  updatePages(s,owner)

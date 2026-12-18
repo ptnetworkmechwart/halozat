@@ -3,8 +3,37 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),url=page.url()
 let testCode=(await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
  name:'test-camera',
- setup(build){build.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
- window.testLab={position,restore,stations,available,collide,check(st){
+ setup(build){build.onLoad({filter:/world\.js$/},args=>({contents:"import {route,rayHit} from './wallPath.js'\n"+fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
+ window.testLab={position,restore,stations,available,collide,checkRoutes(){
+   let saved=position(),fail=[],count=0
+   function reachable(goal){
+    const t=goal.point,yaw=goal.yaw,room=goal.room
+    for(const d of [1.12,.77,1.52,2.1,.47])for(const offset of [0,.45,-.45,.95,-.95,1.65,-1.65]){
+     const x=t.x+Math.sin(yaw)*d+Math.cos(yaw)*offset,z=t.z+Math.cos(yaw)*d-Math.sin(yaw)*offset
+     const stair=z>=4.52&&z<=5.68&&x>=-5.66&&x<=-.45
+     const y=stair?Math.min(1,Math.max(0,(-.60-x)/4.3))*4.1:room===3?4.1:0
+     const region=y>=2.05?3:z>=wallZ?0:x>=5.95?2:1
+     const eye=new V(x,y+1.57,z),dir=t.clone().sub(eye).normalize()
+     if(Math.abs(Math.asin(dir.y))>1.37||!rayHit(goal,eye,dir,region))continue
+     restore({x,y,z,yaw,pitch:0})
+     if(Math.abs(pos.x-x)<.001&&Math.abs(pos.z-z)<.001)return true
+    }
+    return false
+   }
+   for(const wo of wallOutletDefs){
+    const path=route(wo,adminWallDefs[+(wo.room===3)])
+    for(const seg of path.segments){
+     for(const step of [1,2])for(let n=0;n<Math.ceil(seg.len/.25);n++){
+      const d=seg.start+seg.len*(n+.5)/Math.ceil(seg.len/.25)
+      const goal=path.goal({step,progress:step===1?d/path.length:1-d/path.length})
+      count++
+      if(!reachable(goal))fail.push([wo.id,step,goal.room,...goal.point.toArray()])
+     }
+    }
+   }
+   restore(saved)
+   return {count,fail}
+  },check(st){
    let saved=position(),y=st.room===3?4.1:0
    for(let r of [1.12,1.31,.84,.59,.42])for(let i=0;i<32;i++){
     let yaw=i*Math.PI/16,x=st.x+r*Math.sin(yaw),z=st.z+r*Math.cos(yaw)
@@ -28,6 +57,9 @@ let views=await page.evaluate(()=>Object.fromEntries(testLab.stations.filter(tes
 let unreachable=Object.keys(views).filter(k=>!views[k])
 console.log('Available stations',Object.keys(views).length,'unreachable',unreachable)
 assert.deepEqual(unreachable,[])
+const routes=await page.evaluate(()=>testLab.checkRoutes())
+console.log('Wall targets',routes.count,'unreachable',routes.fail.slice(0,15))
+assert.equal(routes.fail.length,0)
 let mark=async text=>{
  let id={'KÁBELDOBOZ':'box0','LT-01':'LT1','SRV-01':'SRV'}[text]
  await page.evaluate(p=>testLab.restore(p),views[id])

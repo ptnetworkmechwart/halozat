@@ -25,6 +25,12 @@ export const wallMeta={
  E7:{code:'E7',admin:'A15',room:'Emelet · keleti fal (észak)',rack:2,apMount:''},
  E8:{code:'E8',admin:'A16',room:'Emelet · északkeleti fal',rack:2,apMount:''}
 }
+export function outletInfo(s,key){
+ const meta=wallMeta[key],o=s.wallRuns?.[key]?.outlet
+ if(!o)return meta
+ const side=o.ry===0?'északi':o.ry===Math.PI?'déli':o.ry>0?'nyugati':'keleti'
+ return {...meta,room:['Szerverlabor','Gépterem 1','Gépterem 2','Emelet'][o.room]+' · '+side+' fal',apMount:''}
+}
 export const adminForWall=k=>wallMeta[k]?.admin||''
 export const wallForAdmin=a=>wallOutlets.find(k=>wallMeta[k].admin===a)||''
 export const isUpstairsPC=id=>extraUpstairs.includes(id)||floor2Clients.includes(id)||id==='PC15'||id==='PC16'
