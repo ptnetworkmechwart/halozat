@@ -1,3 +1,4 @@
+import {phase} from './live.js'
 import {portRange,vlanSet} from './ios.js'
 // Logical links are resolved before constructing broadcast domains.
 const owner=k=>k.split(':')[0], port=k=>k.split(':')[1]
@@ -7,7 +8,7 @@ export function switching(s,wires,pins){
  const ds=s.devices,channels={},status={},pairs=[],trees=[]
  const cfg=k=>ds[owner(k)]?.ports[port(k)]
  const channel=k=>owner(k)+':Po'+cfg(k).channel
- const signature=k=>{let p=cfg(k);return JSON.stringify([port(k).slice(0,2),p.mode,p.access,p.native,p.allow,proto(p.neg)])}
+ const signature=k=>{let p=cfg(k);return JSON.stringify([port(k).slice(0,2),p.mode,p.access,p.native,p.allow,p.speed,p.duplex,proto(p.neg)])}
  for(let d of Object.values(ds))for(let [n,p] of Object.entries(d.ports))if(p.channel){
   let k=d.id+':'+n
   ;(channels[channel(k)]??=[]).push(k);status[k]='D'
@@ -15,6 +16,7 @@ export function switching(s,wires,pins){
  let partners={},used=new Set()
  for(let w of wires.slice().sort((x,y)=>order(x.a,y.a))){
   let {a,b}=w,p=cfg(a),q=cfg(b)
+  if([a,b].some(k=>['LACP','PAgP'].includes(phase(s,k))))continue
   if(p?.channel||q?.channel){
    if(p?.channel)status[a]='s'
    if(q?.channel)status[b]='s'
@@ -27,13 +29,17 @@ export function switching(s,wires,pins){
   }
   pairs.push(w)
  }
- const vlans={},links=[],leaves=[]
+ const vlans={},links=[],leaves=[],paths=[],loops=[]
+ const join=(a,b,ends)=>{
+  links.push([a,b])
+  paths.push({a,b,ends})
+ }
  for(let w of pairs){
   let x=pins(w.a),y=pins(w.b)
   for(let [tag,a] of x)if(y.has(tag)){
    let b=y.get(tag)
    if(!a.includes('@')||!b.includes('@')){
-    links.push([a,b])
+    if([w.a,w.b].every(k=>phase(s,k,(a.includes('@')?a:b).split('@')[1])==='FWD'))join(a,b,[w.a,w.b])
     for(let [node,k] of [[a,w.a],[b,w.b]])if(node.includes('@'))leaves.push({vlan:node.split('@')[1],k})
     continue
    }
@@ -43,9 +49,10 @@ export function switching(s,wires,pins){
    }
    let ends=[w.a,w.b].map(k=>{
     let p=cfg(k),key=p.channel?channel(k):k,count=p.channel?channels[key].filter(j=>status[j]==='P').length:1
-    return {key,id:owner(k),cost:p.cost||Math.max(1,Math.ceil((port(k).startsWith('Gi')?4:19)/count))}
+    const speed=s.live?.ports[k]?.speed||(port(k).startsWith('Gi')?1000:100)
+    return {key,id:owner(k),cost:p.cost||Math.max(1,Math.ceil((speed===1000?4:speed===100?19:100)/count))}
    })
-   ;(vlans[vlan]??=[]).push({a,b,ends})
+   ;(vlans[vlan]??=[]).push({a,b,ends,keys:[w.a,w.b]})
   }
  }
  for(let [vlan,edges] of Object.entries(vlans)){
@@ -59,16 +66,18 @@ export function switching(s,wires,pins){
      cost[v.id]=alt;rp[v.id]={key:v.key,peer:u.key,id:u.id}
     }
    }
-   for(let {a,b,ends} of edges){
+   for(let {a,b,ends,keys} of edges){
     let [u,v]=ends
     if(cost[u.id]===undefined)continue
     let des=(cost[u.id]-cost[v.id]||rank(u.id,v.id)||order(u.key,v.key))<0?u:v,forward=true
     for(let t of ends){
      let role=t===des?'Desg':rp[t.id]?.key===t.key?'Root':'Altn'
-     if(role==='Altn')forward=false
-     ports.push([t.key,role,role==='Altn'?'BLK':'FWD',t.cost])
+     const off=ds[t.id].noTree?.[vlan]
+     const state=role==='Altn'&&!off?'BLK':phase(s,keys[ends.indexOf(t)],vlan)
+     if(state!=='FWD')forward=false
+     ports.push([t.key,off?'Off':role,state,t.cost])
     }
-    if(forward)links.push([a,b])
+    if(forward)join(a,b,keys)
    }
    for(let id in cost)nodes.delete(id)
    trees.push({vlan,root,ports,cost})
@@ -77,9 +86,17 @@ export function switching(s,wires,pins){
  for(let {vlan,k} of leaves){
   let id=owner(k),tree=trees.find(t=>t.vlan===vlan&&t.cost?.[id]!==undefined)
   if(!tree){tree={vlan,root:id,cost:{[id]:0},ports:[]};trees.push(tree)}
-  tree.ports.push([k,'Desg','FWD',cfg(k).cost||(port(k).startsWith('Gi')?4:19)])
+  tree.ports.push([k,'Desg',phase(s,k,vlan),cfg(k).cost||(port(k).startsWith('Gi')?4:19)])
  }
- return {trees,links,channels,status,partners}
+ // Detect a cycle without actually flooding the browser with duplicate frames.
+ const parent=new Map()
+ const root=x=>{while(parent.has(x))x=parent.get(x);return x}
+ for(const [a,b] of links)if(a.includes('@')&&b.includes('@')){
+  const x=root(a),y=root(b)
+  if(x===y)loops.push(a)
+  else parent.set(x,y)
+ }
+ return {trees,links,paths,loops,channels,status,partners}
 }
 const ipNum=ip=>ip.split('.').reduce((n,k)=>n*256+Number(k),0)
 export function elect(s,rs,valid){
@@ -96,8 +113,11 @@ export function elect(s,rs,valid){
   let active=old?(group.find(x=>x.preempt&&x.priority>old.priority)||old):group[0]
   next[key]=active.name+'#'+active.g
   let backup=group.find(x=>x!==active)
-  for(let x of group)hsrp.push({...x,role:x===active?'Active':x===backup?'Standby':'Listen',active:active.r.ip,backup:backup?.r.ip||'unknown',mismatch:x.ip!==active.ip})
-  rs.push({...active.r,ip:active.ip,virtual:true,helpers:[]})
+  for(let x of group)hsrp.push({...x,elected:x===active,role:x===active?'Active':x===backup?'Standby':'Listen',active:active.r.ip,backup:backup?.r.ip||'unknown',mismatch:x.ip!==active.ip})
+  const current=s.live?.gateways[active.g+'@'+active.ip]
+  if(current&&(current.until||current.name!==active.name)){
+   for(const h of hsrp)if(h.g===active.g&&h.ip===active.ip){h.role='Listen';h.active='unknown'}
+  }else rs.push({...active.r,ip:active.ip,virtual:true,group:active.g,helpers:[]})
  }
  if(Object.keys(next).length||s.activeHSRP)s.activeHSRP=next
  return hsrp
@@ -120,13 +140,20 @@ export function extension(d,t,line,normal,ipok,apply){
    if(!range.length)return '% Először add hozzá a fizikai portokat a channel-group paranccsal.'
    Object.assign(t,{range,iface:range[0],mode:'config-if'});return ''
   }
-  if(t.range&&t.mode.includes('if')&&/^(no )?(channel-group|sw\w* |sh\w*$|de\w*($| )|spanning-tree cost)/.test(line)){
+  if(t.range&&t.mode.includes('if')&&/^(no )?(speed|duplex|spanning-tree (portfast|bpduguard)|channel-group|sw\w* |sh\w*$|de\w*($| )|spanning-tree cost)/.test(line)){
    // Apply a range transactionally, including abbreviated sw/sh/des commands.
    const before=t.range.map(n=>structuredClone(d.ports[n]))
    for(let n of t.range){
     const err=apply(n)
     if(err){t.range.forEach((name,i)=>d.ports[name]=before[i]);return err}
    }
+   return ''
+  }
+  if((m=line.match(/^spanning-tree mode (pvst|rapid-pvst)$/))){d.rapid=m[1]==='rapid-pvst';return ''}
+  if((m=line.match(/^(no )?spanning-tree vlan ([\d,-]+)$/))){
+   const ids=vlanSet(m[2]);if(!ids)return '% Invalid VLAN'
+   d.noTree??={}
+   for(const v of ids)if(m[1])d.noTree[v]=true;else delete d.noTree[v]
    return ''
   }
   if((m=line.match(/^(no )?spanning-tree vlan ([\d,-]+) (?:priority(?: (\d+))?|root(?: (primary|secondary))?)$/))){
@@ -137,6 +164,9 @@ export function extension(d,t,line,normal,ipok,apply){
    return ''
   }
   if(!t.mode.includes('if')||!p||t.iface.startsWith('Vlan'))return
+  if((m=line.match(/^(no )?spanning-tree (portfast|bpduguard enable)$/))){
+   p[m[2]==='portfast'?'fast':'guard']=!m[1];return ''
+  }
   if((m=line.match(/^channel-group (\d+) mode (active|passive|auto|desirable|on)$/))){
    if(+m[1]<1||+m[1]>64)return '% Channel 1–64'
    p.channel=+m[1];p.neg=m[2];return ''
@@ -155,6 +185,10 @@ export function extension(d,t,line,normal,ipok,apply){
 }
 export function portLines(p){
  let out=[]
+ if(p.speed)out.push(' speed '+p.speed)
+ if(p.duplex)out.push(' duplex '+p.duplex)
+ if(p.fast)out.push(' spanning-tree portfast')
+ if(p.guard)out.push(' spanning-tree bpduguard enable')
  if(p.channel)out.push(' channel-group '+p.channel+' mode '+p.neg)
  if(p.cost)out.push(' spanning-tree cost '+p.cost)
  for(let [g,h] of Object.entries(p.standby||{}))for(let [key,val] of Object.entries(h))out.push(' standby '+g+' '+key+(val===true?'':' '+val))

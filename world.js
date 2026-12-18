@@ -2040,7 +2040,7 @@ function status(s,owner){
  buildWall.sync(s)
  updatePages(s,owner)
  // Reopening an unchanged terminal or menu needs no network or texture rebuild.
- const signature=JSON.stringify([s.variant,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
+ const signature=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
  if(signature===lastScene)return
  lastScene=signature
  site2Mode=isSite2(s)
@@ -2052,7 +2052,7 @@ function status(s,owner){
  eachRack((unit,n)=>{unit.sync(s,n);unit.hold(carryRef)})
  syncSandbox3D(s)
  // Refresh live 2D Topology Whiteboard whenever cables, devices, IPs, or Wi-Fi change
- let topoKey=JSON.stringify([s.variant,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
+ let topoKey=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
  const net=network(s)
  if(topoKey!==lastTopoKey){lastTopoKey=topoKey;drawTopology(topoCanvas,s,net);topoTex.needsUpdate=true}
  let srv=serverConf(s),sd=serverDiag(s,net)

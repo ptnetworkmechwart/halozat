@@ -1,3 +1,8 @@
+import {labNow} from './labClock.js'
+import {saveStartup,bootText,advance,restart,portInfo} from './live.js'
+import {ask,clearLease} from './leases.js'
+import {ospfCommand,neighbors,learnedRoutes} from './routing.js'
+import {arpTable,macTable,counters,radioQuality,frame} from './traffic.js'
 import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
@@ -106,20 +111,21 @@ export function cabinetState(s){
  for(const id of accessPoints)s.cabinet[id]??='cabinet'
  return s.cabinet
 }
-export function resolveEffCables(s){
+export function resolveEffCables(s,raw=false){
  let eff=[]
  for(let w of s.cables)for(let a of [w.a,w.b]){
-  if(['WO','WP','WA','RISER','WAN'].includes(dev(a))||state(s,w)!=='UP')continue
-  let b=effectivePeer(s,a)
-  if(b&&a<b&&effectivePeer(s,b)===a)eff.push({a,b,type:w.type})
+  if(['WO','WP','WA','RISER','WAN'].includes(dev(a))||state(s,w,raw)!=='UP')continue
+  let b=effectivePeer(s,a,raw)
+  if(b&&a<b&&effectivePeer(s,b,raw)===a)eff.push({a,b,type:w.type})
  }
  return eff
 }
-export function effectivePeer(s,p){
+export function effectivePeer(s,p,raw=false){
+ if(!raw&&s.live&&s.devices[dev(p)]&&!s.live.ports[p])return ''
  let cur=p,seen=new Set([p])
  for(let step=0;step<=s.cables.length;step++){
   let w=wire(s,cur)
-  if(!w||state(s,w)!=='UP')return ''
+  if(!w||state(s,w,raw)!=='UP')return ''
   let nxt=other(w,cur)
   if(seen.has(nxt))return ''
   seen.add(nxt)
@@ -133,6 +139,7 @@ export function effectivePeer(s,p){
   if(d==='WP'){if(wire(s,'WA:'+adminForWall(k)))return '';cur='WO:'+k;continue}
   if(d==='RISER'){cur='RISER:'+(k.startsWith('DN')?'UP'+k.slice(2):'DN'+k.slice(2));continue}
   if(d==='WAN'){cur='WAN:'+(k.startsWith('A')?'B'+k.slice(1):'A'+k.slice(1));continue}
+  if(!raw&&s.live&&s.devices[d]&&!s.live.ports[nxt])return ''
   return nxt
  }
  return ''
@@ -143,6 +150,7 @@ export function linkReady(s,p){
  const near=effectivePeer(s,p)
  if(!near)return false
  const far=effectivePeer(s,near)
+ if(s.live&&[near,far].some(k=>s.live.blocked[k]||s.live.ports[k]&&s.live.ports[k].phase!=='FWD'))return false
  return !!far&&far!==near&&effectivePeer(s,far)===near
 }
 export function addRackDevice(s,rackId,kind){
@@ -231,7 +239,15 @@ export function applySandboxConfig(s,cfg){
 }
 // The training maps use a distance budget in metres, with additional loss
 // at interior partitions, the reinforced floor and the separate building.
-export function wifiSignal(s,id,radio){
+export function radioSettings(s,id,bandKey){
+ const d=wirelessConf(s)[id]
+ if(id!=='WR1'||!bandKey)return d
+ const b=d.pt?.bands?.[bandKey]
+ if(!b)return d
+ return {...d,enabled:d.enabled&&b.mode!=='Disabled',band:bandKey==='24'?2.4:5,ssid:b.ssid,
+  pass:b.pass,sec:b.sec==='Disabled'?'open':'wpa2',channel:parseInt(b.channel,10)||({24:6,51:36,52:149})[bandKey]}
+}
+export function wifiSignal(s,id,radio,band){
  if(!id||!s.variant)return 100
  const tx=wirelessPos(s)[radio]
  if(!tx)return 0
@@ -249,7 +265,7 @@ export function wifiSignal(s,id,radio){
  const outside=(tx.room===5)!==(rx.room===5)
  const wall=tx.room!==rx.room||isSchool(s)&&rx.room===3&&(tx.x>7.05)!==(rx.x>7.05)
  const distance=Math.hypot(tx.x-rx.x,tx.z-rx.z)+(outside?12:floor?8:wall?2.3:0)
- const radius=radio==='WR1'?10:wirelessConf(s)[radio]?.range||10
+ const radius=(radio==='WR1'?10:wirelessConf(s)[radio]?.range||10)*((band||wirelessConf(s)[radio]?.band)===5?.78:1)
  return Math.max(0,Math.round(100*(1-distance/radius)))
 }
 export function wifiNetworks(s,receiver){
@@ -258,7 +274,13 @@ export function wifiNetworks(s,receiver){
  if((!sb||sb.hasWr)&&cab?.WR1!=='cabinet'){
   let wanUp=!!effectivePeer(s,'WR1:WAN')
   let lanUp=[1,2,3,4].some(n=>!!effectivePeer(s,'WR1:LAN'+n))
-  if(powered(s,'WR1')&&w.WR1.enabled)list.push({id:'WR1',name:'WR1 (Wireless Router)',ssid:w.WR1.ssid,sec:w.WR1.sec,channel:w.WR1.channel,mode:w.WR1.mode,wired:wanUp||lanUp})
+  if(powered(s,'WR1')&&w.WR1.enabled){
+   for(const key of (w.WR1.pt?.bands?['24','51','52']:[''])){
+    const band=radioSettings(s,'WR1',key)
+    if(!band.enabled||w.WR1.pt?.bands?.[key]?.broadcast===false)continue
+    list.push({id:'WR1',bandKey:key,band:band.band||2.4,name:'WR1',ssid:band.ssid,sec:band.sec,channel:band.channel,mode:band.mode,wired:wanUp||lanUp})
+   }
+  }
  }
  for(let i=1;i<=accessPoints.length;i++){
   if(sb&&i>sb.aps)continue
@@ -266,18 +288,20 @@ export function wifiNetworks(s,receiver){
   if(cab?.[id]==='cabinet'||i>2&&cab?.[id]!=='placed')continue
   if(powered(s,id)&&ap?.enabled)list.push({id,name:id,ssid:ap.ssid,sec:ap.sec,channel:ap.channel,mode:'ap',wired:!!effectivePeer(s,id+':LAN')})
  }
- return list.map(n=>({...n,signal:wifiSignal(s,receiver,n.id)})).filter(n=>n.signal>0).sort((a,b)=>b.signal-a.signal)
+ const visible=list.map(n=>({...n,band:n.band||w[n.id].band||2.4,signal:wifiSignal(s,receiver,n.id,n.band)})).filter(n=>n.signal>0)
+ return visible.map(n=>({...n,...radioQuality(s,receiver,n,visible)})).sort((a,b)=>b.signal-a.signal)
 }
 export function wifiConnected(s,id){
  let p=client(s,id),wf=p?.wifi
  if(!wf?.target||!powered(s,id)||!powered(s,wf.target)||p.wifiOff||!present(s,id)||!present(s,wf.target))return {ok:false}
- if(!wifiSignal(s,id,wf.target))return {ok:false,reason:'Hatótávon kívül'}
+ if(wf.ready)return {ok:false,reason:'Hitelesítés folyamatban'}
+ if(!wifiSignal(s,id,wf.target,radioSettings(s,wf.target,wf.bandKey)?.band))return {ok:false,reason:'Hatótávon kívül'}
  if(s.cabinet?.[wf.target]==='cabinet')return {ok:false}
- let w=wirelessConf(s),ap=w[wf.target]
+ let ap=radioSettings(s,wf.target,wf.bandKey)
  if(!ap?.enabled||wf.ssid&&wf.ssid!==ap.ssid)return {ok:false}
- if(ap.sec&&ap.sec!=='open'&&wf.pass!==ap.pass)return {ok:false}
+ if(ap.sec&&ap.sec!=='open'&&wf.pass!==ap.pass)return {ok:false,reason:'Hibás jelszó'}
  if(wf.target.startsWith('AP')&&!effectivePeer(s,wf.target+':LAN'))return {ok:false}
- return {ok:true,target:wf.target,ssid:ap.ssid,mode:ap.mode||'ap'}
+ return {ok:true,target:wf.target,bandKey:wf.bandKey,ssid:ap.ssid,mode:ap.mode||'ap'}
 }
 export function fresh(index){
  const {rows:[a,b,c],dual}=plan(index)
@@ -324,7 +348,7 @@ let access=(d,n,v)=>{let p=d.ports['Fa0/'+n];return p.up&&p.mode==='access'&&p.a
 function trunk(d,n,v){return !!d.vlans[v]&&allows(d.ports['Gi0/'+n],v)}
 export function up(s,d,n){
  let p=d.ports[n]
- if(!p?.up)return false
+ if(!p?.up||s.live?.boot[d.id])return false
  if(svi(n)){
  let v=+n.slice(4)
  return !!d.vlans[v]&&Object.keys(d.ports).some(k=>!svi(k)&&up(s,d,k)&&(d.ports[k].mode==='trunk'?allows(d.ports[k],v):d.ports[k].access===v))
@@ -370,11 +394,12 @@ export function network(s){
   let wf=wifiConnected(s,id)
   if(wf.ok)link(id,wf.target==='WR1'?'WR1:LAN':wf.target)
  }
- function domain(n){
+ function members(n){
  let nodes=new Set([n])
  for(let v of nodes)for(let k of adj.get(v)||[])nodes.add(k)
- return [...nodes].sort()[0]
+ return [...nodes].sort()
  }
+ const domain=n=>members(n)[0]
  let endpoints=[],rs=[]
  let srv=serverConf(s)
  for(let [id,conf] of [...allEndpoints.map(id=>[id,client(s,id)]),['SRV',srv]]){
@@ -390,7 +415,7 @@ export function network(s){
  else if(router(d)&&adj.has(d.id+':'+n))rs.push({...p,n,domain:domain(d.id+':'+n),id:d.id})
  }
  let hsrp=elect(s,rs,valid)
- return {...fabric,hsrp,devices:ds,endpoints,rs,domain,linked:n=>adj.has(n)}
+ return {...fabric,hsrp,members,adj,devices:ds,endpoints,rs,domain,linked:n=>adj.has(n)}
 }
 // Forward and return paths must both work. A router only sees its own connected networks.
 const onLink=(a,b)=>a.domain===b.domain&&same(a.ip,b.ip,a.mask)&&same(a.ip,b.ip,b.mask)
@@ -401,19 +426,21 @@ function staticRoutes(d){
 }
 const routeOrder=(a,b)=>num(b.mask)-num(a.mask)||(a.distance||1)-(b.distance||1)
 const activeVia=(links,q)=>links.some(p=>!p.virtual&&(!q.exit||p.n===q.exit)&&(ipok(q.via)?same(p.ip,q.via,p.mask):p.n===q.via))
-function forward(s,net,src,dst){
+function forward(s,net,src,dst,legs){
  let {rs,linked,domain}=net
- if(src===dst||onLink(src,dst))return []
+ if(src===dst||onLink(src,dst)){legs?.push([src,dst]);return []}
  const isR=src.id.startsWith('R')
  if(!isR&&same(src.ip,dst.ip,src.mask))return null
  let r=isR?src:rs.find(p=>p.ip===src.gw&&onLink(src,p))
+ if(!isR&&r)legs?.push([src,r])
  let hops=[],visited=new Set()
  while(r&&!visited.has(r.id)){
   visited.add(r.id)
   if(r.id!==src.id)hops.push(r.ip)
   if(r.id===dst.id)return hops
   let links=rs.filter(p=>p.id===r.id)
-  if(links.some(p=>onLink(p,dst)))return hops
+  const exit=links.find(p=>onLink(p,dst))
+  if(exit){legs?.push([exit,dst]);return hops}
   if(r.id==='WR1'){
    if(!linked('WR1:WAN')||!effectivePeer(s,'WR1:WAN'))return null
    if(domain('WR1:WAN')===dst.domain)return hops
@@ -422,7 +449,7 @@ function forward(s,net,src,dst){
   }
   if(links.some(p=>same(p.ip,dst.ip,p.mask)))return null
   let d=s.devices[r.id]
-  let best=staticRoutes(d).filter(q=>same(q.addr,dst.ip,q.mask)&&activeVia(links,q)).sort(routeOrder)[0]
+  let best=staticRoutes(d).concat(learnedRoutes(s,rs,d.id)).filter(q=>same(q.addr,dst.ip,q.mask)&&activeVia(links,q)).sort(routeOrder)[0]
   let via=best?.via
   if(!via){r=null;continue}
   if(ipok(via))r=rs.find(q=>q.ip===via&&links.some(p=>(!best.exit||best.exit===p.n)&&onLink(p,q)))
@@ -430,15 +457,17 @@ function forward(s,net,src,dst){
    let ep=links.find(p=>p.n===via)
    r=ep?rs.find(q=>q.id!==r.id&&onLink(ep,q)):null
   }
+  if(r)legs?.push([links.find(p=>onLink(p,r)),r])
  }
  return null
 }
-export function tracePath(s,target,from='PC',source=''){
- let net=network(s),nodes=net.endpoints.concat(net.rs)
+export function tracePath(s,target,from='PC',source='',net=network(s),capture=false){
+ let nodes=net.endpoints.concat(net.rs)
  let unique=p=>!nodes.some(q=>q!==p&&q.domain===p.domain&&q.ip===p.ip)
  for(let src of nodes.filter(p=>p.id===from&&unique(p)&&(!source||p.ip===source||p.n===normal(source)))){
   for(let dst of nodes.filter(p=>p.ip===target&&unique(p))){
-   let hops=forward(s,net,src,dst)
+   const legs=capture?[]:null
+   let hops=forward(s,net,src,dst,legs)
    if(!hops)continue
    let nat=net.rs.find(p=>p.id==='WR1'&&src.gw===p.ip&&onLink(src,p))
    let ret=src
@@ -449,7 +478,7 @@ export function tracePath(s,target,from='PC',source=''){
    }
    if(!forward(s,net,dst,ret))continue
    if(hops.at(-1)!==target)hops.push(target)
-   return {id:dst.id,hops}
+   return capture?{id:dst.id,hops,src,dst,legs}:{id:dst.id,hops}
   }
  }
  return null
@@ -481,9 +510,28 @@ export function serverDiag(s,net=network(s)){
  let wan=!!(gw&&g.id==='R1'&&hasWAN(s,net))
  return {link,state:st,peer:w?peer(s,'SRV:LAN'):'',address:addr,gateway:gw,wan}
 }
-export function resolveDNS(s,id,rawHost){
+export function resolveDNS(s,id,rawHost,direct=false){
+ const key=String(rawHost).trim().toLowerCase().replace(/\.$/,'')
+ if(!s.live||direct||!/^[a-z0-9][a-z0-9.-]{0,252}$/.test(key))return lookupDNS(s,id,rawHost)
+ const cache=s.live.dns[id]??={}
+ const now=labNow()
+ if(cache[key]?.until>now)return {...cache[key],cached:true}
+ for(const host in cache)if(cache[host].until<=now)delete cache[host]
+ const result=lookupDNS(s,id,key)
+ if(result.ok){
+  if(Object.keys(cache).length>=64)delete cache[Object.keys(cache)[0]]
+  cache[key]={...result,until:now+60000}
+ }
+ return result
+}
+function lookupDNS(s,id,rawHost){
  let host=String(rawHost||'').trim().toLowerCase().replace(/\.$/,'')
- if(!host)return {ok:false,timeout:true}
+ if(!host||s.live?.storm.includes(id))return {ok:false,timeout:true}
+ if(s.live){
+  const net=network(s),src=net.endpoints.find(e=>e.id===id)
+  const dst=net.endpoints.concat(net.rs).find(e=>src&&e.ip===src.dns&&e.domain===src.domain)
+  if(src&&dst){frame(s,net,src,dst,84);frame(s,net,dst,src,124)}
+ }
  let p=client(s,id),srv=serverConf(s),d=diagnostics(s,id)
  if(p.dns&&p.dns===srv.ip){
   if(!d.address||reach(s,srv.ip,id)!=='SRV'||!srv.services.dns.enabled)return {ok:false,timeout:true,server:srv.ip}
@@ -514,6 +562,7 @@ export function httpRequest(s,id,rawUrl){
  let host=clean.split('/')[0].split(':')[0].toLowerCase()
  let path='/'+clean.split('/').slice(1).join('/')
  let p=client(s,id),srv=serverConf(s),d=diagnostics(s,id)
+ if(s.live?.storm.includes(id))return {ok:false,reason:'Broadcast storm · HTTP timeout'}
  if(!host)return {ok:false,reason:'Adj meg egy webcímet vagy IP-címet.'}
  let wf=wifiConnected(s,id)
  if(wf.ok&&wf.target==='WR1'){
@@ -565,7 +614,7 @@ export function httpRequest(s,id,rawUrl){
  if(d.address&&reach(s,ip,id))return {ok:false,code:'REFUSED',host,ip,dnsServer:dnsInfo?.server||'',reason:'ERR_CONNECTION_REFUSED · A(z) '+ip+' címen nem fut webszerver.'+(dnsInfo?' (DNS feloldás sikeres: '+host+' → '+ip+')':'')}
  return {ok:false,code:'UNREACHABLE',host,ip,dnsServer:dnsInfo?.server||'',reason:d.issue||'A célállomás ('+ip+') nem érhető el.'}
 }
-function hasWAN(s,net){
+export function hasWAN(s,net){
  const r=s.devices.R1,p=r?.ports['Gi0/1']
  if(p?.ip!=='198.51.100.2'||p.mask!=='255.255.255.252'||effectivePeer(s,'R1:Gi0/1')!=='ISP:LAN')return false
  const links=(net||network(s)).rs.filter(q=>q.id==='R1')
@@ -623,9 +672,14 @@ export function diagnostics(s,id,net=network(s)){
  ['DNS',dns||localDns,'Ellenőrizd a DNS-kiszolgáló címét (1.1.1.1 vagy SRV-01).']]
  return {link,wifi:wf.ok,address,gateway,internet,dns,localDns,stages,issue:stages.find(x=>!x[1])?.[2]||'',online:dns}
 }
-export function dhcpDetail(s,id){
+export function dhcpDetail(s,id,preview=false){
  let p=client(s,id),r=s.devices.R1,srv=serverConf(s),wconf=wirelessConf(s)
  let wf=wifiConnected(s,id)
+ if(s.live&&preview){
+  const net=network(s)
+  if(net.linked(id))frame(s,net,{id},null,342,labNow(),true)
+ }
+ if(s.live?.storm.includes(id))return {ok:false,reason:'Broadcast storm · DHCP timeout'}
  if(!effectivePeer(s,socket(id))&&!wf.ok)return {ok:false,reason:'Nincs fizikai vagy Wi-Fi kapcsolat.'}
  let {rs,domain,endpoints}=network(s),dom=domain(id)
  let candidates=rs.filter(t=>!t.virtual&&t.domain===dom)
@@ -638,6 +692,7 @@ export function dhcpDetail(s,id){
   let first=pool.start&&ipok(pool.start)&&same(pool.start,poolNet,pool.mask)?Math.max(start+1,num(pool.start)):start+1
   let last=pool.end&&ipok(pool.end)&&same(pool.end,poolNet,pool.mask)?Math.min(limit-1,num(pool.end)):(pool.maxUsers>0?Math.min(limit-1,first+Number(pool.maxUsers)-1):limit-1)
   let blocked=new Set([
+   ...allEndpoints.filter(c=>c!==id&&client(s,c)?.discover?.source===source).map(c=>client(s,c).discover.ip),
    ...allEndpoints.filter(c=>c!==id&&present(s,c)&&client(s,c).ip&&client(s,c).dhcp&&client(s,c).dhcpServer===source).map(c=>client(s,c).ip),
    ...endpoints.filter(c=>c.id!==id&&c.domain===dom).map(c=>c.ip),
    ...rs.filter(t=>t.domain===dom).map(t=>t.ip),
@@ -646,15 +701,19 @@ export function dhcpDetail(s,id){
   ])
   let ranges=excludes.map(([a,b])=>[num(a),num(b)])
   let can=i=>i>=first&&i<=last&&i>start&&i<limit&&!blocked.has(dotted(i))&&!ranges.some(([a,b])=>a<=i&&i<=b)
-  let pick=p.dhcp&&ipok(p.ip)&&can(num(p.ip))?num(p.ip):0
+  const requested=p.discover?.ip||p.ip
+  let pick=p.dhcp&&ipok(requested)&&can(num(requested))?num(requested):0
   for(let i=first;!pick&&i<=last;i++){
    let range=ranges.find(([a,b])=>a<=i&&i<=b)
    if(range)i=range[1]
    else if(can(i))pick=i
   }
   if(!pick)return null
+  const requestedTTL=Number(pool.seconds)||Number(wconf.WR1.ip===source&&wconf.WR1.pt?.leaseTime)*60||3600
+  const seconds=Math.max(60,Math.min(31536000,requestedTTL))
+  if(preview)return {ok:true,ip:dotted(pick),source,seconds}
   Object.assign(p,{ip:dotted(pick),mask:pool.mask,gw:pool.gw||'',dns:pool.dns||'',domainName:pool.domainName||'',dhcp:true,dhcpServer:source,dhcpPool:pool.name||'',viaRelay:relay||''})
-  return {ok:true,ip:p.ip,source,pool:pool.name||'',relay:relay||''}
+  return {ok:true,ip:p.ip,source,seconds,pool:pool.name||'',relay:relay||''}
  }
  // 0) Wireless Router (WR1) built-in DHCP in router mode
  if(route?.id==='WR1'&&wconf.WR1.enabled&&wconf.WR1.mode==='router'&&wconf.WR1.dhcp){
@@ -795,12 +854,18 @@ export function printJob(s,fromId,targetAddr,title='Tesztoldal',body=''){
 }
 export function pcCmd(s,id,text){
  let line=text.trim().toLowerCase().replace(/\s+/g,' '),[cmd,arg]=line.split(' '),p=client(s,id),d=diagnostics(s,id)
+ if(line==='arp -a')return arpTable(s,id)
+ if(line==='arp -d *'){if(s.live)delete s.live.arp[id];return ''}
+ if(line==='ipconfig /displaydns')return Object.entries(s.live?.dns[id]||{}).filter(([,v])=>v.until>labNow()).map(([k,v])=>k+'   '+v.ip+'   TTL '+Math.ceil((v.until-labNow())/1000)).join('\n')||'DNS cache empty.'
+ if(line==='ipconfig /flushdns'&&s.live)delete s.live.dns[id]
  if(line==='ipconfig /renew'){
+  if(s.live){ask(s,id);return p.leaseMsg}
   let r=dhcpDetail(s,id)
   if(!r.ok)return 'Windows IP Configuration\n\nAn error occurred while renewing interface Ethernet 0:\n'+r.reason
   return 'Windows IP Configuration\n\nDHCP ACK  '+p.ip+(r.source?'  (szerver: '+r.source+(r.relay?', relay: '+r.relay:'')+')':'')+'\nEthernet adapter Ethernet 0:\n   IPv4 Address. . . . . . . . . . . : '+p.ip+'\n   Subnet Mask . . . . . . . . . . . : '+p.mask+'\n   Default Gateway . . . . . . . . . : '+(p.gw||'—')+'\n   DNS Servers . . . . . . . . . . . : '+(p.dns||'—')
  }
  if(line==='ipconfig /release'){
+ if(p.dhcp)clearLease(p)
  if(!p.dhcp&&!p.ip)return 'Windows IP Configuration\n\nNo active IPv4 lease to release.'
  if(!p.dhcp)return 'Windows IP Configuration\n\nStatikus konfiguráció (DHCP nincs engedélyezve). Használd az ipconfig /renew parancsot DHCP kéréshez.'
  Object.assign(p,{ip:'',mask:'',gw:'',dns:'',domainName:'',dhcpServer:'',dhcpPool:'',viaRelay:''})
@@ -842,7 +907,7 @@ export function pcCmd(s,id,text){
  if(cmd==='ipconfig'){
   if(!['ipconfig','ipconfig /all'].includes(line))return 'ipconfig [/all | /release | /renew | /renew6 | /flushdns]'
   let adapter=d.wifi?'Wireless LAN adapter Wi-Fi':'Ethernet adapter Ethernet 0'
-  return 'Windows IP Configuration\n\n'+(p.dhcp&&p.domainName?'Connection-specific DNS Suffix: '+p.domainName+'\n':'')+adapter+' · '+(d.link?'Connected':'Media disconnected')+'\n   DHCP Enabled. . . . . . . . . . . : '+(p.dhcp?'Yes':'No')+(p.dhcp&&p.dhcpServer?'\n   DHCP Server . . . . . . . . . . . : '+p.dhcpServer+(p.viaRelay?' (relay: '+p.viaRelay+')':''):'')+'\n   IPv4 Address. . . . . . . . . . . : '+(p.ip||'0.0.0.0')+'\n   Subnet Mask . . . . . . . . . . . : '+(p.mask||'0.0.0.0')+'\n   Default Gateway . . . . . . . . . : '+(p.gw||'—')+'\n   DNS Servers . . . . . . . . . . . : '+(p.dns||'—')+'\n\n'+info6(s,id)
+  return 'Windows IP Configuration\n\n'+(p.dhcp&&p.domainName?'Connection-specific DNS Suffix: '+p.domainName+'\n':'')+adapter+' · '+(d.link?'Connected':'Media disconnected')+'\n   DHCP Enabled. . . . . . . . . . . : '+(p.dhcp?'Yes':'No')+(p.expires?'\n   Lease expires . . . . . . . . . . : '+new Date(p.expires).toLocaleTimeString():'')+(p.leaseMsg?'\n   '+p.leaseMsg:'')+(p.dhcp&&p.dhcpServer?'\n   DHCP Server . . . . . . . . . . . : '+p.dhcpServer+(p.viaRelay?' (relay: '+p.viaRelay+')':''):'')+'\n   IPv4 Address. . . . . . . . . . . : '+(p.ip||'0.0.0.0')+'\n   Subnet Mask . . . . . . . . . . . : '+(p.mask||'0.0.0.0')+'\n   Default Gateway . . . . . . . . . : '+(p.gw||'—')+'\n   DNS Servers . . . . . . . . . . . : '+(p.dns||'—')+'\n\n'+info6(s,id)
  }
  if(cmd==='curl'){
   if(!arg)return 'curl <http://domain | IP>'
@@ -852,7 +917,7 @@ export function pcCmd(s,id,text){
  }
  if(cmd==='nslookup'){
   if(!arg)return 'nslookup <domain>'
-  let res=resolveDNS(s,id,arg)
+  let res=resolveDNS(s,id,arg,true)
   if(res.ok)return 'Server:  '+res.server+'\nName:    '+res.name+'\nAddress: '+res.ip
   if(res.nxdomain)return 'Server:  '+res.server+'\nNXDOMAIN · A(z) '+arg+' név nem található.'
   return 'DNS request timed out.'
@@ -883,7 +948,7 @@ export function pcCmd(s,id,text){
   let res=printJob(s,id,arg,'Parancssori nyomtatás',msg)
   return res.ok?'✓ Nyomtatás sikeres: '+res.printerName+' ('+res.ip+') — „'+res.job.title+'”':'Nyomtatási hiba: '+res.reason
  }
- return 'ipconfig /all   ipconfig /release   ipconfig /renew   ipconfig /flushdns   ipconfig /renew6   ping   ping -6   tracert   nslookup   curl   print   ssh admin@<IP>   cls'
+ return 'ipconfig /all   ipconfig /release   ipconfig /renew   ipconfig /flushdns   ipconfig /renew6   ping [-t]   arp -a   arp -d *   ipconfig /displaydns   ping -6   tracert   nslookup   curl   print   ssh admin@<IP>   cls'
 }
 function ispConfig(d,t,line,a,end){
  let port=d.ports[t.iface]
@@ -970,6 +1035,14 @@ function ispConfig(d,t,line,a,end){
  if(t.mode==='dhcp-config'){
  let pool=t.pool4&&d.pool?.name!==t.pool4?d.pools4?.[t.pool4]:d.pool
  if(!pool){t.mode='config';return '% Pool not found.'}
+ if(line==='no lease'){delete pool.seconds;return ''}
+ if(a[0]==='lease'){
+  const [days,hours=0,minutes=0]=a.slice(1).map(Number)
+  if(a.length<2||a.length>4||!a.slice(1).every(w=>/^\d+$/.test(w))||days>365||hours>23||minutes>59)return '% lease days [hours [minutes]]'
+  const ttl=(days*24+hours)*3600+minutes*60
+  if(!ttl)return '% Minimum lease: 1 minute'
+  pool.seconds=ttl;return ''
+ }
  if(/^no (network|default-router|dns-server|domain-name)$/.test(line)){
   if(end==='network'){delete pool.net;delete pool.mask}
   else delete pool[{'dns-server':'dns','default-router':'gw','domain-name':'domainName'}[end]]
@@ -1007,11 +1080,21 @@ export function checks(s){
 function full(n){return n.replace(/^Gi/,'GigabitEthernet').replace(/^Fa/,'FastEthernet').replace(/^Se/,'Serial')}
 export function running(d){
  let out=['hostname '+d.hostname,...run6(d)]
+ if(d.rapid)out.push('spanning-tree mode rapid-pvst')
+ for(const v in d.noTree)out.push('no spanning-tree vlan '+v)
+ if(d.loggingSync)out.push('line console 0',' logging synchronous','!')
+ if(d.ospf){
+  out.push('router ospf '+d.ospf.pid)
+  if(d.ospf.rid)out.push(' router-id '+d.ospf.rid)
+  for(const n of d.ospf.nets)out.push(' network '+n.ip+' '+n.wild+' area '+n.area)
+  out.push('!')
+ }
  for(let [v,k] of Object.entries(d.priority||{}))out.push('spanning-tree vlan '+v+' priority '+k)
  if(!router(d))for(let [v,name] of Object.entries(d.vlans))if(v!=='1')out.push('vlan '+v,' name '+name,'!')
  for(let [n,p] of Object.entries(d.ports)){
  if(JSON.stringify(p)===JSON.stringify(port())&&n.startsWith('Fa'))continue
  out.push('interface '+full(n),...portLines(p))
+ for(const timer of ['hello','dead'])if(p[timer])out.push(' ip ospf '+timer+'-interval '+p[timer])
  if(p.desc)out.push(' description '+p.desc)
  if(p.tag)out.push(' encapsulation dot1Q '+p.tag+(p.untag?' native':''))
  if(p.mode==='trunk'||p.native!==1||p.allow!=='all'){
@@ -1038,12 +1121,18 @@ export function running(d){
  if(p.gw)out.push(' default-router '+p.gw)
  if(p.dns)out.push(' dns-server '+p.dns)
  if(p.domainName)out.push(' domain-name '+p.domainName)
+ if(p.seconds)out.push(' lease '+Math.floor(p.seconds/86400)+' '+Math.floor(p.seconds/3600)%24+' '+Math.floor(p.seconds/60)%60)
  out.push('!')
  }
  if(d.gateway)out.push('ip default-gateway '+d.gateway)
  return out.join('\n')+'\nend'
 }
 function show(s,d,t){
+ if(t==='ip ospf neighbor'||t==='ip ospf neighbors')return neighbors(s,d.id)
+ if(t==='arp'||t==='ip arp')return arpTable(s,d.id)
+ if(/^mac[ -]address[ -]table( dynamic)?$/.test(t))return macTable(s,d.id)
+ if(t==='logging')return (s.live?.events||[]).filter(e=>e.id===d.id).slice().reverse().map(e=>new Date(e.time).toLocaleTimeString('hu-HU')+' '+e.text).join('\n')||'No messages.'
+ if(t==='interfaces counters')return Object.keys(d.ports).map(n=>n+' '+counters(s,d.id+':'+n)).join('\n')
  if(/^(standby|spanning-tree|etherchannel|lacp|pagp)/.test(t))return reports(network(s),d,t)??'% Invalid show command'
  let ports=Object.entries(d.ports),l=t.split(' '),m=match
  if(t.startsWith('ipv6'))return show6(s,d,t)
@@ -1086,7 +1175,7 @@ function show(s,d,t){
  }
  if(!router(d)&&(/^vl(an?)?$/.test(t)||m(t,'vlan brief')))return 'VLAN Name                   Status    Ports\n'+Object.entries(d.vlans).map(([v,name])=>v.padEnd(5)+name.padEnd(23)+'active    '+ports.filter(([n,p])=>!svi(n)&&p.mode!=='trunk'&&p.access==v).map(([n])=>n).join(', ')).join('\n')
  if(!router(d)&&m(t,'interfaces trunk'))return 'Port      Mode    Encapsulation  Status     Native vlan\n'+ports.filter(([n,p])=>p.mode==='trunk'&&up(s,d,n)).map(([n,p])=>n.padEnd(10)+'on      802.1q         trunking   '+p.native+'\n          Vlans allowed: '+p.allow).join('\n')
- if(!router(d)&&m(t,'interfaces status'))return 'Port      Status          Vlan\n'+ports.filter(([n])=>!svi(n)).map(([n,p])=>n.padEnd(10)+(up(s,d,n)?'connected':p.up?'notconnect':'disabled').padEnd(16)+(p.mode==='trunk'?'trunk':p.access)).join('\n')
+ if(!router(d)&&m(t,'interfaces status'))return 'Port      Status          Vlan\n'+ports.filter(([n])=>!svi(n)).map(([n,p])=>n.padEnd(10)+(s.live?.err[d.id+':'+n]?'err-disabled':up(s,d,n)?'connected':p.up?'notconnect':'disabled').padEnd(16)+(p.mode==='trunk'?'trunk':p.access)+'  '+portInfo(s,d.id+':'+n)).join('\n')
  if(router(d)&&m(t,'ip nat translations'))return 'Pro  Inside global          Inside local           Outside local          Outside global\n'+translations(s).map(q=>q.proto.padEnd(5)+('198.51.100.2:'+q.port).padEnd(23)+(q.ip+':'+q.port).padEnd(23)+(q.external+':'+q.to).padEnd(23)+q.external+':'+q.to).join('\n')
  if(router(d)&&m(t,'ip nat statistics'))return 'Total active translations: '+translations(s).length+'\nOutside interfaces: '+ports.filter(([n,p])=>p.nat==='outside').map(([n])=>n).join(', ')+'\nInside interfaces: '+ports.filter(([n,p])=>p.nat==='inside').map(([n])=>n).join(', ')
  if(router(d)&&m(t,'ip dhcp pool'))return [d.pool,...Object.values(d.pools4||{})].filter(Boolean).map(q=>'Pool '+q.name+'    '+(q.net||'unconfigured')+' '+(q.mask||'')+'    Gateway '+(q.gw||'—')+'    DNS '+(q.dns||'—')).join('\n')||'No DHCP pools.'
@@ -1095,11 +1184,11 @@ function show(s,d,t){
   let entries=accessRules(d),id=l.at(-1),ids=[...new Set(entries.map(q=>q.id))]
   return ids.filter(k=>!/^\d+$/.test(id)||id===k).map(k=>'Standard IP access list '+k+'\n'+entries.filter(q=>q.id===k).map((q,i)=>' '+10*(i+1)+' '+q.action+' '+q.addr+' '+q.wild).join('\n')).join('\n')
  }
- if(m(t,'ip route')||/^ip (?:ro|rou|rout|route) (static|connected|[\d.]+)$/.test(t)){
+ if(t==='ip route ospf'||m(t,'ip route')||/^ip (?:ro|rou|rout|route) (static|connected|[\d.]+)$/.test(t)){
   if(!router(d))return 'Default gateway is '+(d.gateway||'not set')
   const active=ports.filter(([n,p])=>up(s,d,n)&&p.ip).map(([n,p])=>({...p,n}))
   let selected=new Map()
-  for(let q of staticRoutes(d).filter(q=>activeVia(active,q)).sort(routeOrder)){
+  for(let q of staticRoutes(d).concat(learnedRoutes(s,network(s).rs,d.id)).filter(q=>activeVia(active,q)).sort(routeOrder)){
    const key=q.addr+'/'+prefix(q.mask)
    if(!selected.has(key))selected.set(key,[q])
    else if((selected.get(key)[0].distance||1)===(q.distance||1))selected.get(key).push(q)
@@ -1109,12 +1198,15 @@ function show(s,d,t){
    const best=routes.find(q=>same(q.addr,filter,q.mask))
    routes=connected.length||!best?[]:routes.filter(q=>q.mask===best.mask&&q.addr===best.addr)
   }
-  if(filter==='static')connected=[]
+  if(filter==='static'||filter==='ospf'){
+   connected=[]
+   routes=routes.filter(q=>!!q.ospf===(filter==='ospf'))
+  }
   if(filter==='connected')routes=[]
-  if(filter&&!ipok(filter)&&!['static','connected'].includes(filter))return '% Invalid IPv4 address'
+  if(filter&&!ipok(filter)&&!['static','connected','ospf'].includes(filter))return '% Invalid IPv4 address'
   if(ipok(filter)&&!connected.length&&!routes.length)return '% Network not in table'
-  return 'Codes: C - connected, L - local, S - static, * - candidate default\n'
-   +routes.map(q=>(q.mask==='0.0.0.0'?'S*   ':'S    ')+q.addr+'/'+prefix(q.mask)+' ['+(q.distance||1)+'/0] '+(ipok(q.via)?'via '+q.via+(q.exit?', '+full(q.exit):''):'is directly connected, '+full(q.via))+'\n').join('')
+  return 'Codes: C - connected, L - local, S - static, O - OSPF, * - candidate default\n'
+   +routes.map(q=>(q.ospf?'O    ':q.mask==='0.0.0.0'?'S*   ':'S    ')+q.addr+'/'+prefix(q.mask)+' ['+(q.distance||1)+'/'+(q.cost||0)+'] '+(ipok(q.via)?'via '+q.via+(q.exit?', '+full(q.exit):''):'is directly connected, '+full(q.via))+'\n').join('')
    +connected.map(p=>'C    '+dotted(num(p.ip)&num(p.mask))+'/'+prefix(p.mask)+' is directly connected, '+full(p.n)+'\nL    '+p.ip+'/32 is directly connected, '+full(p.n)).join('\n')
  }
  if(m(t,'cdp neighbors')){
@@ -1129,7 +1221,7 @@ function show(s,d,t){
  if(p){
   let w=wire(s,d.id+':'+n),st=state(s,w),isUp=up(s,d,n),dce=dceEnd(s,w)
   let serInfo=n.startsWith('Se')&&w?'\nSerial mode: '+(dce===d.id+':'+n?'DCE (clock rate: '+(p.clock||'NOT SET — run clock rate 64000')+')':'DTE'+(dce?' (DCE: '+label(dce)+')':'')):''
-  return full(n)+' is '+(!p.up?'administratively down':(isUp||st==='CLOCK')?'up':'down')+', line protocol is '+(isUp?'up':st==='CLOCK'?'down (no clock rate on DCE)':'down')+'\n'+(p.desc?'Description: '+p.desc+'\n':'')+(svi(n)||router(d)?'Internet address: '+(p.ip?p.ip+'/'+prefix(p.mask):'unassigned')+(p.helpers?.length?'\nHelper address: '+p.helpers.join(', '):'')+serInfo:'Administrative Mode: '+p.mode+'\nAccess Mode VLAN: '+p.access+'\nTrunking Native Mode VLAN: '+p.native+'\nTrunking VLANs Enabled: '+p.allow)
+  return full(n)+' is '+(!p.up?'administratively down':(isUp||st==='CLOCK')?'up':'down')+', line protocol is '+(isUp?'up':st==='CLOCK'?'down (no clock rate on DCE)':'down')+'\n'+(s.live&&!detail&&!svi(n)?'  '+portInfo(s,d.id+':'+n)+'\n  '+counters(s,d.id+':'+n)+'\n':'')+(p.desc?'Description: '+p.desc+'\n':'')+(svi(n)||router(d)?'Internet address: '+(p.ip?p.ip+'/'+prefix(p.mask):'unassigned')+(p.helpers?.length?'\nHelper address: '+p.helpers.join(', '):'')+serInfo:'Administrative Mode: '+p.mode+'\nAccess Mode VLAN: '+p.access+'\nTrunking Native Mode VLAN: '+p.native+'\nTrunking VLANs Enabled: '+p.allow)
  }
  }
  if(m(t,'version'))return 'NetShift IOS simulator • '+(router(d)?'Router':'Catalyst switch')+' • lab subset 1.0'
@@ -1140,20 +1232,46 @@ function normal(n){return n.replace(/^(g|gi|gig|giga|gigabitethernet)(?=\d)/i,'G
 let vid=n=>/^\d+$/.test(n)&&+n>=1&&+n<=4094
 export function session(id='PC',ssh=false){return {id,ssh,mode:'',iface:'',vlan:0,copy:false}}
 export function prompt(s,t){
+ if(t.confirm)return t.confirm==='erase'?'Erase startup-config? [confirm] ':'Proceed with reload? [confirm] '
  if(t.copy)return 'Destination filename [startup-config]? '
  if(t.id==='PC')return 'C:\\Users\\Diak> '
  return (s.devices[t.id]?.hostname||t.id)+((t.mode.startsWith('config')||t.mode==='dhcp-config')?'('+t.mode+')':'')+(t.mode?'#':'>')+' '
 }
+export function recoverStartup(s,d){
+ if(d.saved===running(d)){saveStartup(d,running);return}
+ // Import a text-only legacy startup config using an isolated simulated console.
+ const base=makeDevice(d.id),t={...session(d.id),mode:'config',laptop:'LT1'}
+ const tmp={...s,live:null,devices:{...s.devices,[d.id]:base},cables:[{a:'LT1:COM',b:d.id+':CON',type:'con'}]}
+ for(const line of d.saved.split('\n')){
+  if(line==='!'){t.mode='config';continue}
+  if(!line.startsWith(' '))t.mode='config'
+  cli(tmp,t,line)
+ }
+ d.startup=base
+}
 export function cli(s,t,input){
+ const result=command(s,t,input)
+ if(s.live&&t.id!=='PC'&&/^(?:no )?(?:sh(?:ut(?:down)?)?|speed|duplex|reload|spanning-tree|channel-group|default interface)\b/i.test(input.trim()))advance(s)
+ return result
+}
+function command(s,t,input){
  let raw=input.trim().replace(/\s+/g,' '),line=raw.toLowerCase(),a=line.split(' '),end=a.at(-1),d=s.devices[t.id],m=p=>match(line,p)
  const invalid='% Invalid input detected.  ? = súgó'
  if(t.id!=='PC'&&!d)return '% Az eszköz már nincs a rackben.'
+ if(s.live?.boot[t.id])return bootText(s,t.id)
  if(!powered(s,t.id==='PC'?t.client||'PC':t.id))return '% Nincs áramellátás.'
  if(t.id!=='PC'&&!t.ssh&&(!t.laptop||consoleDevice(s,t.laptop)!==t.id))return '% Nincs konzolkapcsolat. Kösd a laptop COM portját a kiválasztott eszköz CON portjához.'
  if(t.ssh&&reach(s,t.destination,t.client||'PC')!==t.id){Object.assign(t,session());return 'SSH: a hálózati kapcsolat megszakadt.'}
+ if(t.confirm){
+  const op=t.confirm;delete t.confirm
+  if(line&&line!=='yes')return 'Cancelled.'
+  if(op==='erase'){delete d.startup;d.saved='';return 'Erase complete.'}
+  restart(s,d.id);t.mode='';t.iface='';delete t.range
+  return 'System restart · '+bootText(s,d.id)
+ }
  if(t.copy){
  t.copy=false;if(line&&line!=='startup-config')return '% Mentés megszakítva.'
- d.saved=running(d);return 'Building configuration...\n[OK]'}
+ saveStartup(d,running);return 'Building configuration...\n[OK]'}
  if(!line||line==='!')return ''
  if(t.id==='PC'){
  if(a[0]!=='ssh')return pcCmd(s,t.client||'PC',raw)
@@ -1169,7 +1287,7 @@ export function cli(s,t,input){
  if((cfg||t.mode==='priv')&&line.startsWith('do ')){
   let subRaw=raw.slice(3).trim(),subL=subRaw.toLowerCase()
   if(match(subL,'write memory')||match(subL,'copy running-config startup-config')||subL==='wr'||subL==='write'||subL==='wr m'||subL==='wr mem'){
-   d.saved=running(d);return 'Building configuration...\n[OK]'
+   saveStartup(d,running);return 'Building configuration...\n[OK]'
   }
   return cli(s,{...t,mode:'priv'},subRaw)
  }
@@ -1178,13 +1296,13 @@ export function cli(s,t,input){
  if(/^sh\w* ip$/.test(prefix))return 'interface brief   interface <port>   route [connected | static | IPv4]'+(router(d)?'   dhcp pool   dhcp binding   nat translations   nat statistics   access-lists':'')
  if(/^sh\w* ipv6$/.test(prefix))return 'interface brief   interface <port>   neighbors   route   dhcp binding   dhcp pool'
  if(/^int\w*$/.test(prefix))return Object.keys(d.ports).join('   ')+(router(d)?'':'   vlan <1-4094>   range   port-channel')
- if(t.mode==='dhcp-config')return 'network <IPv4> <mask>   default-router <IPv4>   dns-server <IPv4>   domain-name <name>   no   exit   end'
- if(t.mode==='config-dhcpv6')return 'address prefix <IPv6/length>   dns-server <IPv6>   domain-name <name>   no   exit   end'
+ if(t.mode==='dhcp-config')return 'network <IPv4> <mask>   default-router <IPv4>   dns-server <IPv4>   domain-name <name>   lease days [hours [minutes]]   no   exit   end'
+ if(t.mode==='config-dhcpv6')return 'address prefix <IPv6/length>   dns-server <IPv6>   domain-name <name>   lease days [hours [minutes]]   no   exit   end'
  if(!router(d)&&prefix.startsWith('sw'))return 'switchport mode access | trunk   switchport access vlan <id>   switchport trunk native vlan <id>   switchport trunk allowed vlan [add | remove | except] <list> | all | none'
  if(prefix.startsWith('ip route'))return 'ip route <network> <mask> <next-hop | interface [next-hop]> [distance 1-254]'
  if(prefix==='ping')return 'ping <IPv4> [source IP | interface] [repeat 1-100]   ping ipv6 <IPv6> [source interface] [repeat 1-100]'
 
- if(line.startsWith('sh'))return 'show interfaces [port] | interfaces description | spanning-tree | etherchannel summary | lacp neighbor | pagp neighbor | standby brief | running-config | startup-config | ip interface brief | ip interface <port> | ip route | cdp neighbors | version | ip dhcp pool | ip dhcp binding | ip nat translations | ip nat statistics | access-lists | ipv6 interface brief | ipv6 route | ipv6 dhcp binding | ipv6 neighbors'+(router(d)?'':' | vlan brief | interfaces trunk | interfaces status | interfaces <port> switchport')
+ if(line.startsWith('sh'))return 'show logging | interfaces counters | interfaces [port] | ip arp | mac address-table | ip ospf neighbor | interfaces description | spanning-tree | etherchannel summary | lacp neighbor | pagp neighbor | standby brief | running-config | startup-config | ip interface brief | ip interface <port> | ip route | cdp neighbors | version | ip dhcp pool | ip dhcp binding | ip nat translations | ip nat statistics | access-lists | ipv6 interface brief | ipv6 route | ipv6 dhcp binding | ipv6 neighbors'+(router(d)?'':' | vlan brief | interfaces trunk | interfaces status | interfaces <port> switchport')
  return !t.mode?'enable   show ?   ping   exit':!cfg?'configure terminal   show ?   ping   copy running-config startup-config   write memory   disable   exit':'interface   hostname   shutdown   no shutdown   ip address   do show ?   exit   end\n'+(router(d)?'encapsulation dot1Q <VLAN> [native]   ip helper-address <IP>   ip nat inside / outside   ip route   access-list   ip dhcp pool   network   default-router   dns-server   ipv6 address   ipv6 unicast-routing   ipv6 nd   ipv6 dhcp pool   ipv6 dhcp server   standby <group> ip / priority / preempt':'channel-group <id> mode active / passive / desirable / auto   spanning-tree vlan <vid> root primary   vlan   name   switchport mode access / trunk   switchport access vlan   switchport trunk native vlan   switchport trunk allowed vlan   ip default-gateway')
  }
  if(!cfg&&a[0]==='ping'&&(a[1]==='ipv6'||a[1]?.includes(':'))){
@@ -1227,15 +1345,36 @@ export function cli(s,t,input){
  if(rest.length||filter==='')return invalid
  return showFilter(show(s,d,canonicalShow(query)),filter)}
  if(t.mode==='priv'){
+ if(line==='clear counters'){
+  if(s.live)for(const k of Object.keys(s.live.stats))if(dev(k)===d.id)delete s.live.stats[k]
+  return ''
+ }
+ if(line==='clear arp-cache'||line==='clear ip arp'){if(s.live)delete s.live.arp[d.id];return ''}
+ if(line==='clear mac address-table dynamic'){if(s.live)delete s.live.mac[d.id];return ''}
+ if(s.live&&(line==='reload'||line==='write erase'||line==='erase startup-config')){
+  t.confirm=line==='reload'?'reload':'erase'
+  return t.confirm==='reload'&&d.saved!==running(d)?'Unsaved configuration will be lost. Enter = confirm, no = cancel.':'Enter = confirm, no = cancel.'
+ }
  if(router(d)&&line==='clear ip nat translation *'){s.translations=[];return ''}
  if(m('configure terminal')){t.mode='config';return 'Enter configuration commands, one per line. End with CNTL/Z.'}
  if(m('copy running-config startup-config')){t.copy=true;return ''}
- if(m('write memory')||line==='wr'||line==='write'||line==='wr m'||line==='wr mem'){d.saved=running(d);return 'Building configuration...\n[OK]'}
+ if(m('write memory')||line==='wr'||line==='write'||line==='wr m'||line==='wr mem'){saveStartup(d,running);return 'Building configuration...\n[OK]'}
  }return invalid}
  if(m('end')){delete t.range;t.mode='priv';return ''}
  if(/^(?:no )?sp(?:an)? /.test(line))line=line.replace(/\bsp(?:an)? /,'spanning-tree ')
  if(/^(?:no )?chan(?:nel)?-g(?:r(?:o(?:u)?)?)? /.test(line))line=line.replace(/chan[\w-]+ /,'channel-group ')
- const ext=extension(d,t,line,normal,ipok,(n,command=raw)=>cli(s,{...t,range:null,mode:'config-if',iface:n},command))
+ if(/^line con(?:sole)? 0$/.test(line)){t.mode='config-line';return ''}
+ if(/^(no )?logging synchronous$/.test(line)){d.loggingSync=!line.startsWith('no');return ''}
+ if(router(d)){const out=ospfCommand(d,t,line,ipok);if(out!==undefined)return out}
+ if(!t.range&&t.mode==='config-if'&&/^(Gi|Fa)/.test(t.iface)&&!sub(t.iface)&&/^(no )?(speed|duplex)\b/.test(line)){
+  const p=d.ports[t.iface],key=a[0]==='no'?a[1]:a[0]
+  if(a[0]==='no'||end==='auto'){delete p[key];return ''}
+  if(key==='speed'&&['10','100','1000'].includes(end)&&!(end==='1000'&&(t.iface.startsWith('Fa')||p.duplex==='half')))p.speed=+end
+  else if(key==='duplex'&&['half','full'].includes(end)&&!(end==='half'&&p.speed===1000))p.duplex=end
+  else return invalid
+  return ''
+ }
+ const ext=extension(d,t,line,normal,ipok,(n,cmd=raw)=>command(s,{...t,range:null,mode:'config-if',iface:n},cmd))
  if(ext!==undefined)return ext
  let v6=cfg6(d,t,line);if(v6!==undefined)return v6
  if(router(d)){let result=ispConfig(d,t,line,a,end);if(result!==undefined)return result}

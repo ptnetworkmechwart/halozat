@@ -1,3 +1,4 @@
+import {alignClock} from './labClock.js'
 import {liveMotion,sampleMs} from './motion.js'
 import {combine,same,updateObject} from './shared.js'
 
@@ -60,7 +61,8 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   return r.json()
  }
 
- function applyIncomingState(rev,incoming,conflict='',sentBase=null){
+ function applyIncomingState(rev,incoming,conflict='',sentBase=null,tick=false){
+  if(rev<online.rev)return
   if(incoming){
    let current=JSON.parse(JSON.stringify(snapshot())),next
    if(sentBase){
@@ -72,7 +74,11 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    }
    online.state=incoming;online.rev=rev
    persistSession();saveRoomBackup(incoming)
-   if(!same(current,next)){updateObject(get(),structuredClone(next));refresh()}
+   if(!same(current,next)){
+    // Link and measurement updates must not dismiss a terminal or a config form.
+    const passive=tick||['devices','cables','rackSlots','sandbox','server','wireless','cabinet','sheets','wallRuns'].every(k=>same(current[k],next[k]))
+    updateObject(get(),structuredClone(next));refresh(passive,current)
+   }
   }else if(rev&&rev>online.rev){
    online.rev=rev;persistSession()
   }
@@ -125,6 +131,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    .then(res=>{
     events.splice(0,batch.length)
     if(wsOpen&&res.rev<=online.rev)return
+    alignClock(res.clock)
     applyIncomingState(res.rev,res.state,res.conflict,base)
     if(wsOpen)return
     httpOpen=true
@@ -203,7 +210,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    if(ws!==sock||leaving)return
    let msg
    try{msg=JSON.parse(e.data)}catch{return}
-   if(msg.type==='pong'){lastPong=performance.now();rttMs=Math.max(1,Math.round(performance.now()-msg.t));return}
+   if(msg.type==='pong'){lastPong=performance.now();rttMs=Math.max(1,Math.round(performance.now()-msg.t));alignClock(msg.clock,rttMs);return}
    if(msg.type==='m'){
     if(Array.isArray(msg.p))peerView({name:msg.n,pos:{x:msg.p[0],y:msg.p[1],z:msg.p[2],yaw:msg.p[3],pitch:msg.p[4],t:msg.p[5]}})
     else peerView(msg.peer)
@@ -211,6 +218,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    }
    if(msg.type==='peer'){handlePeerUpdate(msg.peer);return}
    if(msg.type==='hello'){
+    alignClock(msg.clock)
     clearTimeout(handshake)
     wsOpen=true;httpOpen=false;reconnectDelay=500;lastSentPose=null;lastPong=performance.now()
     fallbackMotion?.stop();fallbackMotion=null
@@ -225,7 +233,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
     return
    }
    if(msg.type==='state'){
-    applyIncomingState(msg.rev,msg.state,'')
+    applyIncomingState(msg.rev,msg.state,'',null,msg.tick)
     return
    }
    if(msg.type==='ack'){

@@ -85,6 +85,10 @@ try{
  assert.match(await a.locator('#menuStatus').innerText(),/másik pályához/)
  // 7. Files from older versions may contain tripped breakers.
  progressFile.state.pc.ip='10.1.1.20'
+ progressFile.state.cables.push({a:'SW1:Fa0/1',b:'PP:01',type:'lan'})
+ progressFile.state.walls[0]=true
+ progressFile.state.pc.discover={step:0,attempt:1,next:Date.now()+650}
+ progressFile.state.pc.dhcp=true
  progressFile.state.power={off:{SW1:true}}
  let t0=Date.now()
  await load(progressFile)
@@ -93,6 +97,14 @@ try{
  assert(syncMs<1500,'Sync was too slow: '+syncMs+'ms')
  assert.equal(await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power),undefined)
 
+ // The server advances links and DHCP even when a student is paused.
+ for(const p of [a,b])await p.waitForFunction(()=>{
+  const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
+  return s.live.ports['SW1:Fa0/1']?.phase==='LIS'&&s.pc.discover?.attempt>=2
+ },null,{timeout:5000})
+ const stateAt=p=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.live.ports['SW1:Fa0/1'])
+ assert.deepEqual(await stateAt(a),await stateAt(b))
+ console.log('PASS synchronized port deadlines and DHCP retries in both sessions')
  // 8. Teacher sees live log & both players
  await t.getByText('Mentés betöltve',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})

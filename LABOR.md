@@ -77,6 +77,49 @@ A **Q** félreteszi a munkát. A folytatáshoz célozz ugyanarra a portszámra b
 
 Sikeres nyomtatás után az **E** gombbal nézd meg a nyomtató tálcáján lévő lapokat. Vedd fel a kívánt lapot, majd nyomj **E**-t egy PC-nél a lerakáshoz. A lapot később ugyanott felveheted. A kék **PAPÍR** feliratú kukánál az **E** kidobja a lapot. A **Q** visszateszi oda, ahonnan felvetted.
 
+## Élő hálózati mérések
+
+Az **M → Hálózati napló** megmutatja a csatlakoztatott portokat és a legutóbbi 80 eseményt. Szűrj az eszköz nevére. A **Nézet megállítása** rögzíti a kijelzett adatokat, miközben a labor tovább működik. Közös játékban az egyik diák figyelheti a naplót, amíg a másik módosítja a konfigurációt.
+
+### Mennyi idő alatt áll fel egy port?
+
+1. Használj működő, vezetékes PC-t. Jegyezd fel az átjáróját az `ipconfig /all` paranccsal és keresd meg a PC switchportját a topológián.
+2. A switchen válaszd ki ezt a portot. Az alábbi példában ez a Fa0/1.
+
+       enable
+       configure terminal
+       interface fa0/1
+       shutdown
+       no shutdown
+       end
+       show spanning-tree
+
+3. Mérd meg a naplóban az egyeztetéstől a Forwarding állapotig eltelt időt. A klasszikus STP-ben az egyeztetést 15 másodperc Listening és 15 másodperc Learning követi. A kapcsolat jelzőfénye már azelőtt világíthat, hogy átmenne a ping.
+4. Ugyanezen a **PC-hez vezető** porton interfészmódban add ki a `spanning-tree portfast` parancsot. Ismételd meg a leállítást és indítást. Melyik két szakasz maradt el? A kapcsolók közötti összeköttetésen hagyd meg a hurokvédelmet.
+
+### Hogyan keresd meg egy kiesés okát?
+
+- **Címkérés.** A PC-n add ki az `ipconfig /release` és az `ipconfig /renew` parancsot. A naplóban keresd a DISCOVER, OFFER, REQUEST és ACK üzeneteket. Próbáld meg kikapcsolt DHCP-szolgáltatással is. Három sikertelen próbálkozás után a cím nélküli PC 169.254-es címet választ, majd 15 másodperc múlva újra próbálkozik. A router DHCP-készletében a `lease 0 0 2` kétperces bérletet állít be.
+- **ARP és MAC.** A PC-n írd be az `arp -d *` parancsot. Pingeld az átjárót, majd nézd meg az `arp -a` és a switchen a `show mac address-table` eredményét. Hasonlítsd össze az első és a további válaszidőket. DNS-vizsgálathoz pingelj egy beállított nevet, majd próbáld ki az `ipconfig /displaydns` és az `ipconfig /flushdns` parancsot.
+- **Kiesés.** Az alábbi HSRP-gyakorlatban indíts `ping -t 10.1.1.254` mérést a PC-n, majd a társad húzza ki az aktív router kábelét. A játékban az átvétel 10 másodpercig tart. A `Ctrl+C` leállítja a mérést és kiírja az összesítést. Az `arp -a` kimenetében ellenőrizd, változott-e a virtuális átjáró MAC-címe.
+- **Lassú kapcsolat.** A `copytest 10.0.2.10 20` egy 20 MB-os próbaátvitelt modellez. Használj elérhető célt. Az egyik oldalon állíts be `speed 100` és `duplex half`, a másikon `speed 100` és `duplex full` értéket. Figyeld meg a sebességet, a `show interfaces counters` és a `show logging` kimenetét. Végül mindkét oldalon állítsd vissza a `speed auto` és `duplex auto` beállítást.
+- **Újraindítás.** Mentsd a router beállításait a `copy running-config startup-config` paranccsal. Módosítsd az eszköz nevét mentés nélkül, majd add ki a `reload` parancsot. Indulás után ellenőrizd, melyik név maradt meg. A játékállás mentése és az IOS indítókonfigurációjának mentése külön művelet.
+- **Wi-Fi.** Állíts be két AP-t azonos SSID-vel és jelszóval. Sétálj köztük a telefonnal, figyeld a jelszintet és azt, melyik AP-hoz csatlakozik. Hasonlítsd össze az azonos csatornán működő AP-kat a 2,4 GHz-es sáv 1-es és 11-es csatornájára állított párral.
+
+### Dinamikus útvonalak két routerrel
+
+A lentebbi kétrouteres gyakorlatban használj működő interfészeket, a távoli LAN-okhoz vezető statikus útvonalakat hagyd ki. Mindkét routeren add ki az alábbi parancsokat.
+
+    enable
+    configure terminal
+    router ospf 1
+    network 10.0.0.0 0.255.255.255 area 0
+    end
+    show ip ospf neighbor
+    show ip route ospf
+
+A szomszédság felépülése után keresd a FULL állapotot. Az összekötő interfészen csak az egyik oldalon állíts be `ip ospf hello-interval 2` értéket. Figyeld az útvonalakat a holtidő lejárta előtt és után. A `no ip ospf hello-interval` visszaállítja az alapértéket.
+
 ## Hálózati gyakorlatok
 
 ### STP és EtherChannel
@@ -242,13 +285,13 @@ Az R1-en állítsd le a Gi0/1 interfészt a `shutdown` paranccsal. A `do show ip
 
 ## A modell határai
 
-A labor a hálózatot helyben szimulálja. Egy PC-hez egy aktív IP-konfiguráció tartozik. Aktív Wi-Fi esetén ezt a kapcsolatot használja, különben az Ethernetet. A statikus IPv4-útvonalaknál megadhatsz következő ugrást, kilépő interfészt és tartalék útvonalat. A modell az aktív útvonalak közül a leghosszabb illeszkedő előtagot, majd az alacsonyabb adminisztratív távolságot részesíti előnyben. Azonos értékeknél egy utat követ. Az internetkapcsolat az R1 Gi0/1 portjához tartozó szimulált szolgáltatót használja. A számozott standard ACL-ek a NAT-címfordítást szabályozzák. Az IPv6 a közvetlenül csatlakozó hálózatokra és az R1 szimulált külső kapcsolatára terjed ki. Teljes IOS, dinamikus útvonalválasztás, rádióterjedés, valós DHCP-időzítés és teljes csomagszintű szimuláció nincs beépítve.
+A labor a hálózatot helyben szimulálja. Egy PC-hez egy aktív IP-konfiguráció tartozik. Aktív Wi-Fi esetén ezt a kapcsolatot használja, különben az Ethernetet. A statikus IPv4-útvonalaknál megadhatsz következő ugrást, kilépő interfészt és tartalék útvonalat. A modell az aktív útvonalak közül a leghosszabb illeszkedő előtagot, majd az alacsonyabb adminisztratív távolságot részesíti előnyben. Azonos értékeknél egy utat követ. Az internetkapcsolat az R1 Gi0/1 portjához tartozó szimulált szolgáltatót használja. A számozott standard ACL-ek a NAT-címfordítást szabályozzák. Az IPv6 a közvetlenül csatlakozó hálózatokra és az R1 szimulált külső kapcsolatára terjed ki. Az IOS-parancsok egy része érhető el. Az IPv4 OSPF routerenként egy folyamatot és azonos költségű összeköttetéseket kezel.
 
-A kapcsolók VLAN-onként, azonnali újraszámítással választanak gyökeret. A prioritás után az eszköz azonosítója dönt. A portcsatornák logikai összefogást és tagkiesést modelleznek. Az IPv4 HSRP választást, visszavételt és átjáróváltást szimulál. A modell kihagyja a protokollok időzítőit, a tényleges keretenkénti terheléselosztást és az áramtalanítás utáni IOS-újraindítást. Áramkimaradáskor a konfiguráció megmarad. A játékbeli fogyasztások becsült, rögzített értékek. A kábelhosszt az útvonaltervezővel elvezetett egyedi kábeleken ellenőrzi a játék.
+A már bekötött pálya stabil állapotból indul. Új csatlakozás, átkonfigurálás vagy újraindítás után a játék időzíti az állapotváltásokat. Az indulási idők, a gyors STP, a DHCP, az OSPF és a HSRP oktatási célú közelítések. A kapcsolók VLAN-onként választanak gyökeret. A portcsatornák a tagkiesést és az egyeztetést modellezik. A forgalmi számlálók a szimulált méréseket követik. A rádióterjedés, a torlódás, a hurok okozta veszteség és a fogyasztás becsült érték. A kábelhosszt az útvonaltervezővel elvezetett egyedi kábeleken ellenőrzi a játék.
 
 ## Fejlesztői ellenőrzés
 
-A forrásmappában telepített Node.js és npm mellett futtathatók az alábbi parancsok. Az utolsó hat próbához telepített Chrome is kell. Az npm test elkészíti a HTML-fájlt, majd lefuttatja a hálózati, szerver- és geometriai ellenőrzéseket.
+A forrásmappában telepített Node.js és npm mellett futtathatók az alábbi parancsok. A böngészős próbákhoz telepített Chrome is kell. Az npm test elkészíti a HTML-fájlt, majd lefuttatja a hálózati, szerver- és geometriai ellenőrzéseket.
 
     npm ci
     npm run build
@@ -258,4 +301,6 @@ A forrásmappában telepített Node.js és npm mellett futtathatók az alábbi p
     node preview.cjs play7.cjs
     node preview.cjs play8.cjs
     node preview.cjs play9.cjs
+    node preview.cjs play10.cjs
+    node preview.cjs playLive.cjs
     node multiplayer.cjs

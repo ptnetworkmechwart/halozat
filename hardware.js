@@ -374,7 +374,8 @@ function sync(s,rackId=1){
   }
   let q=state(s,wire(s,p.id))
   if(q==='UP'&&!linkReady(s,p.id))q='WAIT'
-  setLight(p.lamp,q==='COM'?'!3eefff':q==='UP'?'!56ff84':q==='EMPTY'||q==='POWER'?'#172a27':'!ff8000')
+  p.storm=s.live?.storm.some(node=>node.startsWith(p.id.split(':')[0]+'@'))
+  setLight(p.lamp,s.live?.err[p.id]?'!ff2626':q==='DOWN'?'#172a27':q==='COM'?'!3eefff':q==='UP'?'!56ff84':q==='EMPTY'||q==='POWER'?'#172a27':'!ff8000')
   p.on=q==='UP'
  }
 }
@@ -384,7 +385,7 @@ function tick(time,simple=false){
   for(let m of base.children)m.visible=!simple||m===leds||!!m.material.map
  }
  for(let p of Object.values(sockets)){
-  let lit=p.on&&Math.sin(1+p.lamp/2+time*11)>.24
+  let lit=p.on&&Math.sin(1+p.lamp/2+time*(p.storm?57:11))>.24
   if(p.lit===lit)continue
   p.lit=lit;setLight(p.lamp+1,lit?'!f0fd70':'#172a27')
  }

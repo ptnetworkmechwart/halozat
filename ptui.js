@@ -1,3 +1,5 @@
+import {timedCommand} from './liveUI.js'
+import {ask} from './leases.js'
 import {serverConf,serverDiag,serverCmd,wirelessConf,wifiConnected,printerConf,dhcpDetail,diagnostics,valid,ipok,effectivePeer} from './sim.js'
 import {allClients,allEndpoints,phones,names,client,present,peer,wire,label} from './physical.js'
 import {server6,global6,linklocal,canon} from './ipv6.js'
@@ -60,6 +62,7 @@ export function renderPTServer(win,s,ctx){
   <div class="ptWinTitle"><span class="ptDot"></span>${esc(titleStr)}</div>
   <div class="ptTopTabs">${['Physical','Config','Services','Desktop','Programming','Attributes'].map(t=>`<button type="button" class="ptTopTab ${srvState.top===t?'active':''}" data-pttop="${t}">${t}</button>`).join('')}</div>
   <div class="ptWinActs">
+   <button class="ptMiniBtn" data-do="restart" data-n="SRV" title="Újraindítás">↻</button>
    <span class="ptLinkPill ${sd.link?'up':''}">${sd.link?'LINK UP':'LINK DOWN'}</span>
    ${serialVia?'':'<button type="button" class="ptMiniBtn" id="ptSrvCom">CON · '+esc(peer(s,'SRV:CON')||'szabad')+'</button>'}
    <button type="button" class="ptCloseBtn" data-do="close" aria-label="Bezárás">×</button>
@@ -495,7 +498,12 @@ export function renderPTServer(win,s,ctx){
   shell.lastChild.onsubmit=e=>{
    e.preventDefault();let cmd=field.value
    if(cmd.trim()==='cls'||cmd.trim()==='clear'){srvLog='';setSrvLog('');paint();return}
+   if(field.stopJob)return
    record('SRV-01 › '+cmd)
+   if(/^ping\s/i.test(cmd.trim())){
+    srvLog+='SRV-01> '+cmd+'\n'
+    if(timedCommand(s,{id:'SRV'},cmd,field,line=>{srvLog=(srvLog+line).slice(-40000);ctx.srvLog=srvLog;setSrvLog(srvLog);paint()},refresh))return
+   }
    srvLog+='SRV-01> '+cmd+'\n'+serverCmd(s,cmd)+'\n'
    srvLog=srvLog.slice(-40000);setSrvLog(srvLog);paint();beep(540,.046,.09)
   }
@@ -530,7 +538,7 @@ function ensureWRPT(d){
  }
  // Keep 2.4 GHz band synchronized with core WR1 fields
  p.bands['24'].ssid=d.ssid||'Default'
- p.bands['24'].mode=d.enabled?(p.bands['24'].mode==='Disabled'?'Auto':p.bands['24'].mode):'Disabled'
+ if(!d.enabled)p.bands['24'].mode='Disabled'
  p.bands['24'].sec=d.sec==='open'?'Disabled':(p.bands['24'].sec==='Disabled'?'WPA2 Personal':p.bands['24'].sec)
  p.bands['24'].pass=d.pass||''
  p.macFilter??={port:'2.4G',enabled:false,mode:'prevent',list:Array(50).fill('00:00:00:00:00:00')}
@@ -576,6 +584,7 @@ export function renderPTWirelessRouter(win,s,ctx){
   <div class="ptWinTitle"><span class="ptDot"></span>WR1 (HomeRouter-PT-AC)</div>
   <div class="ptTopTabs">${['Physical','Config','GUI','Attributes'].map(t=>`<button type="button" class="ptTopTab ${wrState.top===t?'active':''}" data-wrtop="${t}">${t}</button>`).join('')}</div>
   <div class="ptWinActs">
+   <button class="ptMiniBtn" data-do="restart" data-n="WR1" title="Újraindítás">↻</button>
    <span class="ptLinkPill ${wanEff?'up':''}">${wanEff?'WAN UP':'WAN DOWN'}</span>
    <button type="button" class="ptMiniBtn" id="wrPorts">Portok</button>
    <button type="button" class="ptMiniBtn" id="wrMove3d">Áthelyezés (3D)</button>
@@ -804,7 +813,7 @@ export function renderPTWirelessRouter(win,s,ctx){
     b.channel=chStr==='Auto'?'Auto':String(parseInt(chStr,10)||6)
     b.bw=area.querySelector(`[data-bk="${key}"][data-bf="bw"]`).value
    }
-   d.enabled=pt.bands['24'].mode!=='Disabled'
+   d.enabled=Object.values(pt.bands).some(b=>b.mode!=='Disabled')
    d.ssid=pt.bands['24'].ssid
    d.channel=parseInt(pt.bands['24'].channel,10)||6
    refresh();toast('Basic Wireless Settings mentve! (SSID: '+d.ssid+')');redraw()
@@ -1179,6 +1188,7 @@ export function renderPTAccessPoint(win,s,id,ctx){
   <div class="ptWinTitle"><span class="ptDot"></span>${esc(id)} (AccessPoint-PT)</div>
   <div class="ptTopTabs">${['Physical','Config','Attributes'].map(t=>`<button type="button" class="ptTopTab ${apState.top===t?'active':''}" data-aptop="${t}">${t}</button>`).join('')}</div>
   <div class="ptWinActs">
+   <button class="ptMiniBtn" data-do="restart" data-n="${id}" title="Újraindítás">↻</button>
    <span class="ptLinkPill ${eff?'up':''}">${eff?'UPLINK UP':'NO UPLINK'}</span>
    <button type="button" class="ptMiniBtn" id="apMove3d">Felszerelés falra (3D)</button>
    <button type="button" class="ptMiniBtn" id="apStoreCab">Szekrénybe</button>
@@ -1215,7 +1225,8 @@ export function renderPTAccessPoint(win,s,id,ctx){
      <div class="apRow"><span>Port Status</span><label><input type="checkbox" id="apOn" ${d.enabled?'checked':''}> On</label></div>
      <div class="apFormGrid">
       <span>SSID</span><input class="ptBoxIn" id="apSsid" value="${esc(d.ssid)}">
-      <span>2.4 GHz Channel</span><select class="ptSel" id="apCh">${Array.from({length:11},(_,i)=>i+1).map(c=>`<option value="${c}" ${Number(d.channel)===c?'selected':''}>${c}</option>`).join('')}</select>
+      <span>Frekvenciasáv</span><select class="ptSel" id="apBand"><option value="2.4">2,4 GHz</option><option value="5" ${d.band===5?'selected':''}>5 GHz</option></select>
+      <span>Csatorna</span><select class="ptSel" id="apCh">${(d.band===5?[36,40,44,48,149,153,157,161]:Array.from({length:11},(_,i)=>i+1)).map(c=>`<option value="${c}" ${Number(d.channel)===c?'selected':''}>${c}</option>`).join('')}</select>
       <span>Hatótáv (3–12 m)</span><input type="number" min="3" max="12" step="0.5" class="ptBoxIn" id="apRange" value="${esc(d.range)}">
      </div>
      <fieldset class="apAuthBox">
@@ -1260,6 +1271,9 @@ export function renderPTAccessPoint(win,s,id,ctx){
    }
    main.querySelector('#apOn').onchange=()=>{commit(id+' Port 1: '+(main.querySelector('#apOn').checked?'On':'Off'));redraw()}
    main.querySelector('#apSsid').onchange=()=>commit(id+' SSID mentve: '+d.ssid)
+   main.querySelector('#apBand').onchange=e=>{
+    d.band=+e.target.value;d.channel=d.band===5?36:6;refresh();redraw()
+   }
    main.querySelector('#apCh').onchange=()=>commit(id+' csatorna: '+d.channel)
    main.querySelector('#apRange').onchange=()=>commit()
    main.querySelectorAll('input[name="apAuth"]').forEach(r=>r.onchange=()=>{
@@ -1363,9 +1377,8 @@ export function renderPTPrinter(win,s,id,ctx){
    </form>`
 
   const runDhcp=()=>{
-   let r=dhcpDetail(s,id)
-   refresh()
-   toast(r.ok?'✓ '+names[id]+' DHCP ACK: '+r.ip+' ('+r.source+')':r.reason)
+   ask(s,id);refresh()
+   toast(p.leaseMsg)
    redraw()
   }
   main.querySelector('#prtDhcpBtn').onclick=runDhcp

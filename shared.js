@@ -18,6 +18,9 @@ export function combine(base,local,remote,path=''){
   return out
  }
  if(path==='/walls')return local.map((x,i)=>x===base[i]?remote[i]:x)
+ // Protocol clocks are derived state. A stale tick must never reject a cable or CLI edit.
+ if(path.startsWith('/live/stats/')&&[base,local,remote].every(Number.isFinite))return remote+Math.max(0,local-base)
+ if(path.startsWith('/live/')&&!path.startsWith('/live/boot/'))return remote
  if(path==='/activeHSRP'||path.startsWith('/activeHSRP/'))return remote
  throw Error('Ütközés · '+path)
 }

@@ -1,3 +1,8 @@
+import {monitor} from './monitor.js'
+import {labNow} from './labClock.js'
+import {setupLab,timedCommand,interrupt} from './liveUI.js'
+import {advance,bootText} from './live.js'
+import {clearLease} from './leases.js'
 import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
 import {outletInfo} from './physical.js'
 import {installed,betaWall,runKey,isRiser,runStatus} from './wall.js'
@@ -11,7 +16,7 @@ import {panel} from './tester.js'
 import {present,allEndpoints,dev} from './physical.js'
 import {createSlot,tickets,steps6,stepsSrv,common6,solved,sixGoals,srvGoals,vlsm} from './scenarios.js'
 import {status6,dns6,web6,server6,linklocal,global6,canon} from './ipv6.js'
-import {valid,ipok,serverConf,serverDiag,serverCmd,dhcpDetail,httpRequest,wirelessConf,wirelessPos,cabinetState,wifiNetworks,wifiConnected,sandboxConf,makeDevice,rackSlots,linkReady,effectivePeer,printerConf,printJob} from './sim.js'
+import {radioSettings,valid,ipok,serverConf,serverDiag,serverCmd,dhcpDetail,httpRequest,wirelessConf,wirelessPos,cabinetState,wifiNetworks,wifiConnected,sandboxConf,makeDevice,rackSlots,linkReady,effectivePeer,printerConf,printJob} from './sim.js'
 import {drawTopology,topologyHeight} from './topology.js'
 import {clients,extraClients,floor2Clients,schoolClients,allClients,phones,printers,wallMeta,adminForWall,wallForAdmin,isUpstairsPC,isSchool,isSite2,isPhone,isPrinter,client,names,laptops,laptopFor,targets,socket,wire,patch,peer} from './physical.js'
 import {logNat,diagnostics,pcCmd,dhcp,publicIP,site,ipPlan} from './sim.js'
@@ -340,6 +345,7 @@ function confirmPlace(){
 }
 function wirelessWin(id){
  open('wireless');win.className='compact'
+ if(realtime.showBoot(id))return
  let wc=wirelessConf(s),d=wc[id]
  if(id==='WR1'){
   renderPTWirelessRouter(win,s,{
@@ -382,6 +388,7 @@ function readPaper(at){
 }
 function printerWin(id='PRT1'){
  open('printer')
+ win.dataset.printer=id
  renderPTPrinter(win,s,id,{refresh,toast,beep})
 }
 function syncCarry(){
@@ -713,9 +720,17 @@ const marker=document.createElement('button')
 marker.className='mark';marker.hidden=true
 marker.onclick=()=>use(marker.dataset.target)
 $('hud').append(marker)
+function redrawTester(){
+ const wrap=win.querySelector('.boardWrap')
+ if(!wrap||wrap.contains(document.activeElement)&&document.activeElement?.matches('[data-label]'))return
+ const scroll=wrap.scrollTop
+ wrap.innerHTML=panel(s,esc)
+ wrap.scrollTop=scroll
+ win.querySelectorAll('[data-label]').forEach(field=>field.oninput=()=>{s.cables[Number(field.dataset.label)].tag=field.value;save()})
+}
 function openBoard(){
  open('board');win.className='office boardModal'
- win.innerHTML=top('Élő 2D Hálózati Topológia Térkép  ·  M / Esc','rack')+'<div class="boardWrap"><div class="mapScroll"><canvas id="boardCanvas"></canvas></div><div class="row"><button id="enlarge" class="action ghost">Nagyítás +</button><button class="action" data-do="tester">Kábelvizsgáló</button><button class="action ghost" data-do="close">Vissza a terembe · M / Esc</button></div></div>'
+ win.innerHTML=top('Élő 2D Hálózati Topológia Térkép  ·  M / Esc','rack')+'<div class="boardWrap"><div class="mapScroll"><canvas id="boardCanvas"></canvas></div><div class="row"><button id="enlarge" class="action ghost">Nagyítás +</button><button class="action" data-do="monitor">Hálózati napló</button><button class="action ghost" data-do="tester">Kábelvizsgáló</button><button class="action ghost" data-do="close">Vissza a terembe · M / Esc</button></div></div>'
  const canvas=$('boardCanvas'),view=canvas.parentElement
  // This is a separate 2D surface, independent of the WebGL rendering scale.
  const height=topologyHeight(s)
@@ -732,6 +747,7 @@ function cabling(initialCarry=null,rackId=1){
  if(mode==='cable')return
  open('cable');overlay.hidden=true
  cable=cableUI(s,room,{
+ reboot:realtime.reboot,
  toast,click(kind){
  if(kind==='pick'){beep(540,.056,.12);return}
  clickSound(kind)
@@ -790,7 +806,8 @@ function progress(arr){
  let count=arr.filter(x=>x[1]).length
  return '<div class="row"><div class="meter">'+arr.map(x=>'<i class="'+(x[1]?'ok':'')+'"></i>').join('')+'</div><div class="count">'+count+' / '+arr.length+'</div></div>'
 }
-function hud(){
+const realtime=setupLab({online:!!online,get:()=>s,terms:()=>terms,playing:()=>playing,mode:()=>mode,desktop,phoneWin,serverWin,wirelessWin,win,save,toast,refresh,close})
+function hud(timed=false){
  if(carry?.from){
   const k=carry.from,id=dev(k)==='PP'?allClients[Number(k.slice(3))-1]:dev(k)
   if(!present(s,id)||wire(s,k)){
@@ -800,6 +817,13 @@ function hud(){
  }
  rackSlots(s);cabinetState(s)
  if(s.kind==='sandbox')for(let [i,id] of allClients.entries())s.walls[i]=!!wire(s,socket(id))
+ if(playing){
+  if(!s.live)realtime.setup()
+  if(!timed)advance(s)
+  if(mode==='cable')cable?.updateLights()
+  if(mode==='board'&&$('boardCanvas'))drawTopology($('boardCanvas'),s)
+  else if(mode==='board'&&timed&&!win.querySelector('.netWatch'))redrawTester()
+ }
  const page=inHand(s,playerName)
  $('paperHint').hidden=!page
  if(page)$('paperHint').textContent=page.title+' · E asztal / papírgyűjtő · Q visszatesz'
@@ -1164,9 +1188,9 @@ function hintHTML(i){
  let [desc,examples]=tutorial[i]
  return '<div class="hint" id="hint"><p>'+desc+'</p>'+(showCode?examples.map(([id,code])=>'<br><small>'+id+'</small><pre>'+esc(code)+'</pre>').join('')+(i>1&&i<9?'<p>A konzolpéldák a &gt; prompttól indulnak. Konfigurációs módból az end paranccsal lépj ki.</p>':''):'')+'<button class="action ghost wide" data-do="reveal">'+(showCode?'Elrejtés':'Megoldás mutatása')+'</button></div>'
 }
-function refresh(){
+function refresh(timed=false){
  if(s.kind==='ticket'&&s.done&&!solved(s))s.done=false
- save();if($('side'))side();hud()
+ hud(timed===true);save();if($('side')&&!timed)side()
  if(s.kind)return
  if(!checks(s).every(x=>x[1])){s.done=false;save()}else if(!s.done)complete()
 }
@@ -1221,9 +1245,10 @@ function attachTerminal(parent,key,device){
  if(!terms[key]||terms[key].device!==device){
  let t=session(isPC?'PC':device)
  if(isPC)t.client=key;else t.laptop=key
- terms[key]={t,device,log:isPC?'Microsoft Windows [Version 10.0.22631]\n(c) Mechwart Labor OS  /  '+names[key]+'\n\nipconfig /all   ipconfig /release   ipconfig /renew   ping   nslookup   curl   ssh admin@<IP>   cls\n\n':'Cisco IOS  •  '+device+'   /   '+names[key]+'\n9600 baud, 8 data bits, no parity, 1 stop bit\n\nenable  →  configure terminal\n\n',history:[],idx:0}
+ terms[key]={t,device,log:isPC?'Microsoft Windows [Version 10.0.22631]\n(c) Mechwart Labor OS  /  '+names[key]+'\n\nping -t <IP>   Ctrl+C   arp -a   copytest <IP> <MB>   ipconfig /all   ipconfig /release   ipconfig /renew   ping   nslookup   curl   ssh admin@<IP>   cls\n\n':'Cisco IOS  •  '+device+'   /   '+names[key]+'\n9600 baud, 8 data bits, no parity, 1 stop bit\n\nenable  →  configure terminal\n\n',history:[],idx:0}
  }
  let state=terms[key],{t,history}=state
+ if(s.live?.boot[device])state.log+=bootText(s,device)+'\n'
  let shell=document.createElement('div')
  shell.className='cliShell'
  shell.innerHTML='<span class="log"></span><form class="line"><span></span><input aria-label="'+names[key]+' parancssor" spellcheck="false" autocomplete="off" autocapitalize="off" data-cli="'+key+'"></form>'
@@ -1232,15 +1257,27 @@ function attachTerminal(parent,key,device){
  function repaint(){
  shell.firstChild.textContent=state.log;shell.lastChild.firstChild.textContent=prompt(s,t);field.value='';shell.scrollTop=shell.scrollHeight
  }
+ state.write=(text,asyncLog=false)=>{
+  if(asyncLog&&field.value)state.log+=prompt(s,t)+field.value+'\n'
+  state.log=(state.log+text).slice(-60000)
+  shell.firstChild.textContent=state.log
+  shell.lastChild.firstChild.textContent=prompt(s,t)
+  shell.scrollTop=shell.scrollHeight
+ }
  repaint();shell.onclick=()=>{if(!window.getSelection().toString())field.focus()}
  field.onfocus=()=>{if(!isPC)terminalFocus=key}
  function run(cmd){
+ if(field.stopJob)return
  if(cmd.trim()==='cls'||cmd.trim()==='clear'){state.log='';return}
  if(cmd.trim())history.push(cmd)
  state.idx=history.length
  state.log+=prompt(s,t)+cmd+'\n'
  record((t.id==='PC'?key:t.id)+' › '+cmd)
+ if(!s.live?.boot[t.id]&&timedCommand(s,t,cmd,field,state.write,save))return
  let output=cli(s,t,cmd)
+ if(t.id==='PC'&&cmd.trim().toLowerCase()==='ipconfig /renew'){
+  state.dhcp=true;output=''
+ }
  if(output)state.log+=output+'\n'
  if(t.id==='PC'&&!isPC){Object.assign(t,session(device));state.log+='Serial console reconnected.\n'}
  state.log=state.log.slice(-60000)
@@ -1251,6 +1288,7 @@ function attachTerminal(parent,key,device){
  }
  shell.lastChild.onsubmit=e=>{e.preventDefault();submit([field.value])}
  field.onkeydown=e=>{
+ interrupt(e);if(field.stopJob||e.defaultPrevented)return
  if(e.key==='?'&&t.id!=='PC'&&!t.copy){
   e.preventDefault()
   const input=field.value
@@ -1279,6 +1317,7 @@ const appGlyph=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+desktopArt[k]+'
 function desktop(id,tab='home',message=''){
  chosen=id;heldPlug=''
  open('pc');win.className='office pcWin'
+ if(realtime.showBoot(id))return
  const d=diagnostics(s,id),p=client(s,id),slot=allClients.indexOf(id),placed=s.sandbox?.placed?.find(q=>q.targetId===id)
  const area=placed?.room??(slot<4?1:slot<8?2:slot===12||slot===13?(isSite2(s)?5:4):3)
  const roomLabel=['Szerverlabor','Gépterem 1','Gépterem 2','Emelet','Titkárság','Burgundia'][area]||'Labor'
@@ -1303,7 +1342,7 @@ function desktop(id,tab='home',message=''){
    <div class="winStartMenu" id="winStartMenu" hidden>
     <h4>${pcName} · Alkalmazások</h4>
     ${apps.map(([k,name])=>`<button data-do="deskTab" data-n="${k}">${name}</button>`).join('')}
-    <div class="winStartFoot"><button data-do="close">Kilépés · Esc</button></div>
+    <div class="winStartFoot"><button data-do="restart" data-n="${id}">Újraindítás</button><button data-do="close">Kilépés · Esc</button></div>
    </div>
    <div class="winTaskbar">
     <button class="winStart" id="winStartBtn" title="Start menü"><svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor;stroke:none"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg></button>
@@ -1320,20 +1359,21 @@ function desktop(id,tab='home',message=''){
  let w=$('osmain')
  if(tab==='wifi'){
   let wf=wifiConnected(s,id),nets=wifiNetworks(s,id)
+  w.dataset.wifi=id
   w.innerHTML=`<div class="content"><div class="tag">${names[id]} / Wi-Fi adapter</div><h1>${wf.ok?'Csatlakozva: '+esc(wf.ssid):'Nincs Wi-Fi kapcsolat'}</h1>
    ${wf.ok?`<div class="box"><p class="good">✓ Aktív vezeték nélküli kapcsolat: <strong>${esc(wf.ssid)}</strong> (${wf.target})</p><div class="row" style="margin-top:10px"><button class="action" data-do="dhcp">DHCP-cím kérése Wi-Fi-n</button><button class="action ghost" id="wifiDisc">Leválasztás</button></div></div>`:'<p>Válassz egy elérhető Wi-Fi hálózatot (WR1 vagy Access Point). Ha jelszóval védett, add meg a WPA2 kulcsot.</p>'}
-   ${wf.reason?'<p class="bad">A korábbi hálózat hatótávon kívül van. Helyezz el közelebb egy hozzáférési pontot.</p>':''}
+   ${wf.reason?'<p class="bad">${esc(wf.reason)}</p>':''}
    <h3>Elérhető Wi-Fi hálózatok (${nets.length})</h3>
-   ${nets.map(n=>`<div class="wifiCard ${wf.ok&&wf.target===n.id?'conn':''}"><div><strong>${esc(n.ssid)}</strong> · <small>${esc(n.name)} · ${n.signal}% · Ch ${n.channel} · ${n.sec==='wpa2'?'WPA2':'Nyílt'} · ${n.wired?'Uplink OK':'Csak helyi / nincs uplink'}</small></div><form class="row wifiJoin" data-target="${n.id}">${n.sec==='wpa2'?'<input name="pass" type="password" placeholder="WPA2 jelszó" style="width:140px">':''}<button class="action ${wf.ok&&wf.target===n.id?'ghost':''}">${wf.ok&&wf.target===n.id?'Csatlakozva':'Csatlakozás'}</button></form></div>`).join('')||'<p>Nincs bekapcsolt Wi-Fi hálózat.</p>'}
+   ${nets.map(n=>`<div class="wifiCard ${wf.ok&&wf.target===n.id&&(wf.bandKey||'')===(n.bandKey||'')?'conn':''}"><div><strong>${esc(n.ssid)}</strong> · <small>${esc(n.name)} · ${n.band} GHz · ${n.dbm} dBm · Ch ${n.channel} · ${n.rate} Mb/s · ${n.busy} zavaró adó · ${n.sec!=='open'?'WPA2':'Nyílt'} · ${n.wired?'Uplink OK':'Csak helyi / nincs uplink'}</small></div><form class="row wifiJoin" data-target="${n.id}" data-band="${n.bandKey||''}" >${n.sec!=='open'?'<input name="pass" type="password" placeholder="WPA2 jelszó" style="width:140px">':''}<button class="action ${wf.ok&&wf.target===n.id&&(wf.bandKey||'')===(n.bandKey||'')?'ghost':''}">${wf.ok&&wf.target===n.id&&(wf.bandKey||'')===(n.bandKey||'')?'Csatlakozva':'Csatlakozás'}</button></form></div>`).join('')||'<p>Nincs bekapcsolt Wi-Fi hálózat.</p>'}
   </div>`
   if($('wifiDisc'))$('wifiDisc').onclick=()=>{delete p.wifi;refresh();desktop(id,'wifi')}
   w.querySelectorAll('.wifiJoin').forEach(form=>form.onsubmit=e=>{
    e.preventDefault()
    let tgt=form.dataset.target,pass=new FormData(form).get('pass')||''
-   let conf=wirelessConf(s)[tgt]
-   if(conf.sec==='wpa2'&&pass!==conf.pass)return toast('Hibás Wi-Fi jelszó! (Alapértelmezett: mechwart2026)')
-   p.wifi={target:tgt,ssid:conf.ssid,pass}
-   refresh();desktop(id,'wifi');toast('✓ Csatlakozva: '+conf.ssid)
+   let conf=radioSettings(s,tgt,form.dataset.band)
+   if(conf.sec!=='open'&&pass!==conf.pass)return toast('A Wi-Fi hitelesítés sikertelen. Ellenőrizd a jelszót.')
+   p.wifi={target:tgt,bandKey:form.dataset.band,ssid:conf.ssid,pass,ready:labNow()+1200}
+   refresh();desktop(id,'wifi');toast('Hitelesítés · '+conf.ssid)
   })
   return
  }
@@ -1410,18 +1450,20 @@ function desktop(id,tab='home',message=''){
  }
  let pp=socket(id),rackW=wire(s,pp),linkPeer=rackW?label(peer(s,pp)):''
  w.innerHTML='<div class="content"><div class="tag">'+names[id]+' / Ethernet adapter</div><h1>'+(d.wifi?'Wi-Fi adapter csatlakoztatva':d.link?'Ethernet kapcsolat aktív':'Nincs fizikai hálózati kapcsolat')+'</h1><div class="box"><p><strong>Hálózati kapcsolat:</strong> '+(d.wifi?'Wi-Fi ('+esc(p.wifi?.ssid||'Aktív')+')':rackW?names[id]+' LAN ↔ <code>'+esc(linkPeer)+'</code> · <strong class="'+(d.link?'good':'bad')+'">'+(d.link?'LINK UP':'LINK DOWN')+'</strong>':'Nincs UTP kábel bedugva (vegyél ki egy kábelt a Kábeldobozból és kösd a gépet a rackbe!)')+'</p></div><div class="row lease"><div><h3>IPv4 · '+(p.dhcp?'DHCP':'Kézi beállítás')+'</h3>'+(p.dhcp&&p.dhcpServer?'<small>DHCP-szerver: '+esc(p.dhcpServer)+(p.viaRelay?' · Relay: '+esc(p.viaRelay):' · Helyi VLAN')+'</small>':'')+'</div><button data-do="dhcp" class="action ghost">DHCP-cím kérése</button></div><form id="manual"><div class="addr">'+['IP-cím','Alhálózati maszk','Átjáró','DNS-kiszolgáló'].map((l,i)=>'<label>'+l+'<input autocomplete="off" name="'+['ip','mask','gw','dns'][i]+'" value="'+esc(p[['ip','mask','gw','dns'][i]]||'')+'" placeholder="0.0.0.0"></label>').join('')+'</div><div class="row"><button class="action">Kézi cím mentése</button><button type="button" class="action ghost" data-do="deskTab" data-n="cmd">Parancssor (ping) →</button><button type="button" class="action ghost" data-do="deskTab" data-n="browser">Böngésző →</button></div></form><p class="feedback">'+esc(message||'')+'</p></div>'
+ const lease=document.createElement('p')
+ lease.dataset.lease=id;lease.textContent=p.leaseMsg||''
+ $('manual').before(lease)
  $('manual').onsubmit=e=>{
  e.preventDefault()
  let obj=Object.fromEntries(new FormData(e.target))
  if(!obj.ip||!obj.mask||Object.values(obj).some(v=>v&&(!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)||v.split('.').some(a=>+a>255))))return toast('Hibás IPv4-formátum.')
- Object.assign(p,obj,{dhcp:false});s.verified[id]=false
+ clearLease(p);Object.assign(p,obj,{dhcp:false});s.verified[id]=false
  refresh();desktop(id,'lan','A kézi beállításokat mentettem.')
  }
 }
 function renew(){
- let r=dhcpDetail(s,chosen)
- if(r.ok)s.verified[chosen]=false
- refresh();desktop(chosen,'lan',r.ok?'DHCP ACK · '+r.ip+' (kiszolgáló: '+r.source+(r.relay?', relay: '+r.relay:'')+')':r.reason)
+ realtime.renew(chosen)
+ desktop(chosen,'lan')
 }
 let phoneLogs={}
 function phoneWin(id,screen='home',note=''){
@@ -1430,7 +1472,7 @@ function phoneWin(id,screen='home',note=''){
   s.phonePos[id]={x,y,z,room:frame?.room??0,ry:0}
   save()
  }
- open('phone');win.className='iosModal'
+ open('phone');win.className='iosModal';win.dataset.phone=id
  let p=client(s,id),wf=wifiConnected(s,id),nets=wifiNetworks(s,id),nowTime=$('clock')?.textContent||'09:25'
  let wifiOn=p.wifiOff!==true
  let wifiSvg=wf.ok?'<svg viewBox="0 0 24 24" class="iosSig on"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>':'<svg viewBox="0 0 24 24" class="iosSig"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>'
@@ -1470,8 +1512,8 @@ function phoneWin(id,screen='home',note=''){
     </div>`:''}
     ${wifiOn?`<div class="iosSec">ELÉRHETŐ HÁLÓZATOK</div><div class="iosCard">
      ${nets.length?nets.map(n=>`<div class="iosNet">
-      <div class="iosRow"><div><strong>${esc(n.ssid)}</strong><small>${esc(n.name)} · ${n.signal}% · Ch ${n.channel} · ${n.sec==='wpa2'?'🔒 WPA2':'Nyílt'}</small></div><span class="iosBadge ${n.wired?'ok':''}">${n.wired?'Uplink OK':'Helyi'}</span></div>
-      ${!(wf.ok&&wf.target===n.id)?`<form class="iosJoin" data-target="${n.id}">${n.sec==='wpa2'?'<input name="pass" type="password" placeholder="WPA2 jelszó">':''}<button>Csatlakozás</button></form>`:''}
+      <div class="iosRow"><div><strong>${esc(n.ssid)}</strong><small>${esc(n.name)} · ${n.band} GHz · ${n.dbm} dBm · Ch ${n.channel} · ${n.rate} Mb/s · ${n.busy} zavaró adó · ${n.sec!=='open'?'🔒 WPA2':'Nyílt'}</small></div><span class="iosBadge ${n.wired?'ok':''}">${n.wired?'Uplink OK':'Helyi'}</span></div>
+      ${!(wf.ok&&wf.target===n.id&&(wf.bandKey||'')===(n.bandKey||''))?`<form class="iosJoin" data-target="${n.id}" data-band="${n.bandKey||''}" >${n.sec!=='open'?'<input name="pass" type="password" placeholder="WPA2 jelszó">':''}<button>Csatlakozás</button></form>`:''}
      </div>`).join(''):'<div class="iosRow"><small>Nincs Wi-Fi hálózat hatótávon belül.</small></div>'}
     </div>`:'<div class="iosCard"><div class="iosRow"><small>Kapcsold be a Wi-Fi-t a hálózatok kereséséhez.</small></div></div>'}
     ${note?'<p class="iosNote">'+esc(note)+'</p>':''}
@@ -1513,17 +1555,15 @@ function phoneWin(id,screen='home',note=''){
  if($('toggleWifi'))$('toggleWifi').onclick=()=>{p.wifiOff=wifiOn;if(p.wifiOff)delete p.wifi;refresh();phoneWin(id,'wifi')}
  if($('forgetWifi'))$('forgetWifi').onclick=()=>{delete p.wifi;Object.assign(p,{ip:'',mask:'',gw:'',dns:'',dhcp:false});refresh();phoneWin(id,'wifi','Hálózat elfelejtve.')}
  if($('iosRenew'))$('iosRenew').onclick=()=>{
-  let r=dhcpDetail(s,id);refresh()
-  phoneWin(id,'wifi',r.ok?'✓ DHCP ACK: '+r.ip+' ('+r.source+')':'× '+r.reason)
+  realtime.renew(id)
+  phoneWin(id,'wifi',p.leaseMsg)
  }
  win.querySelectorAll('.iosJoin').forEach(form=>form.onsubmit=e=>{
   e.preventDefault()
-  let tgt=form.dataset.target,pass=new FormData(form).get('pass')||'',conf=wirelessConf(s)[tgt]
-  if(conf.sec==='wpa2'&&pass!==conf.pass)return toast('Hibás Wi-Fi jelszó! (Alapértelmezett: mechwart2026)')
-  p.wifiOff=false;p.wifi={target:tgt,ssid:conf.ssid,pass}
-  let r=dhcpDetail(s,id)
-  refresh()
-  phoneWin(id,'wifi',r.ok?'✓ Csatlakozva ('+conf.ssid+') · IP: '+r.ip:'Csatlakozva ('+conf.ssid+'), de DHCP sikertelen: '+r.reason)
+  let tgt=form.dataset.target,pass=new FormData(form).get('pass')||'',conf=radioSettings(s,tgt,form.dataset.band)
+  if(conf.sec!=='open'&&pass!==conf.pass)return toast('A Wi-Fi hitelesítés sikertelen. Ellenőrizd a jelszót.')
+  p.wifiOff=false;p.wifi={target:tgt,bandKey:form.dataset.band,ssid:conf.ssid,pass,ready:labNow()+1200}
+  refresh();phoneWin(id,'wifi','Hitelesítés folyamatban…')
  })
  if($('iosUrl')){
   win.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{$('iosUrl').querySelector('input').value=b.dataset.u;$('iosUrl').requestSubmit()})
@@ -1548,6 +1588,14 @@ function phoneWin(id,screen='home',note=''){
    if(cmd.trim()==='cls'||cmd.trim()==='clear'){phoneLogs[id]='';logEl.textContent='';return}
    let t={...session(),client:id}
    record(id+' › '+cmd)
+   if(inp.stopJob)return
+   if(/^ping\s/i.test(cmd.trim())){
+    phoneLogs[id]+=names[id]+'$ '+cmd+'\n'
+    if(timedCommand(s,t,cmd,inp,line=>{
+     phoneLogs[id]=(phoneLogs[id]+line).slice(-25000)
+     logEl.textContent=phoneLogs[id];logEl.scrollTop=logEl.scrollHeight
+    },save))return
+   }
    let out=cli(s,t,cmd)
    phoneLogs[id]=(phoneLogs[id]+names[id]+'$ '+cmd+'\n'+(out?out+'\n':'')).slice(-25000)
    logEl.textContent=phoneLogs[id];logEl.scrollTop=logEl.scrollHeight;refresh();beep(540,.04,.08)
@@ -1563,6 +1611,7 @@ function serverWin(srvTab='',message='',from=''){
  if(mode!=='server')serialVia=from
  if(serialVia&&consoleDevice(s,serialVia)!=='SRV'){close();return toast('A soros kapcsolat megszakadt.')}
  open('server')
+ if(realtime.showBoot('SRV'))return
  if(srvTab)resetPTServerTab(srvTab)
  if(message)toast(message)
  renderPTServer(win,s,{
@@ -1573,6 +1622,7 @@ win.onclick=e=>{
  let btn=e.target.closest('[data-do]');if(!btn)return
  let op=btn.dataset.do,n=Number(btn.dataset.n)
  beep(620,.045,.155)
+ if(op==='restart'){realtime.reboot(btn.dataset.n);return}
  if(op==='close')close(true)
  if(op==='level')startLevel(btn.dataset.n)
  if(op==='verify')verify()
@@ -1588,10 +1638,8 @@ win.onclick=e=>{
  if(op==='srv')serverWin()
  if(op==='srvCom'&&!serialVia&&room?.target()?.id==='SRV')openPortPlug('SRV','serial')
  if(op==='map5')openBoard()
- if(op==='tester'){
-  win.querySelector('.boardWrap').innerHTML=panel(s,esc)
-  win.querySelectorAll('[data-label]').forEach(field=>field.oninput=()=>{s.cables[Number(field.dataset.label)].tag=field.value;save()})
- }
+ if(op==='tester')redrawTester()
+ if(op==='monitor')monitor(s,win.querySelector('.boardWrap'),esc)
  if(op==='pickCable'){
   carry={type:btn.dataset.n,from:''}
   close();syncCarry();beep(660,.06,.16)
@@ -1732,11 +1780,14 @@ try{
 }
 $('loading').hidden=true
 
-const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],()=>{
+const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],(passive,previous)=>{
+ realtime.sync(previous)
+ if(passive||mode==='board'&&win.querySelector('.netWatch')){hud(true);return}
  let old=mode
  if(['cable','server','pc','wireless','board','port','console','printer','paper'].includes(old)){
   if(old==='cable'){const pending=cable?.pending();cable?.dispose(true);cable=null;if(pending){carry=pending;syncCarry()}}
-  if(old==='console'&&consoleDevice(s,terminalFocus)===terms[terminalFocus]?.device)hud()
+  if(old==='pc'&&win.querySelector('[data-cli]')&& !s.live?.boot[chosen])hud()
+  else if(old==='console'&&consoleDevice(s,terminalFocus)===terms[terminalFocus]?.device)hud()
   else{close(false);toast('A társad módosította a labort. A nézet frissült.')}
  }else hud()
 },toast,p=>room?.peerView(p))

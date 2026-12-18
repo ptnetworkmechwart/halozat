@@ -109,6 +109,7 @@ function portStatus(s,fullPort){
  if(!w)return 'free'
  if(w.type==='con')return 'con'
  let st=state(s,w)
+ if(st==='WAIT'&&!s.live?.err[fullPort])return 'wait'
  return st==='UP'?(linkReady(s,fullPort)?'up':'wait'):'down'
 }
 

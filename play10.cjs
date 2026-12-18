@@ -86,7 +86,10 @@ for(const [id,x,z,yaw] of [['AP3',12,-2.03,Math.PI],['AP4',21.32,1.88,-Math.PI/2
  assert.equal((await flush()).cabinet[id],'placed')
  await page.waitForSelector('.mark:visible[data-target="'+id+'"]',{timeout:4400})
  await key('e')
- assert.equal(await page.inputValue('#apRange',{timeout:3600}),'10')
+ await page.waitForSelector('#bootPhase',{timeout:3500})
+ assert.equal(await page.inputValue('#apRange',{timeout:25000}),'10')
+ await page.selectOption('#apBand','5')
+ assert.equal(await page.inputValue('#apCh'),'36')
  await key('Escape')
 }
 await load('empty')

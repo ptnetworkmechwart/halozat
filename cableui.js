@@ -1,3 +1,4 @@
+import {portInfo,bootText} from './live.js'
 import {rackLabel} from './physical.js'
 import {names,types,dev,label,portname,wire,other,state,patch,dceEnd} from './physical.js'
 import {rackSlots,addRackDevice,removeRackDevice} from './sim.js'
@@ -34,7 +35,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  $('rackMount').innerHTML=`<div class="pairtitle">${rackLabel(activeRack)} eszközei <em>${mounted.length} / 5</em></div>
   <div class="rackChips">${mounted.map(id=>{
    let locked=id==='WR1'||id==='R1'||id==='SW1'||(!s.kind&&id==='SW2'&&s.index>0)
-   return `<span class="rackChip"><b>${id}</b>${locked?'':'<button data-rmdev="'+id+'" title="'+id+' kiszerelése">×</button>'}</span>`
+   return `<span class="rackChip"><b title="${bootText(s,id)}">${id}</b><button data-restart="${id}" title="Újraindítás">↻</button>${locked?'':'<button data-rmdev="'+id+'" title="'+id+' kiszerelése">×</button>'}</span>`
   }).join('')}</div>
   <div class="rackAddRow"><button data-adddev="router" ${mounted.length>=5?'disabled':''}>+ Router beépítése</button><button data-adddev="switch" ${mounted.length>=5?'disabled':''}>+ Switch beépítése</button></div>`
  }
@@ -125,6 +126,8 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  if(op==='carryOut'&&held)leave()
  }
  root.onclick=e=>{
+  const reboot=e.target.closest('[data-restart]')
+  if(reboot){handlers.reboot(reboot.dataset.restart);return}
  let b=e.target.closest('button');if(!b)return
  if(b.id==='leaveRack'){leave();return}
  let d=b.dataset
@@ -171,7 +174,9 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
   if(w.type==='ser')extra+=dce===p?'  [DCE ⏱ · clock rate]':'  [DTE]'
   if(state(s,w)==='CLOCK')extra+='  ⚠ Nincs clock rate!'
  }
- tip.textContent=label(p)+extra
+ const info=portInfo(s,p)
+ tip.dataset.base=label(p)+extra
+ tip.textContent=tip.dataset.base+(info?' · '+info:'')
  }
  tip.style.left=Math.max(6,Math.min(x-r.left+21,r.width-tip.offsetWidth-5))+'px'
  tip.style.top=Math.max(6,y-r.top-48)+'px'
@@ -233,6 +238,11 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  if(!dirty&&!resized&&t-last<125)return
  lastWidth=field.clientWidth;lastHeight=field.clientHeight
  last=t;dirty=false
+ if(hover&&!tip.hidden&&tip.dataset.base){
+  const info=portInfo(s,hover)
+  const text=tip.dataset.base+(info?' · '+info:'')
+  if(tip.textContent!==text)tip.textContent=text
+ }
  let r=field.getBoundingClientRect()
  px=Math.max(-750,Math.min(750,px));py=Math.max(-556,Math.min(556,py))
  $('scale').textContent=Math.round(z*100)+'%'
@@ -248,5 +258,5 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  })
  }
  refresh();if(room)tick(performance.now());else fallback()
- return {tick,key,pending:()=>held&&!orig?{type,from:held,previous:initialCarry?.previous}:null,committed:()=>orig?JSON.parse(orig)[0]:s.cables,dispose(remote=false){if(remote)orig=null;cancel();document.body.classList.remove('patching');root.hidden=true;root.innerHTML='';root.onclick=null}}
+ return {tick,key,updateLights(){room?.wiring(s,activeRack);dirty=true},pending:()=>held&&!orig?{type,from:held,previous:initialCarry?.previous}:null,committed:()=>orig?JSON.parse(orig)[0]:s.cables,dispose(remote=false){if(remote)orig=null;cancel();document.body.classList.remove('patching');root.hidden=true;root.innerHTML='';root.onclick=null}}
 }

@@ -2,6 +2,8 @@
 
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát és a kilépést. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
+Az **M → Hálózati napló** nézetben portonként követheted a kapcsolat felépülését, az adatforgalmat és a hibákat. A [mérési feladatok](LABOR.md#élő-hálózati-mérések) bemutatják, hogyan derítsd ki, miért késik az első ping, mikor kap címet a PC, és mi történik egy router kiesésekor.
+
 A **Kis laborban** a **B** gombbal helyezhetsz el fali aljzatot. A görgővel válassz szabad portot, nézz a kívánt helyre, majd a zöld jelzésnél nyomj **E**-t. A bal egérgombot nyomva tartva vezesd a szerszámot a falon. A teljes nyomvonalat neked kell kivésned, becsövezned és bekábelezned az adminpanelig. A **Q** félreteszi a munkát. A [részletes útmutató](LABOR.md) a faláttörést, az emeleti útvonalat és a kábeltesztet is bemutatja.
 
 A Kis labor **G1** és **G2** gerincportját külön kell kiépíteni a két szint között. Célozz a sárga portjelölésre és nyomj **E**-t. Mindkét dobozhelyet és a teljes nyomvonalat te vésed ki. A [gyakorlati útmutató](LABOR.md#g1-és-g2-a-két-szint-között) leírja a bekötést és a mérést.

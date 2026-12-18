@@ -1,3 +1,4 @@
+import {enableLive,advance,due} from './live.js'
 import {inHand,putSheet,releaseSheets} from './paper.js'
 import {initRuns} from './wall.js'
 import http from 'node:http'
@@ -119,6 +120,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   delete state.power
   initRuns(state)
   releaseSheets(state)
+  enableLive(state)
   let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
@@ -153,10 +155,15 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   return r
  }
 
- function commit(room,state){
+ function commit(room,state,tick=false){
   need(state.variant===room.variant)
   delete state.power
   initRuns(state)
+  if(!tick){
+   // combine() may share branches with the revision history.
+   state=structuredClone(state)
+   enableLive(state);advance(state)
+  }
   room.state=state;room.history.set(++room.rev,state)
   if(room.history.size>60)room.history.delete(room.rev-60)
   room.dirtyDisk=true
@@ -193,10 +200,10 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    pushMotion(q)
   }
  }
- function pushStateToOthers(room,sender){
+ function pushStateToOthers(room,sender,tick=false){
   for(let q of room.members){
    if(q===sender)continue
-   if(q.ws)q.ws.send({type:'state',rev:room.rev,state:room.state})
+   if(q.ws)q.ws.send({type:'state',rev:room.rev,state:room.state,tick,clock:Date.now()})
   }
  }
 
@@ -265,7 +272,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   // Only elide the echo when the authoritative result exactly matches
   // the submitted state. Concurrent merges and conflicts still send it.
   const accepted=data.compactAck&&data.state&&!conflict&&(r.state===data.state||same(r.state,data.state))
-  return {rev:r.rev,accepted:accepted||undefined,state:!accepted&&(conflict||data.rev!==r.rev)?r.state:undefined,conflict,peer:peer?info(peer):null}
+  return {clock:Date.now(),rev:r.rev,accepted:accepted||undefined,state:!accepted&&(conflict||data.rev!==r.rev)?r.state:undefined,conflict,peer:peer?info(peer):null}
  }
 
  function sweepIdle(){
@@ -275,6 +282,20 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    else if(p.ws)p.ws.ping()
   }
  }
+ // The server advances pending events once per room, even with both
+ // students in a menu or waiting in a background tab.
+ const labTimer=setInterval(()=>{
+  const now=Date.now()
+  for(const room of rooms.values()){
+   if(!room.members.size||!due(room.state,now))continue
+   const next=structuredClone(room.state)
+   advance(next,now)
+   if(same(next,room.state))continue
+   commit(room,next,true)
+   pushStateToOthers(room,null,true)
+  }
+ },250)
+ labTimer.unref()
  let sweepTimer=setInterval(sweepIdle,15000)
  sweepTimer.unref?.()
 
@@ -436,7 +457,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     }
     if(raw.startsWith('{"type":"ping"')){
      let msg=JSON.parse(raw)
-     if(Number.isFinite(msg.t))ws.send('{"type":"pong","t":'+msg.t+'}')
+     if(Number.isFinite(msg.t))ws.send(JSON.stringify({type:'pong',t:msg.t,clock:Date.now()}))
      return
     }
     let msg=JSON.parse(raw,validate)
@@ -464,12 +485,12 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    p.ws=ws
    // Immediately send authoritative snapshot + peer info upon connect/reconnect!
    let peer=inRoom(r).find(q=>q!==p)
-   ws.send({type:'hello',rev:r.rev,state:r.state,peer:peer?info(peer):null,motion:peerMotion(p)})
+   ws.send({type:'hello',clock:Date.now(),rev:r.rev,state:r.state,peer:peer?info(peer):null,motion:peerMotion(p)})
    pushPeerStatus(r)
   }catch{try{socket.destroy()}catch{}}
  })
 
- server.on('close',()=>clearInterval(sweepTimer))
+ server.on('close',()=>{clearInterval(labTimer);clearInterval(sweepTimer)})
  return {server,teacher,createLobby,lobbyCount:()=>rooms.size,hasLobbyFile:()=>existsSync(lobbyFile)}
 }
 

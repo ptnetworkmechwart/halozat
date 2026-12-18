@@ -336,3 +336,20 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
 .mapScroll #boardCanvas{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;box-shadow:none}
 .mapScroll.zoomed #boardCanvas{width:max(1800px,170%);height:auto}
 .boardWrap>.row{flex:none;flex-wrap:wrap;justify-content:center}
+
+.netWatch{display:flex;flex-direction:column;gap:14px;width:100%;height:100%;min-height:0;padding:clamp(6px,1vw,18px);color:#132a4f}
+.watchHead,.watchHead>div:last-child,.netWatch article>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.watchHead small{color:#486080}.watchHead h2{margin:2px 0;font:700 30px Cond}
+.watchHead select{padding:7px 12px;border:1px solid #9cadc5;border-radius:5px;background:white}
+.watchPane{display:grid;grid-template-columns:1fr 1fr;min-height:0;gap:16px;flex:1}
+.watchPane section{border:1px solid #bbcadb;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;background:white}
+.watchPane section>div{overflow:auto;min-height:0}
+.watchPane h3{margin:0;padding:11px 18px;font:600 19px Cond;color:white;background:#1b3a6b}
+.netWatch article{padding:12px 18px;border-bottom:1px solid #dfe7ef;font:14px var(--mono);overflow-wrap:anywhere}
+.netWatch article>div+div,#watchLog article>div{margin-top:5px}
+.netWatch article small{color:#475569;letter-spacing:0;font:12px var(--mono)}
+.netWatch article span{font:600 15px Barlow;padding:3px 8px;border-radius:4px}
+.netWatch .ok{background:#d8f6e8;color:#166041}.netWatch .pending{background:#fff0cd;color:#8c4705}
+.netWatch .bad,#watchAlert{background:#fee2e2;color:#991b1b}
+#watchAlert,.watchPane p{padding:12px 18px}.netWatch .row{justify-content:center}
+@media(max-width:800px){.watchPane{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.netWatch{gap:6px}.watchHead h2{font-size:21px}}

@@ -1,3 +1,4 @@
+import {portInfo} from './live.js'
 import {wire,state,other,dev,portname,adminForWall,wallForAdmin,label,types} from './physical.js'
 import {effectivePeer} from './sim.js'
 function paired(s,p){
@@ -23,17 +24,19 @@ export function lineReport(s,w){
  }
  let status=[...seen].map(q=>state(s,q)).find(t=>!['UP','COM'].includes(t))
  let [a,b]=ends
- let failure=a.fault||b.fault||({'POWER':'Nincs tápellátás','SHORT':'Rövid kábel vagy elmozdított végpont','MDI-X':'Hibás érpárkiosztás','DOWN':'Inaktív vagy leállított port','WALL':'Hiányzó PC-kapcsolat'})[status]
+ const info=ends.map(({cur})=>portInfo(s,cur)).filter(Boolean)
+ const pending=info.find(t=>/Listening|Learning|Blocking|Discarding|negotiation|LACP|PAgP|err-disabled/.test(t))
+ let failure=pending||a.fault||b.fault||({'POWER':'Nincs tápellátás','SHORT':'Rövid kábel vagy elmozdított végpont','MDI-X':'Hibás érpárkiosztás','DOWN':'Inaktív vagy leállított port','WALL':'Hiányzó PC-kapcsolat'})[status]
  if(!failure&&w.type!=='con'&&(effectivePeer(s,a.cur)!==b.cur||effectivePeer(s,b.cur)!==a.cur))failure='Hibás fali párosítás'
  let settings=ends.map(({cur})=>{
  let p=s.devices[dev(cur)]?.ports[portname(cur)]
  if(!p)return ''
  let desc=!p.up?'shutdown':dev(cur).startsWith('SW')?(p.mode==='trunk'?'trunk · natív VLAN '+p.native+' · engedélyezett '+p.allow:'access · VLAN '+p.access):p.ip||'nincs IPv4-cím'
- return label(cur)+' · '+desc
+ return [label(cur),desc,portInfo(s,cur)].filter(Boolean).join(' · ')
  }).filter(Boolean)
  let [x,y]=ends.map(({cur})=>s.devices[dev(cur)]?.ports[portname(cur)])
  let warn=x?.mode==='trunk'&&y?.mode==='trunk'&&x.native!==y.native?'Eltérő natív VLAN a két trunkporton.':''
- return {path:[...a.ports.reverse(),...b.ports].map(label),settings,failure,warn,status:failure?'HIBA':w.type==='con'?'COM':'UP'}
+ return {path:[...a.ports.reverse(),...b.ports].map(label),settings,failure,warn,status:pending&&!pending.includes('err-disabled')?'VÁR':failure?'HIBA':w.type==='con'?'COM':'UP'}
 }
 export function panel(s,esc){
  let rows=s.cables.map((w,i)=>{

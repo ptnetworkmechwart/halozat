@@ -134,10 +134,12 @@ export function present(s,id){
  }
  return s.cabinet?.[id]!=='cabinet'
 }
-export function state(s,w){
+export function state(s,w,raw=false){
  if(!w)return 'EMPTY'
  if([w.a,w.b].some(k=>!installed(s,runKey(k))))return 'WALL'
  if([w.a,w.b].some(k=>!present(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'DOWN'
+ if(w.type==='con'&&[w.a,w.b].some(k=>s.live?.boot[dev(k)]))return 'COM'
+ if(!raw&&s.live&&[w.a,w.b].some(k=>s.live.err[k]||s.live.ports[k]?.phase==='NEG'))return 'WAIT'
  if([w.a,w.b].some(k=>!powered(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'POWER'
  if(w.via?.length&&w.metres<w.required)return 'SHORT'
  if(w.type==='con')return 'COM'
@@ -181,7 +183,7 @@ export function circuit(s,id){
 }
 export function powered(s,id){
  let c=circuit(s,id)
- return !!c&&!s.power?.breaker?.[c]&&!s.power?.off?.[id]
+ return !s.live?.boot[id]&&!!c&&!s.power?.breaker?.[c]&&!s.power?.off?.[id]
 }
 export function watts(id){return id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
 export function circuitCap(s){return isSchool(s)||isSite2(s)?3600:2300}
