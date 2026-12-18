@@ -18,7 +18,9 @@
 <div id="hud">
  <header><div class="brand"><svg viewBox="0 0 54 36"><path fill="currentColor" stroke="none" d="M0 33 11 3h10l10 17 6-17h11L37 33H27L17 16l-6 17z"/></svg>NET<span>SHIFT</span><b class="school">MECHWART</b></div>
  <div class="location"><svg><use href="#i-pin"/></svg>DEBRECEN <b>/</b> MECHWART LABOR</div><time id="clock"></time>
- <button id="saveBtn" title="Haladás mentése fájlba (.netshift.json)"><svg><use href="#i-save"/></svg></button><button id="audio" title="Hang be- és kikapcsolása"></button><button id="full" title="Teljes képernyő"><svg><use href="#i-full"/></svg></button><button id="menu" title="Játékmódok"><span>Játékmódok</span><svg><use href="#i-menu"/></svg></button></header>
+ <button id="saveBtn" title="Haladás mentése fájlba (.netshift.json)"><svg><use href="#i-save"/></svg></button><button id="audio" title="Hang be- és kikapcsolása"></button><button id="full" title="Teljes képernyő"><svg><use href="#i-full"/></svg></button><button id="menu" title="Játékmódok"><span>Játékmódok</span><svg><use href="#i-menu"/></svg></button>
+ <button id="pauseGame" title="Főmenü (Esc)" aria-label="Főmenü"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg><span>Esc</span></button>
+ <button id="exitGame" title="Kilépés a főmenübe" aria-label="Kilépés a főmenübe">×</button></header>
  <button id="task"></button>
  <div id="cross"></div><div id="carryBar" hidden></div><div id="placeBar" hidden></div><footer><button id="phoneBtn" hidden></button><button id="siteBtn" hidden>⇄ Mechwart / Burgundia</button><button id="mapBtn"><kbd>M</kbd> Topológia</button><button id="buildBtn" hidden><kbd>P</kbd> Építő</button><button id="shopBtn"><kbd>V</kbd> Műhely</button><button id="sheetBtn"><kbd>F</kbd> Munkalap</button><span><kbd>W A S D</kbd> Mozgás · Shift · Szóköz</span><span><kbd>E</kbd> Használat</span></footer>
  <div id="map"><canvas width="312" height="312" id="radar"></canvas><div id="area">SZERVERLABOR <em>01</em></div></div>
@@ -26,4 +28,26 @@
 </div>
 <div id="cabinet" hidden></div><section id="overlay" hidden><div id="window"></div></section>
 <div id="toast" hidden></div>
+<dialog id="gameMenu" aria-labelledby="gameMenuTitle">
+ <div class="gameBanner">
+  <div class="gameBrand">NET<em>SHIFT</em></div>
+  <span id="sessionLabel"></span>
+  <button id="menuExit" aria-label="Kilépés a főmenübe" title="Kilépés a főmenübe">×</button>
+ </div>
+ <div class="gameBody">
+  <h2 id="gameMenuTitle">Játékmenü</h2>
+  <p id="menuContext"></p>
+  <div class="gameActions" id="pauseActions">
+   <button id="resumeGame" class="primary"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg>Folytatás <kbd>Esc</kbd></button>
+   <button id="menuSave"><svg><use href="#i-save"/></svg>Mentés fájlba</button>
+   <button id="returnHome"><svg viewBox="0 0 24 24"><path d="M9 4H4v16h5M9 12h12m-6-6 6 6-6 6"/></svg>Vissza a főmenübe</button>
+  </div>
+  <div class="gameActions" id="exitActions" hidden>
+   <button id="saveExit" class="primary"><svg><use href="#i-save"/></svg>Mentés és kilépés</button>
+   <button id="skipSave">Kilépés mentés nélkül</button>
+   <button id="cancelExit">Mégse <kbd>Esc</kbd></button>
+  </div>
+  <p id="menuStatus" role="status"></p>
+ </div>
+</dialog>
 <script>/*GAME*/</script></body></html>

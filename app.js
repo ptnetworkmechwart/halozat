@@ -1,7 +1,8 @@
 import {renderPTServer,resetPTServerTab,renderPTWirelessRouter,renderPTAccessPoint,renderPTPrinter} from './ptui.js'
 import {workshop} from './workshop.js'
 import {loads,powered} from './physical.js'
-import {online,record,notifyChange,info as coopInfo,connect} from './online.js'
+import {gameMenu} from './gameMenu.js'
+import {online,record,notifyChange,info as coopInfo,connect,sessionEnding} from './online.js'
 import {updateObject} from './shared.js'
 import {panel} from './tester.js'
 import {present,allEndpoints,dev} from './physical.js'
@@ -37,7 +38,28 @@ if(!['empty','school','site2'].includes(data.slot))data.slot='empty'
 for(let st of Object.values(data.extra)){migrate(st);if(st.kind!=='sandbox'&&!st.devices.SW3)st.devices.SW3=makeDevice('SW3')}
 let s=data.extra[data.slot],info=plan(s.index),tutorial=guides(s.index),context,master,ambient,room,keys={},frame,rack=false,tab=0,mode='',terms={},term='PC',hint=-1,showCode=false,toastTimer,angle=0,carry=null,placing=null,placeRot=0
 let clock=0,number=i=>'0'+(i+1)
-let saveTimer=0
+let saveTimer=0,playing=!!online
+const pauseMenu=gameMenu({
+ online,description:()=>modeName()+(mode==='cable'?' · Kábelezés':''),
+ inGame:()=>playing&&!sessionEnding(),
+ pause(){
+  keys={};drag=null;wantLock=false
+  if(document.pointerLockElement)document.exitPointerLock()
+ },
+ resume(){
+  lastRender=0
+  wantLock=!mode&&!!room
+ },
+ save:exportProgress,
+ async leave(){
+  if(online){await leaveLab();return}
+  flush()
+  if(location.protocol==='file:'){
+   cable?.dispose();cable=null;carry=null;placing=null
+   syncCarry();syncPlaceBar();playing=false;menu()
+  }
+ }
+})
 function snapshot(){
  if(mode!=='cable'||!cable)return s
  return {...s,cables:cable.committed()}
@@ -73,7 +95,8 @@ function exportProgress(){
   document.body.appendChild(a);a.click();a.remove()
   setTimeout(()=>URL.revokeObjectURL(url),4000)
   toast('✓ Haladás elmentve a saját eszközödre ('+a.download+')!')
- }catch{toast('Nem sikerült a mentési fájl letöltése.')}
+  return true
+ }catch{toast('Nem sikerült a mentési fájl letöltése.');return false}
 }
 function importProgress(){
  let input=document.createElement('input')
@@ -557,7 +580,7 @@ function openPortPlug(id,stepState=null){
    hint=wrong?'Az Admin fali elosztóhoz UTP (egyenes vagy kereszt) kábel szükséges!'
     : carry?.from?'Kattints a cél aljzatra ('+(isFloor1?'A1–A8 ↔ F1–F8':'A9–A16 ↔ E1–E8')+') a(z) '+label(carry.from)+' bekötéséhez!'
     : carry?'Kattints egy aljzatra ('+(isFloor1?'A1–A8':'A9–A16')+'), majd vidd a kábel másik végét a Rack 01 switchébe / routerébe!'
-    : 'Minden port közvetlen fali összeköttetésben áll a saját párjával ('+(isFloor1?'A1↔F1 … A8↔F8':'A9↔E1 … A16↔E8')+'). Vegyél ki egy UTP kábelt a Kábeldobozból vagy hozz egyet a Rackből (Kivitel · Esc)!'
+    : 'Minden port közvetlen fali összeköttetésben áll a saját párjával ('+(isFloor1?'A1↔F1 … A8↔F8':'A9↔E1 … A16↔E8')+'). Vegyél ki egy UTP kábelt a Kábeldobozból vagy hozz egyet a Rackből (Kivitel · Q)!'
    body=`<div class="hwRow single"><div class="hwChassis wall adminPanel"><div class="hwHead"><span>ADMIN FALI ELOSZTÓ · ${isFloor1?'A1–A8 (↔ FÖLDSZINT F1–F8)':'A9–A16 (↔ EMELET E1–E8)'}</span><span>CAT 6 FALBAN</span></div>
     <div class="adminWallGrid">${aPorts.map(aid=>{
      let p='WA:'+aid,wk=wallForAdmin(aid),wo='WO:'+wk,meta=wallMeta[wk]
@@ -679,7 +702,7 @@ function openPortPlug(id,stepState=null){
    let p=b.dataset.riser
    if(wire(s,p)){toast(label(p)+' már foglalt ('+label(peer(s,p))+').');return}
    if(carry?.from===p){close();return}
-   if(!carry||['con','ser'].includes(carry.type)){beep(210,.09,.18);toast('UTP kábel szükséges! Vegyél ki egyet a Kábeldobozból vagy használd a Kivitel · Esc gombot a Rackben.');return}
+   if(!carry||['con','ser'].includes(carry.type)){beep(210,.09,.18);toast('UTP kábel szükséges! Vegyél ki egyet a Kábeldobozból vagy használd a Kivitel · Q gombot a Rackben.');return}
    if(!carry.from){
     carry={type:carry.type,from:p};clickSound('in');syncCarry()
     toast('✓ Bedugva: '+label(p)+' → Vidd a '+(p.includes('UP')?'Rack 02':'Rack 01')+'-hez vagy az SRV-01-hez!')
@@ -905,6 +928,7 @@ let step=0,lastRender=0,lastActive=false,lastAudioAt=0,lastClockTxt=''
 function draw(t){
  requestAnimationFrame(draw)
  if(document.hidden){lastRender=0;lastActive=false;return}
+ if(pauseMenu.open)return
  if(mode==='cable'){cable?.tick(t);return}
  if(mode||!room)return
  let active=room.peerMoving()||placing||drag||document.pointerLockElement||Object.values(keys).some(Boolean)
@@ -926,7 +950,7 @@ function draw(t){
 }
 let wantLock=false,lockPending=false
 function lockLook(){
- if(mode||!room||document.pointerLockElement===canvas||lockPending)return
+ if(pauseMenu.open||mode||!room||document.pointerLockElement===canvas||lockPending)return
  if(typeof canvas.requestPointerLock!=='function')return
  try{document.activeElement?.blur?.()}catch{}
  lockPending=true
@@ -943,9 +967,18 @@ function lockLook(){
  try{handle(canvas.requestPointerLock({unadjustedMovement:true}),true)}
  catch{try{handle(canvas.requestPointerLock(),false)}catch{lockPending=false}}
 }
+// Chrome may consume Escape itself to release the mouse.
+let heldLock=false
 document.addEventListener('pointerlockchange',()=>{
  lockPending=false
- if(document.pointerLockElement===canvas){wantLock=false;drag=null}
+ const locked=document.pointerLockElement===canvas
+ if(locked){
+  wantLock=false;drag=null
+  if(pauseMenu.open||mode)document.exitPointerLock()
+ }else if(heldLock&&!mode&&!pauseMenu.open&&!document.hidden&&document.hasFocus()){
+  pauseMenu.show()
+ }
+ heldLock=locked
 })
 document.addEventListener('pointerlockerror',()=>{lockPending=false})
 function open(which){
@@ -961,7 +994,7 @@ function close(autoLock=true){
  marker.hidden=true
  if(!room&&mode==='station'){menu();return}
  if(!room&&mode==='menu'){station();return}
- mode='';lastRender=0;overlay.hidden=true;$('hud').hidden=false;win.innerHTML='';hud();beep(430)
+ playing=true;mode='';lastRender=0;overlay.hidden=true;$('hud').hidden=false;win.innerHTML='';hud();beep(430)
  updateServerAudio()
  if(room){
   wantLock=true
@@ -995,7 +1028,7 @@ function menu(group){
  [...missions.map(([name],i)=>[i,name,['VLSM, access portok, alinterfészek, DHCP és NAT','Két switch, trunk és natív VLAN','Összetett hibakeresés egy átállás után'][i]]),['six','IPv6 az irodában','SLAAC, stateless és stateful DHCPv6, kézi címzés'],['srv','Szerverszolgáltatások','Külön szerver-VLAN, DHCP + ip helper-address, DNS és Web']],
  tickets.map((t,i)=>['t'+i,t.title,t.name+'   /   '+t.team+'   /   '+names[t.id]])
  ][group]
- win.innerHTML=top('MECHWART LABOR  /  Játékmódok')+`<div class="hub">
+ win.innerHTML=top('MECHWART LABOR  /  '+(!playing&&location.protocol==='file:'?'Főmenü':'Játékmódok'))+`<div class="hub">
  <div class="modes">${groups.map(([name,n],i)=>`<button data-do="group" data-n="${i}" class="${i===group?'selected':''} ${i>0?'lockedGroup':''}"><small>0${i+1} / MECHWART</small><h2>${name}</h2><p>${n}</p>${illustration(i)}</button>`).join('')}</div>
  <div class="modeList">${list.map(([k,title,desc],i)=>{
  let locked=online?(k!==data.slot):!['empty','school','site2'].includes(k)
@@ -1008,7 +1041,11 @@ function menu(group){
  <select id="graphicMode">
  <option value="auto">Automatikus</option><option value="fast">Iskolai gép</option><option value="detail">Részletes</option>
  </select><small id="graphicStatus"></small></label>`:''}
- <button class="action ghost" data-do="exportSave">💾 Mentés fájlba</button><button class="action ghost" data-do="importSave">📂 Betöltés</button><button class="action ghost" data-do="coop">Közös labor</button>${online?'':'<button class="action ghost" data-do="reset">Újrakezdés</button>'}<button class="action" data-do="close">Vissza a terembe</button></div>`
+ ${playing||location.protocol!=='file:'?'<button class="action ghost" data-do="home">Főmenü</button>':''}<button class="action ghost" data-do="exportSave">💾 Mentés fájlba</button><button class="action ghost" data-do="importSave">📂 Betöltés</button><button class="action ghost" data-do="coop">Közös labor</button>${online?'':'<button class="action ghost" data-do="reset">Újrakezdés</button>'}<button class="action" data-do="close">Vissza a terembe</button></div>`
+ if(playing||location.protocol!=='file:'){
+  const exit=win.querySelector('.top .close')
+  exit.dataset.do='home';exit.title='Kilépés a főmenübe'
+ }
  if(gfx){
   let select=$('graphicMode')
   select.value=gfx.mode
@@ -1590,6 +1627,7 @@ win.onclick=e=>{
  let btn=e.target.closest('[data-do]');if(!btn)return
  let op=btn.dataset.do,n=Number(btn.dataset.n)
  beep(620,.045,.155)
+ if(op==='home'){e.preventDefault();pauseMenu.show(true);return}
  if(op==='close')close(true)
  if(op==='exportSave')exportProgress()
  if(op==='importSave')importProgress()
@@ -1679,13 +1717,23 @@ canvas.onmousedown=e=>{
 }
 window.addEventListener('mouseup',()=>drag=null)
 document.addEventListener('mousemove',e=>{
- if(mode||!room)return
+ if(pauseMenu.open||mode||!room)return
  if(document.pointerLockElement===canvas)room.look(e.movementX*.00235,e.movementY*.00235)
  else if(drag){room.look((e.clientX-drag[0])*.004,(e.clientY-drag[1])*.004);moved=true;drag=[e.clientX,e.clientY]}
 })
 window.addEventListener('keydown',e=>{
+ if(pauseMenu.open){
+  if(e.key==='Escape'){e.preventDefault();if(!e.repeat)pauseMenu.dismiss()}
+  return
+ }
+ if(e.repeat&&e.key==='Escape'){e.preventDefault();return}
+ if(e.key==='Escape'&&(!mode||mode==='cable')){
+  e.preventDefault();pauseMenu.show();return
+ }
  if(mode==='cable'){cable?.key(e);return}
- if(e.repeat&&e.key==='Escape')return
+ if(mode==='port'&&e.code==='KeyQ'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  e.preventDefault();close(false);return
+ }
  if(e.code==='KeyV'&&mode==='workshop'){close();return}
  if(e.key==='Escape'&&mode){e.preventDefault();if(!e.repeat)close(false);return}
  if(e.code==='KeyM'&&mode==='board'&&e.target.tagName!=='INPUT'){e.preventDefault();close(true);return}
@@ -1694,8 +1742,8 @@ window.addEventListener('keydown',e=>{
   carry={type:['lan','cross','con','ser'][+e.key-1],from:''};close(true);syncCarry();beep(660,.06,.16)
   toast('Kivettél egy '+types[carry.type].name.toLowerCase()+' kábelt a dobozból!');return
  }
- if(e.key==='Escape'&&placing){e.preventDefault();placing=null;syncPlaceBar();wantLock=true;return}
  if(mode||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.repeat&&e.code==='KeyQ')return
  sound();keys[e.code]=true
  if(wantLock&&walkLockKeys.has(e.code)&&document.pointerLockElement!==canvas)lockLook()
  if(e.repeat)return
@@ -1716,7 +1764,7 @@ try{room=world(canvas);hud();if(data.view&&!online)room.restore(data.view);else 
 catch(e){console.error(e);station();toast('A 3D nézethez WebGL 2 szükséges. A hálózati labor elérhető.')}
 $('loading').hidden=true
 
-connect(()=>s,snapshot,()=>room?.pose(),()=>mode==='workshop'?win.querySelector('.wkTabs .chosen')?.textContent:mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],()=>{
+const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='workshop'?win.querySelector('.wkTabs .chosen')?.textContent:mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],()=>{
  let old=mode
  if(['workshop','cable','builder','server','pc','wireless','board','port','console'].includes(old)){
   if(old==='cable'){const pending=cable?.pending();cable?.dispose(true);cable=null;if(pending){carry=pending;syncCarry()}}

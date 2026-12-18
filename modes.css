@@ -56,3 +56,30 @@
 .graphicMode small{font-size:10px;letter-spacing:0;color:#475569}
 .fastGraphics #overlay{backdrop-filter:none}
 @media(max-width:980px){.hubfoot{gap:7px}.hubfoot button{padding:8px}.graphicMode small{display:none}}
+
+/* The pause menu sits above the current room or rack, preserving the active cable. */
+#pauseGame{display:flex;align-items:center;width:auto;padding:0 10px;gap:4px;font:13px var(--mono)}
+#exitGame,#menuExit{font:24px/1 Arial,sans-serif}
+#exitGame:hover,#menuExit:hover{color:white;background:#ad3434}
+#gameMenu{width:min(410px,94vw);max-height:92dvh;border:0;border-radius:10px;padding:0;color:var(--ink);background:white;box-shadow:0 24px 70px #08163059}
+#gameMenu::backdrop{background:rgba(9,24,48,.66)}
+.gameBanner{display:flex;align-items:center;gap:15px;background:var(--navy);color:white;padding:16px 24px;border-bottom:3px solid #d59c37}
+.gameBrand{font:700 23px Cond,sans-serif;letter-spacing:1px}
+.gameBrand em{color:#f5c259;font-style:normal}
+#sessionLabel{font:11px var(--mono);letter-spacing:1px;text-transform:uppercase;overflow-wrap:anywhere}
+#menuExit{margin-left:auto;background:#ffffff1a;border-radius:4px;flex-shrink:0;width:32px;height:32px;text-align:center}
+.gameBody{padding:24px}
+.gameBody h2{color:var(--navy2);font-size:30px}
+#menuContext{font-size:16px;color:#475569;margin:8px 0 22px;line-height:1.45}
+.gameActions{display:grid;gap:10px}
+.gameActions button{background:#f4f7fb;padding:13px 15px;border:1px solid #d5deeb;border-radius:6px;display:flex;align-items:center;gap:12px;min-height:50px;color:var(--navy);font-size:17px;font-weight:600}
+.gameActions button:hover{background:#e5edf8}
+.gameActions .primary{background:var(--navy);color:white;border-color:var(--navy)}
+.gameActions .primary:hover{background:#254f88}
+.gameActions kbd{margin-left:auto;color:inherit;background:transparent;border-color:currentColor;opacity:.82}
+.gameActions button:disabled{opacity:.6;cursor:wait}
+#menuStatus:not(:empty){margin-top:16px;line-height:1.4;color:#166534}
+#menuStatus.error{color:#b91c1c}
+@media(max-width:900px){#pauseGame span,header .location{display:none}#pauseGame{padding:0 6px}}
+@media(max-width:620px){header .brand .school,header time{display:none}#hud header{gap:5px}}
+@media(max-height:460px){.gameBody,.gameBanner{padding:10px 18px}.gameActions button{min-height:38px;padding:8px 12px}#menuContext{margin:4px 0 12px}}

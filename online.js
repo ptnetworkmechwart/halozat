@@ -37,6 +37,8 @@ export function notifyChange(force=false){
  pushTrigger?.(force)
 }
 
+export function sessionEnding(){return leaving}
+
 export function info(esc){
  let saveButtons='<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="action" data-do="exportSave">💾 Haladás mentése saját eszközre (.json)</button><button class="action ghost" data-do="importSave">📂 Mentés betöltése fájlból</button></div>'
  if(!online){
@@ -45,7 +47,7 @@ export function info(esc){
   let coopHref=base+'/',teacherHref=base+'/tanar'
   return `<h2>Kétszemélyes labor &amp; Saját mentés</h2>
   <p>A közös laborban párosan (lobbinként legfeljebb 2 fő) dolgozhattok együtt élő szinkronizációval. A haladásodat bármikor elmentheted fájlba a saját eszközödre, majd később vagy egy másik gépen visszatöltheted.</p>
-  <p><a href="${coopHref}"${isWeb?'':' target="_blank" rel="noopener"'}>${isWeb?'Közös labor (Co-op) belépés →':'Helyi belépés ↗'}</a> &nbsp; · &nbsp; <a href="${teacherHref}"${isWeb?'':' target="_blank" rel="noopener"'}>Tanári nézet ${isWeb?'→':'↗'}</a></p>
+  <p><a href="${coopHref}"${isWeb?' data-do="home"':' target="_blank" rel="noopener"'}>${isWeb?'Közös labor (Co-op) belépés →':'Helyi belépés ↗'}</a> &nbsp; · &nbsp; <a href="${teacherHref}"${isWeb?'':' target="_blank" rel="noopener"'}>Tanári nézet ${isWeb?'→':'↗'}</a></p>
   ${saveButtons}`
  }
  let connBadge=wsOpen?(rttMs!==null?`● Élő kapcsolat · ${rttMs} ms`:'● Élő kapcsolat (WebSocket)'):httpOpen?'● Tartalék kapcsolat (HTTP)':'◌ Újracsatlakozás…'
@@ -53,7 +55,7 @@ export function info(esc){
  <p><strong>${connBadge}</strong> &nbsp; · &nbsp; ${esc(online.name)} &nbsp; · &nbsp; ${remote?'Társad: '+esc(remote.name)+' ('+esc(remote.activity)+')':'A második hely szabad.'}</p>
  <p>Minden változtatás azonnal szinkronizálódik a társaddal, a mentés pedig a szerveren és helyben is eltárolható.</p>
  ${saveButtons}
- <div class="row" style="margin-top:10px"><button id="leaveLab">Mentés és kilépés</button></div>`
+ <div class="row" style="margin-top:10px"><button id="leaveLab" data-do="home">Vissza a főmenübe</button></div>`
 }
 
 export function connect(get,snapshot,position,activity,refresh,notify,peerView){
@@ -66,7 +68,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  const post=async(path,data)=>{
   let body=JSON.stringify({token,...data})
   let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<28000,signal:AbortSignal.timeout(8000)})
-  if(r.status===401){sessionStorage.removeItem('netshift.room');location.replace('/')}
+  if(r.status===401){leaving=true;sessionStorage.removeItem('netshift.room');location.replace('/')}
   if(!r.ok)throw Error('Hálózati hiba')
   return r.json()
  }
@@ -295,8 +297,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   }
  })
 
- document.addEventListener('click',async e=>{
-  if(e.target.id!=='leaveLab')return
+ return async function leaveLab(){
   leaving=true
   saveRoomBackup(snapshot())
   try{
@@ -306,14 +307,14 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    }
    await post('/leave',{})
   }catch{
-   notify('Nem sikerült kilépni, próbáld újra.')
-   leaving=false;if(!ws)openSocket();return
+   leaving=false
+   if(!ws)openSocket()
+   throw Error('A lobbi nem érhető el.')
   }
   clearInterval(motionTimer);clearInterval(pingTimer);clearInterval(dirtyTimer);clearInterval(fallbackSyncTimer)
   clearTimeout(syncTimer);clearTimeout(retryTimer);clearTimeout(ackTimer)
   try{ws?.close()}catch{}
   fallbackMotion?.stop()
   sessionStorage.removeItem('netshift.room')
-  location.replace('/')
- })
+ }
 }

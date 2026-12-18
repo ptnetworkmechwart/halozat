@@ -11,7 +11,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  let root=$('cabinet');root.hidden=false
  document.body.classList.add('patching')
  // Realistic isolation: each physical rack cabinet ONLY shows itself (no remote Rack switcher, no Laptop/Worksheet jumps!)
- root.innerHTML=`<div id="rackhead"><button id="leaveRack" title="Vissza a terembe a kábellel (Esc)">‹ <span>Vissza</span></button><div class="row"><small id="rackTag">${activeRack===2?(s.variant==='site2'?'RACK 02 · BURGUNDIA (FIÓKTELEP)':'RACK 02 · EMELET'):(s.variant==='site2'?'RACK 01 · MECHWART (KÖZPONT)':'RACK 01 · FÖLDSZINT')}</small><h2>Kábelezés</h2></div><div class="rackTools"><button id="undo" data-op="undo" title="Visszavonás">↶ Visszavonás</button><button id="cancel" data-op="cancel">Mégse</button><button id="removeWire" data-op="remove" hidden>Kihúzás</button><button id="carryOut" data-op="carryOut" hidden>Kivitel · Esc</button><button id="rackOptions" data-op="options" aria-expanded="false" aria-controls="rackSettings">Eszközök ▾</button></div><div class="zoom"><button data-op="minus" aria-label="Kicsinyítés">−</button><button data-op="center" title="Alaphelyzet" id="scale">100%</button><button data-op="plus" aria-label="Nagyítás">+</button></div></div>
+ root.innerHTML=`<div id="rackhead"><button id="leaveRack" title="Vissza a terembe a kábellel (Q)">‹ <span>Vissza · Q</span></button><div class="row"><small id="rackTag">${activeRack===2?(s.variant==='site2'?'RACK 02 · BURGUNDIA (FIÓKTELEP)':'RACK 02 · EMELET'):(s.variant==='site2'?'RACK 01 · MECHWART (KÖZPONT)':'RACK 01 · FÖLDSZINT')}</small><h2>Kábelezés</h2></div><div class="rackTools"><button id="undo" data-op="undo" title="Visszavonás">↶ Visszavonás</button><button id="cancel" data-op="cancel">Mégse</button><button id="removeWire" data-op="remove" hidden>Kihúzás</button><button id="carryOut" data-op="carryOut" hidden>Kivitel · Q</button><button id="rackOptions" data-op="options" aria-expanded="false" aria-controls="rackSettings">Eszközök ▾</button></div><div class="zoom"><button data-op="minus" aria-label="Kicsinyítés">−</button><button data-op="center" title="Alaphelyzet" id="scale">100%</button><button data-op="plus" aria-label="Nagyítás">+</button></div></div>
  <div id="field"><div id="pins"></div><div id="hover" hidden></div></div>
  <div id="tray">${Object.entries(types).map(([k,v],i)=>`<button data-type="${k}" style="--wire:${v.color}">${plug(v.color)}<div><b>${v.name}</b><span>${v.note}</span></div><kbd>${i+1}</kbd></button>`).join('')}</div>
  <section id="rackSettings" hidden><div id="rackMount"></div><button data-op="auto" class="mdi">Auto-MDIX <b id="autoState"></b></button></section>`
@@ -103,7 +103,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  else if(now==='CLOCK'){let dce=dceEnd(s,wire(s,p));handlers.toast('Serial kábel bekötve (DCE ⏱: '+label(dce)+') · Állíts be clock rate 64000 parancsot a DCE oldalon!')}
  else if(now==='DOWN'){let wNow=wire(s,p),dce=dceEnd(s,wNow);handlers.toast(wNow?.type==='ser'&&dce?'Serial kábel bekötve · DCE ⏱: '+label(dce)+' (no shutdown + clock rate 64000 kell)':'Kábel a helyén. A port le van tiltva, ellenőrizd a „no shutdown” parancsot.')}
  else if(now==='MDI-X')handlers.toast('Nincs link. Ellenőrizd a kábeltípust vagy az Auto-MDIX beállítást.')
- else if(wasCarry)handlers.toast('✓ Kábel bedugva: '+label(held)+' ↔ '+label(p)+'  (Esc · vissza a terembe)')
+ else if(wasCarry)handlers.toast('✓ Kábel bedugva: '+label(held)+' ↔ '+label(p)+'  (Q · vissza a terembe)')
  if(initialCarry){initialCarry=null;handlers.completeCarry?.()}
  held='';orig=null;room?.ghost('');save(before);mark()
  }
@@ -207,7 +207,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  field.onpointerleave=()=>{tip.hidden=true;hover=''}
  function key(e){
  if(e.repeat)return
- if(e.key==='Escape'){e.preventDefault();if(!settings.hidden)showOptions(false);else leave(true);return}
+ if(e.code==='KeyQ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();leave(true);return}
  if(e.code==='KeyZ'&&(e.ctrlKey||e.metaKey)){e.preventDefault();act('undo')}
  if(e.code.startsWith('Digit')&&['1','2','3','4'].includes(e.key))select(Object.keys(types)[Number(e.key)-1])
  if(e.key==='Delete'||e.key==='Backspace'){

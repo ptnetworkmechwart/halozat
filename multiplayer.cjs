@@ -95,8 +95,41 @@ try{
  await t.getByText('Kapcsolás',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})
 
+ // The exit confirmation must not disconnect either player on cancel.
+ await b.keyboard.press('Escape')
+ await b.keyboard.press('Escape')
+ await b.click('#returnHome')
+ await b.click('#cancelExit')
+ await b.click('#resumeGame')
+ assert.equal((await (await fetch(base+'/lobbies')).json())[0].players,2)
+
  // 9. Clean exit
- await a.click('#leaveLab');await a.waitForURL(base+'/')
+ await a.click('#leaveLab');await a.click('#cancelExit')
+ assert.equal(a.url(),base+'/labor')
+ await a.click('#leaveLab');await a.click('#skipSave');await a.waitForURL(base+'/')
+ assert.equal((await (await fetch(base+'/lobbies')).json())[0].players,1)
+ assert.equal(await a.evaluate(()=>sessionStorage.getItem('netshift.room')),null)
+ // 10. Solo window close, stay, save to file and leave with no second prompt.
+ const context=await browser.newContext()
+ const solo=await context.newPage()
+ solo.on('pageerror',e=>issues.push(e))
+ await solo.goto(base+'/single')
+ await solo.waitForSelector('#graphicMode')
+ await solo.keyboard.press('Escape')
+ await solo.click('#exitGame')
+ await solo.click('#cancelExit')
+ const prompt=solo.waitForEvent('dialog')
+ await solo.close({runBeforeUnload:true})
+ const warning=await prompt
+ assert.equal(warning.type(),'beforeunload')
+ await warning.dismiss()
+ await solo.waitForSelector('#saveExit')
+ const [save]=await Promise.all([solo.waitForEvent('download'),solo.click('#saveExit')])
+ await solo.waitForURL(base+'/')
+ let progress=JSON.parse(require('node:fs').readFileSync(await save.path(),'utf8'))
+ assert.equal(progress.app,'NetShift')
+ assert.equal(progress.state.kind,'sandbox')
+ await context.close()
  assert.equal(issues.length,0)
  console.log('PASS teacher lobbies, max-2 cap, WebSocket instant sync ('+syncMs+'ms), file progress export and clean exit')
 }finally{await browser.close();server.close();require('node:fs').rmSync(dir,{recursive:true})}

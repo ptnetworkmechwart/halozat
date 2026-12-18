@@ -1,6 +1,6 @@
 # NetShift – Mechwart Labor
 
-Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A rackből az Esc vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
+Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A teremben és a rackben az Esc nyitja meg a játék menüjét. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
 A kibontott forrásmappából futtasd az `npm ci`, majd az `npm test` parancsot. Ezzel elkészül az önálló HTML-fájl, és lefutnak az automatikus tesztek. Csak az összeállításhoz használd az `npm run build` parancsot. A fájl a `dist/NetShift.html` (és helyben a forráskönyvtár melletti `outputs/NetShift.html`) útvonalra kerül. Az `npm start` (vagy `npm run coop`) indítja a szervert:
 
@@ -73,7 +73,7 @@ Az utolsó parancsot a switchek konzolján add ki. A minták elején az enable p
 
 ## Közlekedés
 
-- WASD mozgás, Shift futás. Egér vagy nyilak a körülnézéshez. Esc a kurzor elengedéséhez, az ablak bezárásához vagy a kábel kiviteléhez.
+- WASD mozgás, Shift futás. Egér vagy nyilak a körülnézéshez. Esc a játék menüjéhez vagy az éppen használt eszköz bezárásához. Q a kábel kiviteléhez a rackből.
 - E a kijelölt eszközhöz. A feliratokra is kattinthatsz.
 - A két termet a világító ajtó köti össze. A G gyorsan átvált a másik terembe.
 - F a munkalaphoz, M a játékmódokhoz. A célokra kattintva parancspéldák és tippek jelennek meg.

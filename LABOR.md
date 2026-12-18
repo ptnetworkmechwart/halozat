@@ -12,13 +12,22 @@ Nyisd meg a **NetShift.html** fájlt asztali Chrome-ban, WebGL 2 támogatással.
 | M | Topológia és kábelvizsgáló |
 | F | Munkalap |
 | T | Kézben tartott telefon |
-| Q, X | Hordozott tárgy visszarakása, kábel eltétele |
-| Esc | Nézet bezárása. A rackben megfogott kábelvég a kezedben marad. |
+| Q | Kilépés a rackből a megfogott kábelvéggel. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
+| X | Kábel eltétele a teremben |
+| Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
+
+### Mentés és visszatérés a főmenübe
+
+Nyomd meg az **Esc** billentyűt. A **Folytatás** gombbal vagy újabb Esc lenyomásával ugyanoda térsz vissza. A rackben megfogott kábelvég nálad marad. Közös játékban a társad közben tovább dolgozhat.
+
+A **Vissza a főmenübe** gomb és a játék fejlécében lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
+
+A böngészőlap bezárásakor a böngésző saját figyelmeztetése jelenhet meg. Ha külön fájlt szeretnél, maradj az oldalon, majd válaszd a mentést.
 
 ### Kábel átvitele a rackből egy PC-hez
 
 1. Menj a rackhez, nyomj **E**-t, válassz egyenes kábelt, majd kattints egy szabad switchportra, például az **SW1 Fa0/4** aljzatra.
-2. Nyomj **Esc**-et, vagy kattints a **Vissza** gombra. Ha az Eszközök menü nyitva van, az első Esc azt zárja be. A teremben a kézben tartott csatlakozó mellett az induló port nevét is látod.
+2. Nyomd meg a **Q** billentyűt, vagy kattints a **Vissza** gombra. A teremben a kézben tartott csatlakozó mellett az induló port nevét is látod.
 3. Menj a PC-hez, nyomj **E**-t, és kattints a LAN-aljzatra. Az **M** gombbal ellenőrizd a kapcsolatot a térképen.
 4. Átkötéshez a rackben kattints a már foglalt portra. A másik vég a helyén marad. Mielőtt kilépsz, a **Mégse** visszaállítja az eredeti kötést. Ha már kivitted a szabad véget a terembe, a **Q** vagy az **X** elteszi a kábelt. A korábbi kötéshez ilyenkor az eredeti portra kell visszadugni.
 
