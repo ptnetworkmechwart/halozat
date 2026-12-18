@@ -1,5 +1,5 @@
 import {roomNames} from './wallPath.js'
-import {newRun,installed,stroke,punch,repair,wireMap,punching,tracing,standard} from './wall.js'
+import {newRun,installed,isRiser,stroke,punch,repair,wireMap,punching,tracing,standard} from './wall.js'
 import {wallMeta} from './physical.js'
 const colors=['fehér–narancs','narancs','fehér–zöld','kék','fehér–kék','zöld','fehér–barna','barna']
 const paint=['#f4841c','#f4841c','#2ec479','#328deb','#328deb','#2ec479','#b57857','#b57857']
@@ -15,7 +15,19 @@ const stages={
  10:['Kábelteszt','Tartsd a tesztert a kijelölt adminporton.'],
  11:['Fedlap','Pattintsd a helyére a fedlapot az adminpanelen.']
 }
-const free=(s,id)=>!installed(s,id)&&!s.wallRuns[id]?.step&&!s.wallRuns[id]?.progress
+const backbone={
+ ...stages,
+ 0:['Első dobozhely','Vésd ki a kijelölt gerincport helyét.'],
+ 1:['Horonyvésés','Kövesd a nyomvonalat a lépcsőházon át a másik szintig.'],
+ 6:['Második dobozhely','Vésd ki a másik véget is a kijelölt portnál.'],
+ 2:['Védőcső','Fektesd a csövet a horonyba a kezdőpontig.'],
+ 3:['Cat 6 kábel','Húzd át a kábelt a két szint között.'],
+ 9:['T568B bekötés',''],
+ 10:['Kábelteszt','Tartsd a tesztert a gerincporton.'],
+ 11:['Fedlap','Pattintsd a helyére a gerincport fedlapját.']
+}
+const backboneSteps=[0,1,6,2,3,4,5,9,10,11]
+const free=(s,id)=>!isRiser(id)&&!installed(s,id)&&!s.wallRuns[id]?.step&&!s.wallRuns[id]?.progress
 export function installation({view,state,save,hud,record,clickSound,toast,beep}){
  const el=document.createElement('aside')
  el.id='wallJob';el.hidden=true
@@ -47,11 +59,12 @@ export function installation({view,state,save,hud,record,clickSound,toast,beep})
   el.hidden=true;overlay.classList.remove('installing','onWall')
   hud()
  }
- function begin(id){
+ function begin(id,room){
   const s=state()
-  if(installed(s,id)||!wallMeta[id])return
+  if(installed(s,id)||(!wallMeta[id]&&!isRiser(id)))return
   key=id;previous='';choice=0
-  s.wallRuns[id]??=newRun()
+  const run=s.wallRuns[id]??=newRun()
+  if(isRiser(id)&&!run.step&&!run.progress)run.startDown=room===0
   el.hidden=false;overlay.classList.add('installing')
   save()
  }
@@ -112,7 +125,10 @@ export function installation({view,state,save,hud,record,clickSound,toast,beep})
   }
   const r=current()
   if(!r||installed(state(),key)){stop();return}
-  const n=r.step,meta=wallMeta[key],second=n>=6,id=second?meta.admin:key
+  const n=r.step,riser=isRiser(key),second=n>=6
+  const firstId=riser?key+(r.startDown?' FSZ':' EM'):key
+  const lastId=riser?key+(r.startDown?' EM':' FSZ'):wallMeta[key].admin
+  const id=second?lastId:firstId,stage=(riser?backbone:stages)[n]
   const hit=view().aim(key,r,room),pins=punching(n),end=r.ends[+second]
   const valid=hit.valid&&!r.fault,dist=hit.distance
   const aim=hit.local,angle=Math.atan2(aim.x,-aim.z)
@@ -120,9 +136,10 @@ export function installation({view,state,save,hud,record,clickSound,toast,beep})
   const goal=hit.goal,trace=tracing(n)
   guide={goal,path:hit.path}
   const targetRoom=roomNames[goal.room]
-  text(heading,key+' ↔ '+meta.admin+'   /   '+(n>5?n-2:n+1)+' / 9')
+  const progress=riser?(backboneSteps.indexOf(n)+1)+' / 10':(n>5?n-2:n+1)+' / 9'
+  text(heading,firstId+' ↔ '+lastId+'   /   '+progress)
   text(status,trace?(hit.path.length*r.progress).toFixed(1)+' / '+hit.path.length.toFixed(1)+' m':targetRoom+' · '+dist.toFixed(1)+' m')
-  text(title,(r.fault?'Hibás bekötés':stages[n][0])+'  ·  '+id)
+  text(title,(r.fault?'Hibás bekötés':stage[0])+'  ·  '+id)
   const selected=order[choice]
   const signature=[key,n,choice,end,r.fault].join()
   if(signature!==previous){
@@ -131,14 +148,14 @@ export function installation({view,state,save,hud,record,clickSound,toast,beep})
    if(pins)palette.innerHTML=order.map((c,i)=>`<span class="${choice===i?'picked':''} ${end.includes(c)?'used':''}"><i style="--c:${paint[c]}" class="${colors[c].startsWith('fehér')?'striped':''}"></i>${i+1}</span>`).join('')
    else palette.textContent=r.fault?'1 2 3 4 5 6 7 8  →  '+wireMap(r).join(' '):''
   }
-  const action=r.fault?'R · '+(r.ends[0]!==standard?key:meta.admin)+' újrakötése':
+  const action=r.fault?'R · '+(r.ends[0]!==standard?firstId:lastId)+' újrakötése':
    pins?'1–8 / görgő · választás　Bal gomb / E · beütés　R · vissza':
    tracing(n)?'Bal gomb / E nyomva · kövesd a gyűrűt':'Bal gomb / E nyomva'
   const note=r.fault?'A két végen a T568B sorrendet kell követni.':
    !hit.near?(goal.room!==room&&goal.room!==4?'Menj át ide · ':'Közelíts · ')+targetRoom+'　'+direction+'  '+dist.toFixed(1)+' m':
    pins?(end.length+1)+'. ér · '+colors[end.length]+'　Kijelölve · '+colors[selected]:
    goal.bore?['','Fúrd át a válaszfalat.','Told át a csövet a falon.','Húzd át a kábelt a falon.','Zárd le az áttörést.'][n]:
-   stages[n][1]
+   stage[1]
   text(hint,note)
   text(keys,(valid||r.fault?action:hit.near?direction+' · célozz a sárga gyűrűre':'WASD · mozgás')+'　 Q · félretesz')
   overlay.classList.toggle('onWall',valid)
@@ -163,11 +180,14 @@ export function installation({view,state,save,hud,record,clickSound,toast,beep})
   }
   if(n!==r.step||r.fault){
    held=false;dirty=false
-   record(key+' · '+(r.fault?'Hibás bekötés':stages[n][0]));save()
+   record(key+' · '+(r.fault?'Hibás bekötés':stage[0]));save()
    beep(r.fault?180:750,.09,.13)
-   if(r.step===9)toast('Menj az adminszobába a(z) '+meta.admin+' porthoz.')
+   if(r.step===9)toast('Következő bekötés · '+lastId)
    if(r.step===11)toast('Sikeres mérés · 1 2 3 4 5 6 7 8 · T568B')
-   if(r.step===12){const label=key+' ↔ '+meta.admin;stop();toast(label+' kész · Most csatlakoztasd a PC-t és a switchet.')}
+   if(r.step===12){
+    stop()
+    toast(firstId+' ↔ '+lastId+' kész · '+(riser?'Kösd be a két szint switchét.':'Most csatlakoztasd a PC-t és a switchet.'))
+   }
   }else if(!pins){
    dirty=true
    if(t-lastSave>.26){lastSave=t;save();dirty=false}

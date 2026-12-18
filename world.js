@@ -1,6 +1,7 @@
 import {wallScene} from './wall3d.js'
 import {sheetsAt,inHand} from './paper.js'
-import {installed} from './wall.js'
+import {installed,betaWall,runKey} from './wall.js'
+import {riserDefs,riserOffset} from './wallPath.js'
 import {accessPoints,present,rackLabel} from './physical.js'
 import {footprint,inside,overlaps,placementRoom} from './placement.js'
 import {CableTube,floorRoute,upper as FL2} from './cablepath.js'
@@ -913,17 +914,16 @@ for(let ap of adminWallDefs){
  stations.push({name:ap.name,id:ap.id,room:ap.room,x:sw.x,y:ap.y,z:sw.z})
 }
 // Physical 2-port Golden Wall Riser Plates (GERINC G1 / G2 · FSZ↔EM) beside Rack 01 and Rack 02
-const riserDefs=[
- {id:'RISER_FSZ',name:'GERINC G1/G2 · FALBAN (FSZ ↔ EM)',room:0,x:3.55,y:.94,z:-.52,ry:0,ports:['RISER:DN1','RISER:DN2'],pipeY:2.44,pipeH:3.0,pipeOff:[0,-.03]},
- {id:'RISER_EM',name:'GERINC G1/G2 · FALBAN (EM ↔ FSZ)',room:3,x:11.82,y:FL2+.94,z:.65,ry:-PI/2,ports:['RISER:UP1','RISER:UP2'],pipeY:FL2+.47,pipeH:.94,pipeOff:[-.03,0]}
-]
-const riserLeds={}
+const riserLeds={},riserCovers={},riserPipes=[]
 for(let rd of riserDefs){
  let g=obj(scene,rd.x,rd.y,rd.z,0,rd.ry)
  box(g,0,0,0,.46,.30,.055,0xd97706) // distinct golden/amber riser border!
  box(g,0,0,.01,.41,.25,.05,0xe2e8f0)
  box(g,0,.02,.038,.35,.12,.02,0xffffff)
- for(let [idx,px] of [-.085,.085].entries()){
+ for(let [idx,port] of rd.ports.entries()){
+  const px=riserOffset(idx)
+  riserCovers[port]=dynBox(g,px,.02,.061,.092,.078,.012,0xf5ae36)
+  plane(riserCovers[port],0,0,.007,.084,.067,label(runKey(port),'#fab647','#142a49',1.25))
   box(g,px,.02,.052,.05,.046,.012,black)
   let led=dynBox(g,px+.04,.055,.052,.020,.013,.01,0x334155)
   riserLeds[rd.ports[idx]]=led
@@ -932,7 +932,7 @@ for(let rd of riserDefs){
   anchors[rd.ports[idx]]={jack:[jw.x,jw.y,jw.z],drop:[dw.x,dw.y,dw.z]}
  }
  plane(g,0,-.082,.042,.38,.066,label('GERINC G1·G2 · FSZ↔EM','#1b3a6b','#f5c259',5.5))
- cyl(scene,rd.x+rd.pipeOff[0],rd.pipeY,rd.z+rd.pipeOff[1],.032,rd.pipeH,0x475569)
+ riserPipes.push(cyl(scene,rd.x+rd.pipeOff[0],rd.pipeY,rd.z+rd.pipeOff[1],.032,rd.pipeH,0x475569))
  g.updateWorldMatrix(true,false)
  let sw=g.localToWorld(new V(0,.36,.12))
  stations.push({name:rd.name,id:rd.id,room:rd.room,x:sw.x,y:rd.y,z:sw.z})
@@ -1523,6 +1523,8 @@ function syncSandbox3D(s){
   let admCol=(wRoom&&wAdm&&linkReady(s,'WA:'+aid))?mint:(wRoom||wAdm)?amberLed:0x334155
   if(adminWallLeds[aid])adminWallLeds[aid].material=mat(admCol)
  }
+ for(const pipe of riserPipes)pipe.visible=!betaWall(s)
+ for(const [port,cover] of Object.entries(riserCovers))cover.visible=!installed(s,runKey(port))
  for(let [dn,upP] of [['RISER:DN1','RISER:UP1'],['RISER:DN2','RISER:UP2']]){
   let w1=wire(s,dn),w2=wire(s,upP),up=!!(w1&&w2&&linkReady(s,dn))
   let col=up?mint:(w1||w2)?amberLed:0x334155
@@ -1982,6 +1984,16 @@ function target(){
  let p=new V(q.x,q.y,q.z).project(camera)
  if(p.z<=0||p.z>=1||Math.abs(p.x)>.97||Math.abs(p.y)>.97)return null
  let outlet
+ if(q.id==='RISER_EM'||q.id==='RISER_FSZ'){
+  const side=q.id==='RISER_EM',axis=side?'x':'z'
+  for(const port of riserDefs[+side].ports){
+   const [x,y,z]=anchors[port].jack,t=((side?x:z)-camera.position[axis])/dir[axis]
+   const dx=camera.position.x+t*dir.x-x,dz=camera.position.z+t*dir.z-z
+   if(t>0&&Math.hypot(dx,dz)<.08&&Math.abs(camera.position.y+t*dir.y-y)<.067){
+    outlet=runKey(port);break
+   }
+  }
+ }
  if(q.id.startsWith('ADMIN_')&&dir.z<-.1){
   const panel=adminWallDefs.find(a=>a.id===q.id)
   for(const id of panel.ports){

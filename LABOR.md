@@ -61,6 +61,18 @@ A Kis laborban a terem aljzatától az adminpanelig te építed ki a teljes veze
 
 A **Q** félreteszi a munkát. A folytatáshoz nézz a terem aljzatára vagy az adminpanelen a hozzá tartozó portra, majd nyomj **E**-t. A korábbi változatban már kész összeköttetések megmaradnak. A félkész régi munkáknál a hosszabb nyomvonalat újra ki kell vésni, a már bekötött ereket a játék megőrzi.
 
+### G1 és G2 a két szint között
+
+A **Kis laborban** a lépcsőházon át két független gerincet építhetsz. Mindkét szinten az aranyszínű kereten találod a két rögzített helyet. A **G1** balra, a **G2** jobbra van. Bármelyik szintről indulhatsz.
+
+1. Üres kézzel célozz az egyik sárga jelölésre, majd nyomj **E**-t. Tartsd nyomva a bal egérgombot vagy az **E**-t az első dobozhely kivéséséhez.
+2. Vésd végig a hornyot a jelölés mentén a másik szintig. Ott külön vésd ki az azonos számú port helyét is.
+3. Visszafelé fektesd le a védőcsövet, előre húzd be a Cat 6 kábelt, majd visszafelé javítsd ki a falat.
+4. A kezdőponton, majd a másik szinten kösd be a nyolc eret T568B szerint. Mérj, javítsd az esetleges hibát, és szereld fel a fedlapot.
+5. Mindkét szinten csatlakoztasd a helyi switchet a kész gerinc azonos számú portjához. A keret közepére célozva az **E** megmutatja a nyomvonal hosszát és a két vég állapotát. Az **M** térképén külön ellenőrizheted a két ágat.
+
+A **Q** félreteszi a munkát. A folytatáshoz célozz ugyanarra a portszámra bármelyik szinten. A régebbi mentésekben már kábelezett ágak működnek tovább. A Kis iskola és a Burgundia kész gerincet használ.
+
 ### Nyomtatott lapok
 
 Sikeres nyomtatás után az **E** gombbal nézd meg a nyomtató tálcáján lévő lapokat. Vedd fel a kívánt lapot, majd nyomj **E**-t egy PC-nél a lerakáshoz. A lapot később ugyanott felveheted. A kék **PAPÍR** feliratú kukánál az **E** kidobja a lapot. A **Q** visszateszi oda, ahonnan felvetted.

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {tracing,punching,installed,betaWall} from './wall.js'
-import {route,placement,normal,rayHit} from './wallPath.js'
+import {punching,installed,betaWall,isRiser,aimRadius} from './wall.js'
+import {route,riserRoute,placement,normal,rayHit} from './wallPath.js'
 
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
 const amber=0xffb335,navy=0x1a304a,steel=0x92a6ba,rubber=0x223040,blue=0x168afa
@@ -71,13 +71,19 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
   const last=path.segments.at(-1).end
   const exit=group(g,last.x,last.y,last.z)
   const tip=rod(exit,0,0,0,.048,.048,navy);tip.rotation.x=pi/2
-  const tail=mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3([last,last.clone().add(new V(.042,-.08,.12)),path.socket]),16,.012,8,false),mat('!0082ff'))
+  const tail=path.riser?null:mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3([last,last.clone().add(new V(.042,-.08,.12)),path.socket]),16,.012,8,false),mat('!0082ff'))
   const base=group(g),socket=group(g)
   base.position.copy(path.jack)
   base.rotation.y=path.segments[0].yaw
   const bore=group(base)
   for(const [z,radius,color] of [[0,.072,0xa07d60],[.008,.062,0x4d3e35],[.016,.052,rubber]]){
    rod(bore,0,0,z,radius,.012,color).rotation.x=pi/2
+  }
+  const otherBore=path.riser?bore.clone():null
+  if(otherBore){
+   otherBore.position.copy(path.socket)
+   otherBore.rotation.y=path.segments.at(-1).yaw
+   g.add(otherBore)
   }
   box(socket,0,0,.009,.149,.092,.026,navy,.008)
   const pins=[]
@@ -89,19 +95,23 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
    pins.push({ins,band})
   }
   function show(r,selected){
-   const n=r.step,value=k=>n<k?0:n===k?r.progress:1
+   const n=r.step,pass=n===6?1.5:n,value=k=>pass<k?0:pass===k?r.progress:1
    const len=path.length
    for(const resize of slides)resize(value(1)*len,(1-value(2))*len,value(3)*len,(1-value(4))*len)
    guide.visible=selected&&n<=1
-   exit.visible=n>=2
-   tail.visible=n>=4&&n<=9
-   bore.visible=n<5
+   exit.visible=!path.riser&&n>=2
+   if(tail)tail.visible=n>=4&&n<=9
+   bore.visible=pass<5
+   if(otherBore){
+    otherBore.visible=pass>1&&pass<9
+    otherBore.scale.setScalar(n===6?Math.max(.001,r.progress):1)
+   }
    bore.scale.setScalar(n===0?Math.max(.001,r.progress):1)
    const end=r.ends[+(n===9)]
    socket.visible=punching(n)
    if(socket.visible){
     socket.position.copy(n===5?path.jack:path.socket)
-    socket.rotation.y=n===5?base.rotation.y:0
+    socket.rotation.y=n===5?base.rotation.y:path.segments.at(-1).yaw
     for(let j=0;j<8;j++){
      const pin=pins[j],color=+end[j]
      pin.ins.material=mat(j<end.length?wireColors[color]:j===end.length?amber:0x435369)
@@ -122,15 +132,15 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
   }
   if(!betaWall(s))return
   for(const [key,r] of Object.entries(s.wallRuns)){
-   if(defs.has(key)&&!installed(s,key)&&r.step>0)obtain(key,r).show(r,active===key)
+   if((defs.has(key)||isRiser(key))&&!installed(s,key)&&r.step>0)obtain(key,r).show(r,active===key)
   }
  }
  function obtain(key,r){
-  const signature=JSON.stringify(r.outlet||null)
+  const signature=isRiser(key)?!!r.startDown:JSON.stringify(r.outlet||null)
   let part=parts.get(key)
   if(!part||part.signature!==signature){
    if(part)destroy(part.g)
-   const path=route({...defs.get(key),...r.outlet},adminWallDefs[+(key[0]==='E')])
+   const path=isRiser(key)?riserRoute(key,r.startDown):route({...defs.get(key),...r.outlet},adminWallDefs[+(key[0]==='E')])
    part={...track(path),signature,key};parts.set(key,part)
   }
   return part
@@ -216,8 +226,8 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
     const bad=r.ends[0][i]!==String(i)||r.ends[1][i]!==String(i)
     lamp.material=mat(r.fault?(bad?'!ff543f':'!65ffca'):r.progress*8>i?'!65ffca':0x455973)
    })
-   cutter.visible=working&&n===0
-   blade.visible=working&&hammer&&n!==0
+   cutter.visible=working&&(n===0||n===6)
+   blade.visible=working&&n===1
    const head=cutter.visible?cutter:blade
    if(head.visible){
     head.position.copy(dest)
@@ -259,7 +269,7 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
   const hit=rayHit(goal,eye,camera.getWorldDirection(new V()),room)
   const local=camera.worldToLocal(target.clone()),distance=eye.distanceTo(target)
   const near=distance<3.12&&(goal.room===room||goal.room===4&&eye.z>4.1&&eye.x<.55)
-  const valid=near&&!!hit&&hit.distanceTo(target)<=(tracing(n)?.31:.155)
+  const valid=near&&!!hit&&hit.distanceTo(target)<=aimRadius(n,path)
   tool??=gear()
   return {path,hit,valid,distance,local,near,goal,draw:(working,t)=>tool.draw(n,goal,target,valid&&!r.fault,working,t,near,r)}
  }

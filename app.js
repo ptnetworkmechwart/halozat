@@ -1,6 +1,6 @@
 import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
 import {outletInfo} from './physical.js'
-import {installed,betaWall} from './wall.js'
+import {installed,betaWall,runKey,isRiser,runStatus} from './wall.js'
 import {installation} from './wallUI.js'
 import {accessPoints,rackLabel} from './physical.js'
 import {renderPTServer,resetPTServerTab,renderPTWirelessRouter,renderPTAccessPoint,renderPTPrinter} from './ptui.js'
@@ -427,7 +427,7 @@ function handleCarryUse(id){
 function installWall(key){
  if(mode)close(true)
  marker.hidden=true;$('toast').hidden=true
- wallJob.begin(key)
+ wallJob.begin(key,frame.room)
  wantLock=true;lookWithoutLock=true;lockLook()
 }
 function openPortPlug(id,stepState=null){
@@ -548,23 +548,32 @@ function openPortPlug(id,stepState=null){
    let rackLabel=isUp?(isSite2(s)?'Rack 05 (emelet)':'Rack 02 (emelet)'):'Rack 01 (SW1 / SW2 / SRV-01)'
    let wrong=carry&&['con','ser'].includes(carry.type)
    let statusLines=ports.map((p,idx)=>{
-    let w=wire(s,p),ow=wire(s,otherPorts[idx]),eff=linkReady(s,p)
-    return 'G'+(idx+1)+': '+(w?label(peer(s,p)):'üres')+' ↔ falon át ↔ '+(ow?label(peer(s,otherPorts[idx])):'másik szint üres')+(eff?' ✓':'')
+    const key=runKey(p),other=otherPorts[idx]
+    if(!installed(s,key))return key+' · '+runStatus(s,key)
+    const endpoint=(port,floor)=>{
+     const w=wire(s,port),status=state(s,w)
+     return floor+' '+(w?label(peer(s,port))+(status==='UP'?'':' ('+status+')'):'üres')
+    }
+    return key+' · '+endpoint(p,isUp?'EM':'FSZ')+' ↔ '+endpoint(other,isUp?'FSZ':'EM')+(linkReady(s,p)?' ✓':'')
    })
-   hint=wrong?'A fali gerinc csatlakozóhoz UTP (egyenes vagy kereszt) kábel szükséges!'
+   hint=carry&&ports.every(p=>!installed(s,runKey(p)))?'Még nincs kész gerincport. Tedd le a kábelt, majd célozz a G1 vagy a G2 jelére.'
+    : wrong?'A fali gerinc csatlakozóhoz UTP (egyenes vagy kereszt) kábel szükséges!'
     : carry?.from?'Kattints a G1 vagy G2 aljzatra a(z) '+label(carry.from)+' kábelének bedugásához!'
     : carry?'Kattints a G1 vagy G2 aljzatra, majd vidd a kábel másik végét a '+rackLabel+' egyik portjába!'
     : statusLines.join('  |  ')
    body=`<div class="hwRow single"><div class="hwChassis wall"><div class="hwHead"><span>FALI GERINC · ${isUp?'EMELET ↔ FÖLDSZINT':'FÖLDSZINT ↔ EMELET'}</span><span>CAT 6 FALBAN</span></div>
     <div class="ioStrip" style="gap:34px;justify-content:center">${ports.map((p,idx)=>{
      let w=wire(s,p),holding=carry?.from===p,seated=!!(w||holding),col=w?types[w.type].color:wireCol,eff=linkReady(s,p)
+     const key=runKey(p),status=betaWall(s)?`<small>${runStatus(s,key)}</small>`:''
+     if(!installed(s,key))return `<div class="rjWrap"><span class="rjLabel">${key} · ${isUp?'EM':'FSZ'}</span>
+      <button class="action wallStart" data-work-key="${key}" ${carry?'disabled':''}>${carry?'Q · Kábel letétele':s.wallRuns[key]?'Folytatás':'Vésés'}</button>${status}</div>`
      return `<div class="rjWrap"><span class="rjLabel">GERINC ${idx+1} (${isUp?'EM':'FSZ'})</span>
       <button class="rjSocket" data-riser="${p}" aria-label="${label(p)}">
        <div class="rjLeds"><i class="rjLed ${eff?'lit':''}"></i><i class="rjLed ${seated?'act':''}"></i></div>
        <div class="rjCavity"></div>
       </button>
       <div class="plugAnim"><div class="plugBody ${seated?'seated':''}" style="--wire:${col}"><div class="plugNose"></div><div class="plugBoot"></div><div class="plugCord"></div></div></div>
-     </div>`
+     ${status}</div>`
     }).join('')}</div>
    </div></div>`
    let unplugBtns=ports.map((p,idx)=>wire(s,p)?`<button class="action ghost" data-unriser="${p}">G${idx+1} kihúzása</button>`:'').join('')
@@ -812,7 +821,8 @@ function markers(){
  if(!q||placing||wallJob.active){m.hidden=true;return}
  m.hidden=false;m.dataset.target=q.id
  let isBox=q.id.startsWith('box')||q.id==='cabinet',isBig=q.id.startsWith('rack')||q.id==='SRV'||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E'||isBox
- let lx=Math.max(25,Math.min(75,q.x)).toFixed(2)+'%',ly=Math.round(Math.max(Math.min(190,innerHeight*.47),Math.min(innerHeight-(carry?176:78),q.y*innerHeight/100-12)))+'px'
+ const lift=q.id.startsWith('RISER_')?innerHeight*.16:12
+ let lx=Math.max(25,Math.min(75,q.x)).toFixed(2)+'%',ly=Math.round(Math.max(Math.min(190,innerHeight*.47),Math.min(innerHeight-(carry?176:78),q.y*innerHeight/100-lift)))+'px'
  if(m._lx!==lx){m.style.left=lx;m._lx=lx}
  if(m._ly!==ly){m.style.top=ly;m._ly=ly}
  m.classList.toggle('alt',q.id.startsWith('rack')||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E')
@@ -820,11 +830,14 @@ function markers(){
  m.classList.add('hot')
  const wallKey=q.id.startsWith('WO:')?q.id.slice(3):q.outlet
  let caption=q.name
- if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · B áthelyezés')
+ if(q.id.startsWith('RISER_')&&betaWall(s)&&!q.outlet)caption='Gerinc G1 / G2 · Portok és állapot'
+ if(isRiser(wallKey)&&!installed(s,wallKey))caption='Gerinc '+wallKey+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Dobozhely kivésése')
+ else if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · B áthelyezés')
  if(inHand(s,playerName))caption=q.id.startsWith('bin')?'Lap kidobása':allClients.includes(q.id)?'Lap az asztalra · '+names[q.id]:'Keress asztalt vagy papírgyűjtőt'
  else if(!carry&&sheetsAt(s,q.id).length)caption='Nyomtatott lap · '+q.name
  if(carry&&!isBox){
-  if(q.id.startsWith('rack'))caption=q.name+(carry.from?' · Bedugás ('+label(carry.from)+')':' · Kábel bedugása')
+  if(isRiser(wallKey)&&!installed(s,wallKey))caption=wallKey+' · Előbb vésd ki a gerincet · Q a kábel letételéhez'
+  else if(q.id.startsWith('rack'))caption=q.name+(carry.from?' · Bedugás ('+label(carry.from)+')':' · Kábel bedugása')
   else if((q.id.startsWith('WO:')||q.id==='RISER_FSZ'||q.id==='RISER_EM'||q.id==='ADMIN_F'||q.id==='ADMIN_E')&&carry.type!=='con')caption=q.name+' · Bedugás'
   else if((q.id==='WR1'||accessPoints.includes(q.id))&&carry.type!=='con')caption=q.name+' · UTP bekötés'
   else if(laptops.includes(q.id)&&carry.type==='con')caption=q.name+(wire(s,q.id+':COM')?' · Bekötve':' · Bedugás (COM)')

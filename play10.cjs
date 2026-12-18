@@ -200,3 +200,28 @@ await shot('desk')
 await aim('PC17');await click('#takeSheet');await aim('bin3')
 assert.deepEqual((await flush()).sheets,{})
 console.log('PASS walk through south door, 6 rack expansions, AP3 and AP4, high-res topology, installation and physical prints')
+// Aim at the two different plugs on opposite floors and pause each job.
+await load('empty')
+for(const [target,keyName,p] of [
+ ['RISER_EM','G1',{x:10.72,y:4.1,z:.565,yaw:-Math.PI/2,pitch:Math.atan2(-.61,1.02)}],
+ ['RISER_FSZ','G2',{x:3.635,y:0,z:.60,yaw:0,pitch:Math.atan2(-.61,1.04)}]
+]){
+ await page.evaluate(p=>testLab.restore(p),p)
+ await page.waitForSelector('.mark:visible[data-target="'+target+'"]',{timeout:4400})
+ await shot('aim-'+keyName)
+ assert.match(await page.locator('.mark:visible').first().innerText(),new RegExp(keyName+' ·','i'))
+ await key('e')
+ await page.waitForFunction(()=>window.targetInfo?.valid&&wallRun.step===0,null,{timeout:4200})
+ assert(await page.locator('#overlay').isHidden())
+ await page.mouse.down()
+ await page.waitForFunction(()=>wallRun.step===1,null,{timeout:6000})
+ await page.mouse.up()
+ await shot('cut-'+keyName)
+ await key('q')
+ const progress=(await flush()).wallRuns
+ assert.equal(progress[keyName].startDown,target==='RISER_FSZ')
+ assert.equal(progress[keyName].step,1)
+ if(keyName==='G1')assert(!progress.G2)
+ else assert.equal(progress.G1.step,1)
+}
+console.log('PASS 3D selection of G1 upstairs and G2 downstairs, independent saved progress')

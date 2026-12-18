@@ -1,6 +1,15 @@
 import {Vector3 as V} from 'three'
-import {backwards,tracing} from './wall.js'
+import {backwards,tracing,isRiser} from './wall.js'
 const S=Math.PI,N=0,W=S/2,E=-W
+export const riserDefs=[
+ {id:'RISER_FSZ',name:'GERINC G1/G2 · FALBAN (FSZ ↔ EM)',room:0,x:3.55,y:.94,z:-.52,ry:0,ports:['RISER:DN1','RISER:DN2'],pipeY:2.44,pipeH:3.0,pipeOff:[0,-.03]},
+ {id:'RISER_EM',name:'GERINC G1/G2 · FALBAN (EM ↔ FSZ)',room:3,x:11.82,y:4.1+.94,z:.65,ry:E,ports:['RISER:UP1','RISER:UP2'],pipeY:4.1+.47,pipeH:.94,pipeOff:[-.03,0]}
+]
+export const riserOffset=i=>i===0?-.085:.085
+export function riserRoute(key,startDown=false){
+ const [lower,upper]=riserDefs,offset=riserOffset(+key[1]-1)
+ return route({...upper,id:key,z:upper.z+offset},{...lower,x:lower.x+offset},startDown)
+}
 export const roomNames=['Szerverterem','Gépterem 1','Gépterem 2','Emelet','Lépcsőház']
 export const normal=yaw=>new V(Math.sin(yaw),0,Math.cos(yaw))
 const vec=(x,y,z)=>new V(x,y,z)
@@ -34,11 +43,11 @@ export function placement(eye,dir,room){
 }
 // One ordered centreline for all four passes. Piercings have real wall
 // thickness. They are worked from the entry face, in the direction of travel.
-export function route(wo,admin){
+export function route(wo,admin,startDown=false){
  const {x,y,z,ry,room,id}=wo
- const i=+id[1]-1,ax=admin.x+(i%4-1.5)*.2
- const jack=vec(x,y+.02,z).addScaledVector(normal(ry),.084)
- const socket=vec(ax,1.38-Math.floor(i/4)*.185,admin.z+.078)
+ const i=+id[1]-1,riser=isRiser(id),ax=riser?admin.x:admin.x+(i%4-1.5)*.2
+ let jack=vec(x,y+.02,z).addScaledVector(normal(ry),.084)
+ let socket=vec(ax,riser?admin.y+.02:1.38-Math.floor(i/4)*.185,admin.z+(riser?.09:.078))
  const segments=[]
  let from=jack.clone(),length=0
  const to=(room,yaw,x,y,z,bore=false)=>{
@@ -48,8 +57,9 @@ export function route(wo,admin){
   segments.push({room,yaw,from,end,len,start:length,tangent,bore})
   length+=len;from=end
  }
- const H=2.91+(i%4)*.026
- const top=room===3?6.78:H
+ // G1 rises above G2 at both plates so the two bends never intersect.
+ const H=riser?3.15-i*.39:2.91+(i%4)*.026
+ const top=riser?6.58-i*.20:room===3?6.78:H
  // Raise the channel above the door lintels before crossing an opening.
  to(room,ry,jack.x,top,jack.z)
  if(room===3){
@@ -77,7 +87,16 @@ export function route(wo,admin){
  }
  to(0,N,ax,H,from.z)
  // The masonry stops at the frame. The final tail is punched inside the panel.
- to(0,N,ax,1.60,from.z)
+ to(0,N,ax,riser?socket.y:1.60,from.z)
+ if(riser&&startDown){
+  const upper=jack;jack=socket;socket=upper
+  segments.reverse()
+  for(const seg of segments){
+   const end=seg.from;seg.from=seg.end;seg.end=end
+   seg.start=length-seg.start-seg.len
+   seg.tangent.negate()
+  }
+ }
  const segment=(d,rev=false)=>segments.find(s=>d<s.start+s.len+(rev?1e-8:-1e-8))||segments.at(-1)
  function point(d){
   const seg=segment(d)
@@ -85,13 +104,16 @@ export function route(wo,admin){
  }
  function goal(r){
   const reverse=backwards(r.step)
-  if(!tracing(r.step))return r.step<6?{point:jack,room,yaw:ry}:{point:socket,room:0,yaw:N}
+  if(!tracing(r.step)){
+   const first=r.step<6,{room,yaw}=first?segments[0]:segments.at(-1)
+   return {point:first?jack:socket,room,yaw}
+  }
   const d=(reverse?1-r.progress:r.progress)*length
   const seg=segment(d,reverse)
   if(seg.bore&&reverse)return {...seg,point:seg.end,room:seg.room-1,yaw:seg.yaw+Math.PI}
   return {...seg,point:seg.bore?seg.from:point(d)}
  }
- return {length,segments,segment,point,goal,jack,socket}
+ return {riser,length,segments,segment,point,goal,jack,socket}
 }
 export function rayHit(goal,eye,dir,room){
  if(goal.room!==room&&!(goal.room===4&&eye.z>4.1&&eye.x<.55))return null

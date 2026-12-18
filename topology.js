@@ -1,4 +1,4 @@
-import {installed} from './wall.js'
+import {installed,runStatus} from './wall.js'
 import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
 import {present,isSchool,isSite2,isPrinter} from './physical.js'
 import {allClients,phones,printers,allEndpoints,wallOutlets,outletInfo,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
@@ -554,6 +554,11 @@ export function drawTopology(canvas,s,net=network(s)){
    g.lineWidth=2;g.strokeStyle=up?'#16a34a':'#d97706';g.stroke()
    g.fillStyle='#92400e';g.font='700 11px ui-monospace, monospace';g.textAlign='center'
    g.fillText('GERINC G'+it.num,n.x,y+17)
+   const key='G'+it.num
+   if(!installed(s,key)){
+    g.fillText(runStatus(s,key),n.x,y+45,n.w-6)
+    continue
+   }
    drawPortChip(g,x+5,y+23,n.w-10,19,'FSZ',w1?(up?'up':'wait'):'free')
    drawPortChip(g,x+5,y+47,n.w-10,19,'EMELET',w2?(up?'up':'wait'):'free')
   }

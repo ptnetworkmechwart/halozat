@@ -4,6 +4,8 @@ Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a há
 
 A **Kis laborban** a **B** gombbal helyezhetsz el fali aljzatot. A görgővel válassz szabad portot, nézz a kívánt helyre, majd a zöld jelzésnél nyomj **E**-t. A bal egérgombot nyomva tartva vezesd a szerszámot a falon. A teljes nyomvonalat neked kell kivésned, becsövezned és bekábelezned az adminpanelig. A **Q** félreteszi a munkát. A [részletes útmutató](LABOR.md) a faláttörést, az emeleti útvonalat és a kábeltesztet is bemutatja.
 
+A Kis labor **G1** és **G2** gerincportját külön kell kiépíteni a két szint között. Célozz a sárga portjelölésre és nyomj **E**-t. Mindkét dobozhelyet és a teljes nyomvonalat te vésed ki. A [gyakorlati útmutató](LABOR.md#g1-és-g2-a-két-szint-között) leírja a bekötést és a mérést.
+
 A kibontott forrásmappából futtasd az `npm ci`, majd az `npm test` parancsot. Ezzel elkészül az önálló HTML-fájl, és lefutnak az automatikus tesztek. Csak az összeállításhoz használd az `npm run build` parancsot. A fájl a `dist/NetShift.html` (és helyben a forráskönyvtár melletti `outputs/NetShift.html`) útvonalra kerül. Az `npm start` (vagy `npm run coop`) indítja a szervert:
 
 - **Főoldal / Co-op lobbi**: `/`

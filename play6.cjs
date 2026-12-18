@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),url=page.url()
 let testCode=(await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
  name:'test-camera',
- setup(build){build.onLoad({filter:/world\.js$/},args=>({contents:"import {route,rayHit} from './wallPath.js'\n"+fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
+ setup(build){build.onLoad({filter:/world\.js$/},args=>({contents:"import {route,rayHit,riserRoute} from './wallPath.js'\n"+fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
  window.testLab={position,restore,stations,available,collide,checkRoutes(){
    let saved=position(),fail=[],count=0
    function reachable(goal){
@@ -20,8 +20,8 @@ let testCode=(await require('esbuild').build({bundle:true,entryPoints:['app.js']
     }
     return false
    }
-   for(const wo of wallOutletDefs){
-    const path=route(wo,adminWallDefs[+(wo.room===3)])
+   for(const wo of [...wallOutletDefs,{id:'G1'},{id:'G2'}]){
+    const path=wo.id[0]==='G'?riserRoute(wo.id):route(wo,adminWallDefs[+(wo.room===3)])
     for(const seg of path.segments){
      for(const step of [1,2])for(let n=0;n<Math.ceil(seg.len/.25);n++){
       const d=seg.start+seg.len*(n+.5)/Math.ceil(seg.len/.25)

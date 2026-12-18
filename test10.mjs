@@ -1,4 +1,4 @@
-import {route,placement,normal,rayHit} from './wallPath.js'
+import {route,riserRoute,placement,normal,rayHit} from './wallPath.js'
 import {Vector3 as V} from 'three'
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
@@ -131,3 +131,57 @@ assert(!wifiConnected(w,'PC7').ok)
 const path=floorRoute([2,0,1.3],[20,0,2],true)
 assert(path.some(([x,,z])=>x===2.8&&z>6))
 console.log('PASS location-based Wi-Fi coverage, disconnection and new WAN path')
+// Both outlets need their own channel and two separately drilled back boxes.
+const lab=createSlot('empty')
+for(const [i,startDown] of [[1,false],[2,true]]){
+ const key='G'+i,dn='RISER:DN'+i,up='RISER:UP'+i
+ const a='SW1:Gi0/'+i,b='SW3:Gi0/'+i
+ assert.match(patch(lab,a,dn,'lan'),/fali/)
+ assert.match(patch(lab,up,b,'lan'),/fali/)
+ const path=riserRoute(key,startDown),r=lab.wallRuns[key]={...newRun(),startDown}
+ assert.deepEqual([...new Set(path.segments.map(seg=>seg.room))],startDown?[0,4,3]:[3,4,0])
+ assert(path.length>35)
+ const adjacent=riserRoute(i===1?'G2':'G1',startDown)
+ assert(!stroke(r,.05,path,adjacent.jack))
+ finish(r,path)
+ assert(!stroke(r,.05,path,path.socket))
+ finish(r,path)
+ assert.equal(r.step,6)
+ assert(!stroke(r,.05,path,adjacent.socket))
+ assert(!stroke(r,.05,path,path.jack))
+ assert(!installed(lab,key))
+ migrate(lab)
+ assert.equal(lab.wallRuns[key].step,6)
+ for(const step of [6,2,3,4]){
+  assert.equal(r.step,step)
+  finish(r,path)
+ }
+ for(const step of [5,9]){
+  assert.equal(r.step,step)
+  for(const pin of standard)assert(punch(r,+pin))
+ }
+ finish(r,path)
+ assert.match(patch(lab,a,dn,'lan'),/fali/)
+ finish(r,path)
+ assert(installed(lab,key))
+ assert.equal(r.metres,Math.round(path.length*10)/10)
+ assert.equal(patch(lab,a,dn,'lan'),'')
+ assert(!linkReady(lab,dn))
+ assert.equal(patch(lab,up,b,'lan'),'')
+ assert.equal(effectivePeer(lab,a),b)
+ assert(linkReady(lab,up))
+ if(i===1){
+  assert(!installed(lab,'G2'))
+  const legacy=structuredClone(lab)
+  delete legacy.riserVersion
+  legacy.wallRuns={}
+  migrate(legacy)
+  assert(installed(legacy,'G1')&&!installed(legacy,'G2'))
+  assert.equal(effectivePeer(legacy,a),b)
+ }
+}
+for(const map of ['school','site2']){
+ const other=createSlot(map)
+ assert(installed(other,'G1')&&installed(other,'G2'))
+}
+console.log('PASS independent G1 and G2 back boxes, both start floors, wiring, link state and save compatibility')
