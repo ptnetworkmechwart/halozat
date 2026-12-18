@@ -210,8 +210,6 @@ footer button{display:flex;align-items:center;gap:7px}
 .cabPill.cabinet{background:#e2e8f0;color:#475569}
 .cabPill.hand{background:#dbeafe;color:#1d4ed8}
 .cabPill.placed{background:#dcfce7;color:#166534}
-#phoneBtn{background:#1b3a6b;color:#ffffff;border-color:#1b3a6b;font-weight:600}
-#phoneBtn kbd{background:#f5c259;color:#0f172a;border:none}
 #osmain .lease h3{margin:0}
 .stage{padding:13px 0;border-bottom:1px solid var(--line)}
 .stage b{width:155px;color:var(--ink)}
@@ -241,7 +239,7 @@ summary{cursor:pointer;color:var(--navy);font-weight:600}
 .office .top{padding:9px 14px}
 }
 @media(max-width:1190px){footer{gap:8px;font-size:13px}.cardHead{gap:8px;padding:11px 9px}.cardHead span,.cardHead button{font-size:11px}.fleet{padding:8px;gap:7px}.multi .cliShell{font-size:12px}}
-@media(max-width:960px){footer span{display:none}.fleetBar button{padding:7px 9px;font-size:13px}.fleet.multi{overflow:auto;display:flex;flex-direction:column}.multi .consoleCard{min-height:380px}.os{display:flex;flex-direction:column}.os nav{flex-direction:row;padding:8px;gap:6px;flex-wrap:wrap}.os nav button{font-size:13px;padding:8px 6px;text-align:center;width:auto;flex:1}.fleetBar button:last-child{margin-left:0}#osmain{flex:1}#hud .smallPin .info{font-size:14px;padding:4px}}
+@media(max-width:960px){.fleetBar button{padding:7px 9px;font-size:13px}.fleet.multi{overflow:auto;display:flex;flex-direction:column}.multi .consoleCard{min-height:380px}.os{display:flex;flex-direction:column}.os nav{flex-direction:row;padding:8px;gap:6px;flex-wrap:wrap}.os nav button{font-size:13px;padding:8px 6px;text-align:center;width:auto;flex:1}.fleetBar button:last-child{margin-left:0}#osmain{flex:1}#hud .smallPin .info{font-size:14px;padding:4px}}
 @media(max-width:640px){footer{font-size:12px;gap:6px}#osmain .addr{display:flex;flex-direction:column}.fleetBar{gap:4px}.stage b{width:100px}#osmain .content{padding:15px}.patchDesk button{min-width:83px}.patchDesk button strong{font-size:14px}}
 .tracePanel{box-sizing:border-box;width:min(1120px,100%);height:100%;overflow:auto;background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:7px;padding:24px}
 .tracePanel>p{margin:16px 0 24px;color:#475569;line-height:1.55}
@@ -286,24 +284,22 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
 .ptTopTab{white-space:nowrap}
 #window.ptWin .ptMain .ptRow{row-gap:6px}
 #osmain .cmdQuick{max-height:32%;overflow:auto;flex-shrink:0}
-@media(max-width:1250px){#rackhead .row{display:none}footer:has(#siteBtn:not([hidden])) span{display:none}}
-@media(max-width:980px){header .location,footer span{display:none}#tray button{justify-content:center}#tray button b{font-size:16px}}
+@media(max-width:1250px){#rackhead .row{display:none}}
+@media(max-width:980px){header .location{display:none}#tray button{justify-content:center}#tray button b{font-size:16px}}
 @media(max-width:820px),(max-height:500px){
  #hud{--map-space:0px;--edge:10px}#map{display:none}
  #carryBar,#placeBar{bottom:68px;padding:7px 10px;max-width:calc(100% - 20px)}
  #carryBar span,#placeBar span{font-size:12px}footer{bottom:9px;max-width:calc(100% - 20px)}
- footer button{font-size:12px;padding:5px 7px}#task p,#task .row,header .location{display:none}
- #task{width:auto;max-width:38vw;padding:7px 10px}#task h2{margin:2px 0 0;font-size:17px}
+ footer button{font-size:12px;padding:5px 7px}header .location{display:none}
  .ptTopTabs{order:3;flex-basis:100%}.ptSide{width:99px}.ptSplit{gap:4px;padding:4px}
  .ptBody{padding:5px}.ptMain{padding:4px}
 }
 @media(max-width:680px){
  #rackhead .rackTools{overflow-x:auto;justify-content:flex-start}#tray{gap:5px}#tray button b{font-size:14px}
- .brand .school,header time,.top small,.ioDeco,#task{display:none}
+ header time,.top small,.ioDeco{display:none}
  .top h2{font-size:17px}.office .top,.top,.portStage{padding:10px 12px}
  .adminWallGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px}
  .hwChassis{padding:10px}.ioStrip{justify-content:center}.hwHead{gap:6px}
- .builderGrid{grid-template-columns:repeat(2,1fr)}
  .modes{grid-template-columns:1fr}
  .ptWinActs{flex-wrap:wrap}
 }
@@ -324,8 +320,8 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
  .plugBody.removing{animation:nsUnseat .19s ease-out}
  .plugBody.inserting{animation:nsSeat .24s cubic-bezier(.2,.65,.25,1)}
  .socket.start,.socket.used:focus{animation:nsPulse .28s ease-out}
- .winIcon b,.ptDeskIco,.cablePick,.action,.rackTools button,.winTask,.builderGrid button,.modes button,#tray button{transition:translate .13s ease-out,scale .1s,box-shadow .15s,background-color .15s,border-color .15s}
- .winIcon:hover b,.ptDeskApp:hover .ptDeskIco,.cablePick:hover,.builderGrid button:hover,#tray button:hover{translate:0 -2px}
+ .winIcon b,.ptDeskIco,.cablePick,.action,.rackTools button,.winTask,#tray button{transition:translate .13s ease-out,scale .1s,box-shadow .15s,background-color .15s,border-color .15s}
+ .winIcon:hover b,.ptDeskApp:hover .ptDeskIco,.cablePick:hover,#tray button:hover{translate:0 -2px}
  button:is(.action,.winTask,.winIcon,.cablePick,.ptDeskApp):active,.rackTools button:active,#tray button:active{scale:.97}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

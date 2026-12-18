@@ -58,13 +58,13 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  function detachCarry(){
  if(initialCarry){initialCarry=null;handlers.completeCarry?.()}
  }
- function leave(fromKey=false){
- if(!held){handlers.leave('home',fromKey);return}
+ function leave(){
+ if(!held){handlers.leave('home');return}
  // A moved connector is provisional until it leaves the rack or is reconnected.
  let previous=orig?JSON.parse(orig)[0].find(w=>w.a===held||w.b===held):initialCarry?.previous
  let out={type,from:held,previous}
  if(orig){orig=null;handlers.change()}
- held='';room?.ghost('');handlers.carryOut(out,fromKey)
+ held='';room?.ghost('');handlers.carryOut(out)
  }
  function select(k){
  if(type===k&&held)return
@@ -99,7 +99,6 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  let now=state(s,wire(s,p))
  handlers.click('in')
  if(now==='WALL')handlers.toast('A rack bekötve. A gépteremben csatlakoztasd a PC-t a falhoz.')
- else if(now==='POWER')handlers.toast('Kábel bedugva · nincs áram. V → Áramellátás')
  else if(now==='CLOCK'){let dce=dceEnd(s,wire(s,p));handlers.toast('Serial kábel bekötve (DCE ⏱: '+label(dce)+') · Állíts be clock rate 64000 parancsot a DCE oldalon!')}
  else if(now==='DOWN'){let wNow=wire(s,p),dce=dceEnd(s,wNow);handlers.toast(wNow?.type==='ser'&&dce?'Serial kábel bekötve · DCE ⏱: '+label(dce)+' (no shutdown + clock rate 64000 kell)':'Kábel a helyén. A port le van tiltva, ellenőrizd a „no shutdown” parancsot.')}
  else if(now==='MDI-X')handlers.toast('Nincs link. Ellenőrizd a kábeltípust vagy az Auto-MDIX beállítást.')
@@ -207,7 +206,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  field.onpointerleave=()=>{tip.hidden=true;hover=''}
  function key(e){
  if(e.repeat)return
- if(e.code==='KeyQ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();leave(true);return}
+ if(e.code==='KeyQ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();leave();return}
  if(e.code==='KeyZ'&&(e.ctrlKey||e.metaKey)){e.preventDefault();act('undo')}
  if(e.code.startsWith('Digit')&&['1','2','3','4'].includes(e.key))select(Object.keys(types)[Number(e.key)-1])
  if(e.key==='Delete'||e.key==='Backspace'){

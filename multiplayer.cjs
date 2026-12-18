@@ -36,7 +36,8 @@ try{
   await p.fill('#player',name)
   await p.click('#joinBtn')
   await p.waitForURL('**/labor')
-  await p.waitForSelector('[data-do=coop]')
+  await p.waitForSelector('#hud')
+  assert.equal(await p.locator('[data-do=level]').count(),0)
   return p
  }
  let a=await open('Imre'),b=await open('Dóra')
@@ -58,8 +59,6 @@ try{
   ws.on('framereceived',f=>{if(String(f.payload).includes('"type":"state"'))wsStates++})
  })
  // Wait briefly for active WS if already connected; re-measure via motion on existing connection too
- await b.keyboard.press('Escape')
- await a.keyboard.press('Escape')
  await a.keyboard.down('w')
  await a.waitForTimeout(900)
  await a.keyboard.up('w')
@@ -69,55 +68,66 @@ try{
  await a.waitForTimeout(250)
  await b.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','partner.jpg')})
 
- // 6. Instant state push test: Imre switches off SW1 -> Dóra receives it almost instantaneously!
- await a.locator('#menu').evaluate(e=>e.click())
- await b.locator('#menu').evaluate(e=>e.click())
- await a.click('[data-do=coop]');await a.click('[data-wk="tab/1"]')
+ // 6. Save a snapshot, then load a same-map edit from the Esc menu.
+ await a.keyboard.press('Escape')
+ await b.keyboard.press('Escape')
+ await b.waitForSelector('#menuLoad')
+ assert.match(await a.locator('#sessionLabel').innerText(),/LAB-17/)
+ const [dl]=await Promise.all([a.waitForEvent('download'),a.click('#menuSave')])
+ assert(dl.suggestedFilename().endsWith('.netshift.json'))
+ const progressFile=JSON.parse(require('node:fs').readFileSync(await dl.path(),'utf8'))
+ const load=async data=>{
+  const [file]=await Promise.all([a.waitForEvent('filechooser'),a.click('#menuLoad')])
+  await file.setFiles({name:'lab.netshift.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+ }
+ await load({...progressFile,state:{...progressFile.state,variant:'school'}})
+ await a.waitForSelector('#menuStatus.error')
+ assert.match(await a.locator('#menuStatus').innerText(),/másik pályához/)
+ // 7. Files from older versions may contain tripped breakers.
+ progressFile.state.pc.ip='10.1.1.20'
+ progressFile.state.power={off:{SW1:true}}
  let t0=Date.now()
- await a.click('[data-wk="off/SW1"]')
- await b.waitForFunction(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power?.off?.SW1,null,{timeout:4000})
+ await load(progressFile)
+ await b.waitForFunction(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.pc.ip==='10.1.1.20',null,{timeout:4000})
  let syncMs=Date.now()-t0
- console.log('Instant WS state sync latency:',syncMs,'ms')
  assert(syncMs<1500,'Sync was too slow: '+syncMs+'ms')
-
- await b.click('[data-do=coop]');await b.click('[data-wk="tab/1"]')
- assert.match(await b.locator('[data-wk="off/SW1"]').innerText(),/KI/)
-
- // 7. Verify device progress save button works (triggers download .netshift.json!)
- await a.click('[data-wk="tab/3"]')
- const [dl]=await Promise.all([
-  a.waitForEvent('download'),
-  a.click('button[data-do="exportSave"]')
- ])
- assert(dl.suggestedFilename().endsWith('.netshift.json'),'Bad save filename: '+dl.suggestedFilename())
+ assert.equal(await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power),undefined)
 
  // 8. Teacher sees live log & both players
- await t.getByText('Kapcsolás',{exact:false}).first().waitFor({timeout:6000})
+ await t.getByText('Mentés betöltve',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})
 
  // The exit confirmation must not disconnect either player on cancel.
- await b.keyboard.press('Escape')
- await b.keyboard.press('Escape')
  await b.click('#returnHome')
  await b.click('#cancelExit')
  await b.click('#resumeGame')
  assert.equal((await (await fetch(base+'/lobbies')).json())[0].players,2)
 
  // 9. Clean exit
- await a.click('#leaveLab');await a.click('#cancelExit')
+ await a.keyboard.press('Escape');await a.click('#returnHome');await a.click('#cancelExit')
  assert.equal(a.url(),base+'/labor')
- await a.click('#leaveLab');await a.click('#skipSave');await a.waitForURL(base+'/')
+ await a.click('#returnHome');await a.click('#skipSave');await a.waitForURL(base+'/')
  assert.equal((await (await fetch(base+'/lobbies')).json())[0].players,1)
  assert.equal(await a.evaluate(()=>sessionStorage.getItem('netshift.room')),null)
  // 10. Solo window close, stay, save to file and leave with no second prompt.
  const context=await browser.newContext()
  const solo=await context.newPage()
  solo.on('pageerror',e=>issues.push(e))
- await solo.goto(base+'/single')
- await solo.waitForSelector('#graphicMode')
+ await solo.goto(base+'/')
+ await solo.click('a[href="/single?map=school"]')
+ await solo.waitForSelector('#hud')
+ assert.equal(await solo.locator('#menu,#task,#saveBtn,#exitGame,.brand .school,[data-do=level]').count(),0)
+ assert.deepEqual(await solo.locator('footer kbd').allTextContents(),['M','WASD','Q'])
+ for(const key of ['p','v'])await solo.keyboard.press(key)
+ assert(await solo.locator('#hud').isVisible())
  await solo.keyboard.press('Escape')
- await solo.click('#exitGame')
+ await solo.waitForSelector('#graphicMode')
+ assert.match(await solo.locator('#menuContext').innerText(),/Kis iskola/)
+ await solo.selectOption('#graphicMode','fast')
+ assert.match(await solo.locator('#graphicStatus').innerText(),/Gyors/i)
+ await solo.click('#returnHome')
  await solo.click('#cancelExit')
+ await solo.click('#resumeGame')
  const prompt=solo.waitForEvent('dialog')
  await solo.close({runBeforeUnload:true})
  const warning=await prompt
@@ -129,6 +139,7 @@ try{
  let progress=JSON.parse(require('node:fs').readFileSync(await save.path(),'utf8'))
  assert.equal(progress.app,'NetShift')
  assert.equal(progress.state.kind,'sandbox')
+ assert.equal(progress.state.variant,'school')
  await context.close()
  assert.equal(issues.length,0)
  console.log('PASS teacher lobbies, max-2 cap, WebSocket instant sync ('+syncMs+'ms), file progress export and clean exit')

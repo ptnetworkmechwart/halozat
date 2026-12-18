@@ -1,15 +1,29 @@
 // The dialog is independent of the current game view. Resuming must not
 // recreate a rack, cancel a loose wire, or disconnect a co-op session.
-export function gameMenu({online,description,pause,resume,save,leave,inGame}){
+export function gameMenu({online,description,pause,resume,save,load,graphics,leave,inGame}){
  const $=id=>document.getElementById(id)
  const dialog=$('gameMenu')
  let busy=false,confirmed=false,fromPause=false,afterClose=0
+ function setBusy(value){
+  busy=value
+  for(const control of dialog.querySelectorAll('button,select,input'))control.disabled=value
+ }
  function status(message,error=false){
   $('menuStatus').textContent=message
   $('menuStatus').classList.toggle('error',error)
  }
+ const select=$('graphicMode'),file=$('progressFile')
+ function updateGraphics(){
+  const gfx=graphics()
+  select.parentElement.hidden=!gfx
+  if(!gfx)return
+  select.value=gfx.mode
+  $('graphicStatus').textContent=[gfx.fast?'Gyors':'Részletes',gfx.fps?gfx.fps+' FPS':''].filter(Boolean).join(' · ')
+ }
+ select.onchange=()=>{graphics().select(select.value);updateGraphics();select.blur()}
  function show(confirm=false){
-  if(busy)return
+  if(busy||!inGame())return
+  updateGraphics()
   fromPause=confirm&&dialog.open&&!$('pauseActions').hidden
   if(!dialog.open){
    pause()
@@ -40,8 +54,7 @@ export function gameMenu({online,description,pause,resume,save,leave,inGame}){
  async function finish(withSave){
   if(busy||confirmed)return
   if(withSave&&!download())return
-  busy=true
-  for(const button of dialog.querySelectorAll('button'))button.disabled=true
+  setBusy(true)
   try{
    if(online)status('Kilépés a közös laborból…')
    await leave()
@@ -55,17 +68,31 @@ export function gameMenu({online,description,pause,resume,save,leave,inGame}){
    confirmed=false
    status('Nem sikerült kilépni. Ellenőrizd a kapcsolatot és próbáld újra.',true)
   }finally{
-   busy=false
-   for(const button of dialog.querySelectorAll('button'))button.disabled=false
+   setBusy(false)
   }
  }
  $('resumeGame').onclick=$('cancelExit').onclick=dismiss
  $('menuSave').onclick=download
+ $('menuLoad').onclick=()=>{file.value='';file.click()}
+ file.onchange=async()=>{
+  if(!file.files.length||busy||!dialog.open)return
+  setBusy(true)
+  try{
+   status('Betöltés…')
+   const error=await load(file.files[0])
+   if(error){status(error,true);return}
+  }catch{
+   status('Nem sikerült beolvasni a mentési fájlt.',true)
+   return
+  }finally{
+   setBusy(false)
+  }
+  dismiss()
+ }
  $('returnHome').onclick=$('menuExit').onclick=()=>show(true)
  $('saveExit').onclick=()=>finish(true)
  $('skipSave').onclick=()=>finish(false)
  $('pauseGame').onclick=()=>show()
- $('exitGame').onclick=()=>show(true)
  dialog.oncancel=e=>{e.preventDefault();dismiss()}
 
  // The browser owns the close-tab prompt. If the player stays, offer

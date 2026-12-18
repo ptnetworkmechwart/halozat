@@ -16,25 +16,22 @@ header{height:48px;position:absolute;top:18px;left:var(--edge);right:var(--edge)
 .brand{font:700 24px Cond;letter-spacing:1.2px;margin-right:auto;gap:4px}
 .brand svg{color:#f5c259;width:36px;height:26px;margin-right:3px}
 .brand span,em{color:#f5c259;font-style:inherit}
-.brand .school{font:600 11px var(--mono);letter-spacing:1.4px;background:#ffffff22;color:#ffffff;padding:3px 8px;border-radius:3px;margin-left:8px}
+
 .location,time,.tag,small,#map,#loading{font:12px var(--mono);letter-spacing:1.1px}
 .location{gap:8px;color:#e2e8f0}.location svg{width:15px;color:#f5c259}.location b{color:#94a3b8}
 time{font-size:13px;margin:0 8px 0 4px;border-left:1px solid #ffffff38;padding-left:14px;color:#ffffff}
 header button,.close{width:34px;height:34px;display:grid;place-items:center;background:#ffffff18;border:1px solid #ffffff30;border-radius:4px;color:#ffffff}
 header button:hover,.close:hover{background:#ffffff30;color:#ffffff}
-#task{position:absolute;top:82px;left:var(--edge);width:clamp(278px,23vw,356px);padding:15px 18px;border-left:4px solid var(--navy);background:#fffffff0;color:var(--ink);border-radius:0 6px 6px 0;box-shadow:0 6px 20px #0f172a24;border-top:1px solid #cbd5e1;border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1}
-#task:hover{background:#ffffff;color:var(--ink)}
+
 .tag,small{text-transform:uppercase;font-size:11px;letter-spacing:1.3px;color:var(--navy);font-weight:600}
 .tag{display:flex;gap:7px;align-items:center}
 .tag:before{content:"";width:8px;height:8px;background:#c98a1d;border-radius:2px}
 h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Cond,sans-serif;font-weight:700;line-height:1.12;color:var(--ink)}
-#task h2{margin:6px 0 10px;font-size:clamp(22px,1.8vw,28px)}
-#task p{font-size:14px;display:flex;gap:8px;align-items:center;color:#334155}
-#task p:before{content:"";width:6px;height:6px;background:var(--navy);border-radius:50%;flex-shrink:0}
+
 .meter{display:flex;gap:4px;flex:1}
 .meter i{background:#cbd5e1;height:5px;flex:1;border-radius:2px}
 .meter .ok{background:var(--green)}.count{font:12px var(--mono);color:var(--muted)}
-.row{gap:12px}#task .row{margin-top:12px}
+.row{gap:12px}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;background:#1b3a6b;border-radius:50%;box-shadow:0 0 0 2px #ffffffcc}
 .mark{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;color:#ffffff;--accent:var(--navy)}
 .mark.alt{--accent:#1e40af}
@@ -123,12 +120,12 @@ label{display:flex;flex-direction:column;gap:5px;color:#334155;margin:11px 0;fon
 .hint p{font-size:14px}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px}
 @media(max-width:1000px){.tabs button{padding:11px 8px;font-size:14px}aside{padding:14px}.workspace{grid-template-columns:minmax(0,1fr) 280px}.bar small{display:none}footer{gap:8px}.top{padding:10px 14px}.top small{font-size:10px}.note{font-size:12.5px}}
-@media(max-height:700px){#task{top:72px;padding:11px 14px}#task h2{font-size:20px;margin:4px 0 7px}#task .row{margin-top:8px}.mark:after{height:12px}.mark .info{font-size:15px}#map canvas{width:105px}header{top:12px}}
-@media(max-width:760px){.workspace{display:flex;overflow:auto;flex-direction:column}main{min-height:65vh;flex-shrink:0}aside{flex-shrink:0}.top small{margin-left:auto;font-size:0}.location,#map,footer span{display:none}.mark .distance{display:none}.tabs{padding:0 3px;flex-wrap:wrap}.tabs button{padding:9px 6px}#task{width:245px}#task p{font-size:13px}.brand{font-size:20px}.brand svg{width:28px}.brand .school{display:none}header{gap:5px}footer{font-size:12px}time{margin:0;padding:0;border:none;font-size:12px}.vrow{grid-template-columns:1fr 1.4fr 16px}#shell{font-size:12px}.top h2{font-size:19px}}
+@media(max-height:700px){.mark:after{height:12px}.mark .info{font-size:15px}#map canvas{width:105px}header{top:12px}}
+@media(max-width:760px){.workspace{display:flex;overflow:auto;flex-direction:column}main{min-height:65vh;flex-shrink:0}aside{flex-shrink:0}.top small{margin-left:auto;font-size:0}.location,#map{display:none}.mark .distance{display:none}.tabs{padding:0 3px;flex-wrap:wrap}.tabs button{padding:9px 6px}.brand{font-size:20px}.brand svg{width:28px}header{gap:5px}footer{font-size:12px}time{margin:0;padding:0;border:none;font-size:12px}.vrow{grid-template-columns:1fr 1.4fr 16px}#shell{font-size:12px}.top h2{font-size:19px}}
 .mark.compactMark:after{height:8px}
 .mark.compactMark .info{position:absolute;top:66px;margin:0;font-size:15px}
 .mark.compactMark .distance{display:none}
-#task{z-index:1}
+
 .wiring span.connected{color:var(--green);border-bottom-color:currentColor}
 .wiring span.offline{color:#dc2626;border-bottom-color:currentColor}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#e2e8f0;color:#475569;font:600 12px var(--mono)}
@@ -158,9 +155,6 @@ label{display:flex;flex-direction:column;gap:5px;color:#334155;margin:11px 0;fon
 #placeBar button{padding:6px 11px;border-radius:4px;background:#ffffff20;border:1px solid #ffffff44;color:#ffffff;font:600 12.5px Barlow;white-space:nowrap}
 .wifiCard{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:6px;margin:8px 0}
 .wifiCard.conn{border-color:var(--green);background:#ecfdf5}
-.builderGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
-.builderGrid button{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-weight:600;color:var(--navy2);text-align:center}
-.builderGrid button:hover{background:#dbeafe;border-color:var(--navy)}
 .winScreen{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden;background:#0f2b52}
 .winDesktop{flex:1;min-height:0;position:relative;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);gap:14px;padding:16px;background:radial-gradient(circle at 75% 25%,#60a5fa55,transparent 52%),radial-gradient(circle at 20% 80%,#1e40af88,transparent 55%),linear-gradient(135deg,#0f2a52 0%,#1a4b8c 55%,#2563eb 100%);overflow:hidden}
 .winDesktop.empty{grid-template-rows:auto 1fr;overflow:auto;align-content:start}
@@ -274,8 +268,6 @@ label{display:flex;flex-direction:column;gap:5px;color:#334155;margin:11px 0;fon
 .portBanner strong{color:var(--navy2);display:block;font-size:15px}
 .portBanner span{font-size:13.5px;color:#475569}
 @media(max-width:720px){.hwRow{grid-template-columns:1fr}.plugLine{width:8px;height:36px}}
-
-
 
 /* ================= PACKET TRACER SERVER & HOMEROUTER-PT-AC UI ================= */
 #window.ptWin{width:min(1180px,95vw);height:min(840px,94vh);background:#f0f0f0;color:#111;border:1px solid #9ca3af;border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:12.5px}
@@ -472,5 +464,5 @@ label{display:flex;flex-direction:column;gap:5px;color:#334155;margin:11px 0;fon
 .prtSheet header span{color:#64748b;font-family:Mono,monospace;font-size:11px}
 .prtSheet pre{margin:0;white-space:pre-wrap;font-family:Mono,monospace;font-size:12px;color:#1e293b;line-height:1.5}
 .ic-prt{background:linear-gradient(135deg,#0f766e,#14b8a6)!important;color:#fff!important}
-#siteBtn{background:#1e3a8a;color:#fff;border:1px solid #3b82f6}
-#siteBtn:hover{background:#1d4ed8}
+
+@media(max-width:520px){#hud footer{padding:5px;gap:5px;left:8px}#hud footer span{font-size:12px;padding:0;gap:4px}#mapBtn{padding:4px}}

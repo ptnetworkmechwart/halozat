@@ -1,29 +1,16 @@
-#menu{width:auto;display:flex;gap:10px;padding:0 12px;color:#ffffff;font-weight:600;background:#ffffff22}
-#menu:hover{background:#ffffff36}
 #overlay:has(.launcher){background:#0f172a5c;backdrop-filter:blur(3px)}
-#window.launcher{width:min(1060px,94vw);height:auto;max-height:91vh;background:#ffffff}
+#window.launcher{width:min(690px,94vw);height:auto;max-height:91vh;background:#ffffff}
 .launcher .top{background:var(--navy)}
 .hub{padding:22px 26px 16px;overflow:auto;min-height:0}
-.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.modes button{--c:#1b3a6b;border:1px solid #cbd5e1;text-align:left;border-radius:6px;position:relative;overflow:hidden;padding:20px 18px;background:#f8fafc;color:var(--ink)}
-.modes button:nth-child(2){--c:#b87914}
-.modes button:nth-child(3){--c:#15803d}
-.modes button:hover,.modes button.selected{border-color:var(--c);box-shadow:inset 0 -3px var(--c);background:#ffffff;color:var(--ink)}
-.modes small{color:var(--c);font-size:10.5px}
-.art{position:absolute;width:30%;height:auto;right:4%;top:50%;transform:translateY(-50%);color:var(--c);opacity:.16;stroke-width:1.6;fill:none}
-.modes h2{font-size:clamp(22px,2.2vw,31px);margin:12px 0 5px;color:var(--navy2)}
-.hub p,.hubfoot p{color:#475569;font-size:14.5px;line-height:1.45}
-.modeList{margin-top:18px}
+.hub p{color:#475569;font-size:14.5px;line-height:1.45}
+.modeList{text-align:left}
 .modeList button,.report{display:flex;width:100%;gap:16px;padding:13px 15px;align-items:center;border-bottom:1px solid var(--line);background:#ffffff;color:var(--ink)}
 .modeList button:first-child{border-top:1px solid var(--line)}
 .modeList button:hover{background:#f1f5f9}
 .modeList h2{font-size:21px;margin-bottom:3px;color:var(--navy2)}
 .modeList b,.report b{display:grid;place-items:center;min-width:40px;height:40px;background:#eef2f7;color:var(--navy);font:700 18px Cond;border:1px solid #cbd5e1;border-radius:50%}
 .modeList small{margin-left:auto;color:#475569;white-space:nowrap}
-.modeList .here,.sequence .active{color:var(--navy);font-weight:700}
-.hubfoot{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 26px;background:var(--soft)}
-.hubfoot p{flex:1;font-size:13.5px}
-.hubfoot button{font-size:14.5px;padding:9px 14px}
+.sequence .active{color:var(--navy);font-weight:700}
 .quick{width:100%;padding:9px 4px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);color:var(--ink);font-size:14.5px}
 .quick:hover{background:#e2e8f066;color:var(--navy)}
 .quick+h2{margin-top:20px}
@@ -35,7 +22,7 @@
 .play details{padding:11px 14px;border:1px solid var(--line)}
 .play summary{cursor:pointer;color:var(--navy)}
 .play pre{font:13.5px/1.55 var(--mono);color:#e5e7eb;user-select:text}
-.play .good,.modeList small.good{color:var(--green)}
+.play .good{color:var(--green)}
 .play .bad{color:#dc2626}
 .gridAddr{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 16px}
 .gridAddr label{display:block;margin:0}
@@ -44,24 +31,16 @@
 .play .row label{cursor:pointer;margin:0;display:flex;flex-direction:row;gap:8px;align-items:center}
 .sequence{display:flex;flex-wrap:wrap;gap:14px;font:13px var(--mono);padding:14px 0;border-block:1px solid var(--line);margin:16px 0;color:var(--muted)}
 #rows{margin:14px 0}
-@media(max-width:980px){.art{opacity:.12;width:26%}.modes button{padding:15px 12px}.hub{padding:16px}.hubfoot{padding:12px 16px}.hubfoot p{display:none}.hubfoot{justify-content:end}}
-@media(max-width:760px){.modes{gap:6px}.art,#menu span,.modes small{display:none}.modes button{padding:12px 8px}.modes h2{margin:0 0 4px;font-size:18px}.hub p{font-size:13px}.modeList button{padding:10px 6px;gap:9px}.modeList h2{font-size:17px}.modeList b{display:none}.gridAddr{grid-template-columns:1fr}.modeList small{letter-spacing:0;font-size:10px}.report{padding:12px}.hubfoot button{font-size:13px}}
-.modes button.lockedGroup{opacity:.68}
-.modeList button.locked{opacity:.52;cursor:not-allowed;background:#f1f5f9;border-color:#cbd5e1}
-.modeList button.locked:hover{transform:none;border-color:#cbd5e1;background:#f1f5f9}
-.modeList small.lockTag{color:#64748b;font-weight:700}
-.hubfoot{flex-wrap:wrap}
-.graphicMode{display:flex;align-items:center;flex-direction:row;gap:8px;margin:0 auto 0 0;font-size:14px;font-weight:600;color:var(--navy)}
-.graphicMode select{font:inherit;color:var(--navy);padding:7px 8px;background:#fff;border:1px solid #94a3b8;border-radius:5px;cursor:pointer}
+@media(max-width:760px){.hub{padding:16px}.hub p{font-size:13px}.modeList button{padding:10px 6px;gap:9px}.modeList h2{font-size:17px}.modeList b{display:none}.gridAddr{grid-template-columns:1fr}.modeList small{letter-spacing:0;font-size:10px}.report{padding:12px}}
+.graphicMode{display:flex;align-items:center;flex-direction:row;gap:8px;padding:8px 15px;flex-wrap:wrap;border:1px solid #d5deeb;background:#f4f7fb;border-radius:6px;margin:0;font-size:17px;font-weight:600;color:var(--navy)}
+.graphicMode select{margin-left:auto;width:auto;font-size:15px;color:var(--navy);padding:7px 8px;background:#fff;border:1px solid #94a3b8;border-radius:5px;cursor:pointer}
 .graphicMode small{font-size:10px;letter-spacing:0;color:#475569}
 .fastGraphics #overlay{backdrop-filter:none}
-@media(max-width:980px){.hubfoot{gap:7px}.hubfoot button{padding:8px}.graphicMode small{display:none}}
-
 /* The pause menu sits above the current room or rack, preserving the active cable. */
 #pauseGame{display:flex;align-items:center;width:auto;padding:0 10px;gap:4px;font:13px var(--mono)}
-#exitGame,#menuExit{font:24px/1 Arial,sans-serif}
-#exitGame:hover,#menuExit:hover{color:white;background:#ad3434}
-#gameMenu{width:min(410px,94vw);max-height:92dvh;border:0;border-radius:10px;padding:0;color:var(--ink);background:white;box-shadow:0 24px 70px #08163059}
+#menuExit{font:24px/1 Arial,sans-serif}
+#menuExit:hover{color:white;background:#ad3434}
+#gameMenu{width:min(430px,94vw);max-height:92dvh;border:0;border-radius:10px;padding:0;color:var(--ink);background:white;box-shadow:0 24px 70px #08163059}
 #gameMenu::backdrop{background:rgba(9,24,48,.66)}
 .gameBanner{display:flex;align-items:center;gap:15px;background:var(--navy);color:white;padding:16px 24px;border-bottom:3px solid #d59c37}
 .gameBrand{font:700 23px Cond,sans-serif;letter-spacing:1px}
@@ -81,5 +60,5 @@
 #menuStatus:not(:empty){margin-top:16px;line-height:1.4;color:#166534}
 #menuStatus.error{color:#b91c1c}
 @media(max-width:900px){#pauseGame span,header .location{display:none}#pauseGame{padding:0 6px}}
-@media(max-width:620px){header .brand .school,header time{display:none}#hud header{gap:5px}}
+@media(max-width:620px){header time{display:none}#hud header{gap:5px}}
 @media(max-height:460px){.gameBody,.gameBanner{padding:10px 18px}.gameActions button{min-height:38px;padding:8px 12px}#menuContext{margin:4px 0 12px}}

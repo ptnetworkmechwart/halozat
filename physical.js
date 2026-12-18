@@ -140,6 +140,8 @@ export function defaultPatch(s){
  Object.keys(s.devices).slice(0,3).forEach((id,i)=>s.cables.push({a:laptops[i]+':COM',b:id+':CON',type:'con'}))
 }
 export function migrate(s){
+ // Older saves can contain tripped breakers or devices left switched off.
+ delete s.power
  if(isSite2(s)&&s.sandbox?.pcs>14)s.sandbox.pcs=14
  if(s.walls){while(s.walls.length<16)s.walls.push(false);for(let id of [...extraClients,...floor2Clients,...schoolClients,...phones,...printers]){s.clients??={};s.clients[id]??={}}for(let d of Object.values(s.devices||{})){if(d.id?.startsWith('R')){d.ports['Se0/0/0']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''};d.ports['Se0/0/1']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''}}}return}
  s.done=false;s.autoMDIX??=true

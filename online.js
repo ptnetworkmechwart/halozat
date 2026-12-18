@@ -39,23 +39,10 @@ export function notifyChange(force=false){
 
 export function sessionEnding(){return leaving}
 
-export function info(esc){
- let saveButtons='<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="action" data-do="exportSave">💾 Haladás mentése saját eszközre (.json)</button><button class="action ghost" data-do="importSave">📂 Mentés betöltése fájlból</button></div>'
- if(!online){
-  let isWeb=location.protocol.startsWith('http')
-  let base=isWeb?'':'http://127.0.0.1:8787'
-  let coopHref=base+'/',teacherHref=base+'/tanar'
-  return `<h2>Kétszemélyes labor &amp; Saját mentés</h2>
-  <p>A közös laborban párosan (lobbinként legfeljebb 2 fő) dolgozhattok együtt élő szinkronizációval. A haladásodat bármikor elmentheted fájlba a saját eszközödre, majd később vagy egy másik gépen visszatöltheted.</p>
-  <p><a href="${coopHref}"${isWeb?' data-do="home"':' target="_blank" rel="noopener"'}>${isWeb?'Közös labor (Co-op) belépés →':'Helyi belépés ↗'}</a> &nbsp; · &nbsp; <a href="${teacherHref}"${isWeb?'':' target="_blank" rel="noopener"'}>Tanári nézet ${isWeb?'→':'↗'}</a></p>
-  ${saveButtons}`
- }
- let connBadge=wsOpen?(rttMs!==null?`● Élő kapcsolat · ${rttMs} ms`:'● Élő kapcsolat (WebSocket)'):httpOpen?'● Tartalék kapcsolat (HTTP)':'◌ Újracsatlakozás…'
- return `<h2>${esc(online.code)}${online.label?' · '+esc(online.label):''} &nbsp; · &nbsp; ${remote?'2':'1'} / 2</h2>
- <p><strong>${connBadge}</strong> &nbsp; · &nbsp; ${esc(online.name)} &nbsp; · &nbsp; ${remote?'Társad: '+esc(remote.name)+' ('+esc(remote.activity)+')':'A második hely szabad.'}</p>
- <p>Minden változtatás azonnal szinkronizálódik a társaddal, a mentés pedig a szerveren és helyben is eltárolható.</p>
- ${saveButtons}
- <div class="row" style="margin-top:10px"><button id="leaveLab" data-do="home">Vissza a főmenübe</button></div>`
+export function connectionInfo(){
+ if(!online)return ''
+ const status=wsOpen?(rttMs!==null?'Élő kapcsolat · '+rttMs+' ms':'Élő kapcsolat'):httpOpen?'Tartalék kapcsolat':'Újracsatlakozás…'
+ return status+(remote?' · Társad: '+remote.name:'')
 }
 
 export function connect(get,snapshot,position,activity,refresh,notify,peerView){
@@ -99,7 +86,6 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   }
   remote=nextPeer
   if(!remote)peerView(null)
-  if(changed)document.querySelector('.wkTabs .chosen[data-wk="tab/3"]')?.click()
  }
 
  function sendSyncNow(force=false){

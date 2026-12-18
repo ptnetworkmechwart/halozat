@@ -114,6 +114,11 @@ if(!process.env.SKIP_COOP){
   await post('teacher/lobby/create',{secret:teacher,code:'PROBA',label:'Teszt lobbi'})
   let a=await enter('A'),b=await enter('B')
   await enter('C',409)
+  for(const force of [false,true]){
+   const changed=await post('sync',{...a,force,state:createSlot('school')})
+   assert(changed.conflict)
+   assert.equal(changed.state.variant,'lab')
+  }
   await post('teacher',{secret:'0'},403)
   a.state.pc.ip='10.1.1.1';b.state.server.ip='10.1.1.5'
   await post('sync',a)

@@ -42,20 +42,25 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
 .soloBanner{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,#142f52,#1d497b);color:white;border-color:#142f52;margin-bottom:24px}
 .soloBanner small{color:#f4bd55}
 .soloBanner p{color:#dbe8f6;margin:6px 0 0;max-width:620px}
-.soloBtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:8px;background:#d59c37;color:#112540;font-weight:800;white-space:nowrap;transition:background .15s,transform .15s}
+.soloMaps{display:flex;flex-wrap:wrap;gap:10px;flex:auto}
+.soloBtn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:8px;background:#d59c37;color:#112540;font-weight:800;white-space:nowrap;transition:background .15s,transform .15s}
 .soloBtn:hover{background:#f4bd55;transform:translateY(-1px)}
 </style>
-<header><b>NET<span>SHIFT</span></b><nav class="navLinks"><a href="/single">Egyjátékos mód</a><a href="/tanar" id="link">Tanári nézet →</a></nav></header>
+<header><b>NET<span>SHIFT</span></b><nav class="navLinks"><a href="/#solo">Egyjátékos mód</a><a href="/tanar" id="link">Tanári nézet →</a></nav></header>
 <main>
  <div id="studentView">
   <h1 style="margin-bottom:20px">Főmenü</h1>
-  <section class="card soloBanner">
+  <section class="card soloBanner" id="solo">
    <div>
     <small>EGYJÁTÉKOS MÓD &nbsp; / &nbsp; SINGLE PLAYER</small>
-    <h1 style="margin-bottom:4px">Indítás egyedül</h1>
-    <p>Kis labor, Kis iskola és Két telephely pályák önállóan, azonnali indítással, böngészős automatikus mentéssel és fájlba mentéssel.</p>
+    <h2>Válassz pályát</h2>
+    <p>A játék automatikusan ment ezen a gépen.</p>
    </div>
-   <a class="soloBtn" id="soloBtn" href="/single">▶ Indítás egyedül (Single Player) →</a>
+   <div class="soloMaps">
+    <a class="soloBtn" href="/single?map=empty">Kis labor</a>
+    <a class="soloBtn" href="/single?map=school">Kis iskola</a>
+    <a class="soloBtn" href="/single?map=site2">Két telephely</a>
+   </div>
   </section>
   <div class="joinWrap">
   <form id="joinForm">

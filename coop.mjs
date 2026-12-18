@@ -114,6 +114,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let file=join(folder,code+'.json')
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
+  delete state.power
   let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
@@ -149,6 +150,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  }
 
  function commit(room,state){
+  need(state.variant===room.variant)
+  delete state.power
   room.state=state;room.history.set(++room.rev,state)
   if(room.history.size>60)room.history.delete(room.rev-60)
   room.dirtyDisk=true

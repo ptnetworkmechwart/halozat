@@ -2,17 +2,18 @@
 
 ## Gyorsindítás
 
-Nyisd meg a **NetShift.html** fájlt asztali Chrome-ban, WebGL 2 támogatással. Válassz a **Kis labor**, **Kis iskola** és **Két telephely** pályák közül. Az offline játékhoz a HTML-fájl elegendő. A mentés a böngésző profiljához és a megnyitott fájlhoz kötődhet. Frissítés előtt a mentésgombbal mentsd ki a haladást, majd szükség esetén töltsd vissza a fájlt az új példányban.
+Nyisd meg a **NetShift.html** fájlt asztali Chrome-ban, WebGL 2 támogatással. Válassz a **Kis labor**, **Kis iskola** és **Két telephely** pályák közül. Az offline játékhoz a HTML-fájl elegendő. A mentés a böngésző profiljához és a megnyitott fájlhoz kötődhet. Frissítés előtt az **Esc → Mentés fájlba** gombbal mentsd ki a haladást, majd szükség esetén töltsd vissza a fájlt az új példányban.
+
+A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi pályája indul el. Új pályát a főmenübe visszatérve választhatsz.
 
 | Billentyű | Funkció |
 | --- | --- |
 | WASD, egér | Mozgás és körülnézés |
 | E | Kijelölt eszköz használata, kábelvég csatlakoztatása vagy eszköz lerakása |
-| P, majd R | Építő és forgatás |
 | M | Topológia és kábelvizsgáló |
 | F | Munkalap |
 | T | Kézben tartott telefon |
-| Q | Kilépés a rackből a megfogott kábelvéggel. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
+| Q | Kilépés a rackből a megfogott kábelvéggel. Az egérrel azonnal körülnézhetsz. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
 | X | Kábel eltétele a teremben |
 | Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
 
@@ -20,7 +21,9 @@ Nyisd meg a **NetShift.html** fájlt asztali Chrome-ban, WebGL 2 támogatással.
 
 Nyomd meg az **Esc** billentyűt. A **Folytatás** gombbal vagy újabb Esc lenyomásával ugyanoda térsz vissza. A rackben megfogott kábelvég nálad marad. Közös játékban a társad közben tovább dolgozhat.
 
-A **Vissza a főmenübe** gomb és a játék fejlécében lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
+Az aktuális pálya neve az Esc menüben látszik. A **Grafika** listában választhatsz az automatikus, az iskolai gépre optimalizált és a részletes megjelenítés közül. A **Betöltés fájlból** csak az aktuális pálya mentését fogadja el. Közös laborban a betöltés a társad játékát is frissíti.
+
+A **Kilépés a főmenübe** gomb és az Esc menüben lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
 
 A böngészőlap bezárásakor a böngésző saját figyelmeztetése jelenhet meg. Ha külön fájlt szeretnél, maradj az oldalon, majd válaszd a mentést.
 
@@ -33,27 +36,13 @@ A böngészőlap bezárásakor a böngésző saját figyelmeztetése jelenhet me
 
 A PC-k alkalmazásai egy sorban, szűk kijelzőn két sorban jelennek meg. A tálcáról közvetlenül átválthatsz másik alkalmazásra. A rendszer csökkentett mozgás beállításával a legtöbb kísérő animáció kikapcsolható.
 
-Az építő kék előnézete szabad helyet jelez. Piros előnézetnél fordítsd el az eszközt az **R** gombbal, vagy keress másik helyet. PC esetén a széknek is kell hely. A WR1 **Portok** gombjával válthatsz a WAN-aljzat és a négy LAN-aljzat között.
+A WR1 **Portok** gombjával válthatsz a WAN-aljzat és a négy LAN-aljzat között.
 
-## Műszaki műhely
-
-A **V** billentyűvel vagy az alsó **Műhely** gombbal nyitható meg. A teremben mindkét Shift gyorsít, a szóköz ugrik. Az egyjátékos mentés a böngészőben marad, és a pozíciót is megőrzi. Az azonos böngészőprofilban használt korábbi mentést a játék betölti, ha az eredeti fájl helyén nyitod meg.
-
-### Kábelcsatornák
-
-1. Kösd be a két csatlakozót a teremben, illetve a rackben. Nyisd meg a **V → Kábelcsatornák** fület és válaszd ki a vezetéket. Az M alatti kábelvizsgálóban adott címke itt is megjelenik.
-2. Kattints az ① pontra, majd egyenként a kék csomópontokra egészen a ② pontig. Két emelet között a szaggatott felszállón haladhatsz át. Ha az első és az utolsó pont egybeesik, a közös pontra kattints.
-3. Válassz megfelelő hosszúságú kábelt, majd kattints az **Elvezetés** gombra. A mérés 40 cm szerelési tartalékot tartalmaz. A rövid vezeték állapota SHORT lesz. Ha áthelyezel egy berendezést, szükség lehet az útvonal újratervezésére.
-4. Vezess át egy másik kábelt ugyanazon a szakaszon. A **Közös szakaszok kötegelése** gomb a kijelölt vezeték összes közös szakaszára rögzítőket tesz. A kötegelők a 3D teremben is láthatók. Szakaszonként nyolc vezeték fér el.
-5. A **Kiemelés** visszaállítja a szabad kábelezést. A fizikai kihúzáshoz a portot használd.
-
-### Áramellátás
-
-A **V → Áramellátás** oldalon minden készülékhez kiválaszthatod az áramkört, kihúzhatod a tápkábelét vagy lekapcsolhatod a készüléket. A QF01 és QF02 megszakítók a kis laborban egyenként 2300 W, az iskolában és a két telephelyes pályán 3600 W felett oldanak le. Előbb csökkentsd a terhelést, utána kapcsold vissza az áramkört. A leálló switchen a linkek is megszakadnak. Két tartalék routert érdemes külön áramkörre tenni.
+## Hálózati gyakorlatok
 
 ### STP és EtherChannel
 
-Két switchen kösd össze a Gi0/1 és Gi0/2 portokat, majd csatlakoztasd a laptopokat konzolkábellel. A **V → Hálózati állapot** felületen és a konzolon is megfigyelheted az eredményt. Két független párhuzamos linken az egyik port BLK lesz. Az alábbi példa az SW1 konzoljára való.
+Két switchen kösd össze a Gi0/1 és Gi0/2 portokat, majd csatlakoztasd a laptopokat konzolkábellel. A konzolon megfigyelheted az eredményt. Két független párhuzamos linken az egyik port BLK lesz. Az alábbi példa az SW1 konzoljára való.
 
     enable
     configure terminal
@@ -77,7 +66,7 @@ A PAgP-próbához mindkét oldalon lépj vissza az interfésztartományba, tör�
 
 ### HSRP és DHCP-relé
 
-A P menüben válassz két routert. Egy switchen hozz létre VLAN 10-et, a routerekhez vezető portokat állítsd trunk módba, a PC portját access VLAN 10-be. Az R1-en add ki a következő parancsokat.
+A rack **Eszközök** menüjében szerelj be egy második routert. Egy switchen hozz létre VLAN 10-et, a routerekhez vezető portokat állítsd trunk módba, a PC portját access VLAN 10-be. Az R1-en add ki a következő parancsokat.
 
     enable
     configure terminal
@@ -92,7 +81,7 @@ A P menüben válassz két routert. Egy switchen hozz létre VLAN 10-et, a route
     end
     show standby brief
 
-Az R2-n a saját IP-cím legyen 10.1.1.2 és a prioritás 90. A közös virtuális cím maradjon 10.1.1.254. A PC címe lehet 10.1.1.3/24 ezzel az átjáróval. Kapcsold le az R1-et, majd kapcsold vissza. A **preempt** hatását az aktív szerep visszavételén látod. Fizikai interfészes próbához az alinterfész és az encapsulation sorokat hagyd ki, a két switchportot állítsd access VLAN 10-be.
+Az R2-n a saját IP-cím legyen 10.1.1.2 és a prioritás 90. A közös virtuális cím maradjon 10.1.1.254. A PC címe lehet 10.1.1.3/24 ezzel az átjáróval. Húzd ki az R1 hálózati kábelét, majd csatlakoztasd újra. A **preempt** hatását az aktív szerep visszavételén látod. Fizikai interfészes próbához az alinterfész és az encapsulation sorokat hagyd ki, a két switchportot állítsd access VLAN 10-be.
 
 Az **ip helper-address 10.2.1.2** az alinterfészen is működik, ha ez az SRV-01 címe, a szerver mindkét irányban elérhető és van DHCP-készlete a 10.1.1.0/24 hálózathoz. A készlet átjárójának a virtuális címet add meg. Valódi tartalék útvonalhoz mindkét routeren állítsd be a szerver elérését és a relét, majd tesztelj a PC-n az **ipconfig /renew** paranccsal.
 
@@ -104,7 +93,7 @@ A közös laborhoz a forráscsomag és Node.js is kell. A kibontott **NetShift-f
 - Két géphez az `npm run coop -- --lan` paranccsal indítsd a szervert. A második gépen a terminálban kiírt helyi hálózati címet nyisd meg. Az indítóablak maradjon nyitva. Leállításhoz nyomj Ctrl+C-t.
 - A [tanári oldalon](http://127.0.0.1:8787/tanar) az indításkor megjelenő külön kulcs szükséges. A megfigyelő nem foglal játékoshelyet. Látszik a név, az aktuális nézet, a bekötések és a konzolparancsok. A legutóbbi 100 esemény szobánként a szerver memóriájában marad az újraindításig. Valódi jelszót ne írj be.
 - A labor a szerver .netshift-rooms mappájába ment, az offline játéktól függetlenül. Ugyanazzal a kóddal folytatható. A két játékos különböző mezőkön végzett módosításai összeolvadnak. Ütközéskor a szerver korábban elfogadott állapota marad meg, és a játék figyelmeztet.
-- Kilépéshez használd a **V → Közös labor → Mentés és kilépés** gombot. Bezárt ablak után a hely 45 másodperc múlva szabadul fel. Az oldal helyi HTTP-t és szobakódot használ. Csak megbízható helyi hálózaton használd, nyilvános internetre ne tedd ki.
+- Kilépéshez használd a **Esc → Kilépés a főmenübe → Mentés és kilépés** gombot. Bezárt ablak után a hely 45 másodperc múlva szabadul fel. Az oldal helyi HTTP-t és szobakódot használ. Csak megbízható helyi hálózaton használd, nyilvános internetre ne tedd ki.
 
 A mozgás és a nézés iránya külön adatfolyamon frissül. A másik játékos mozgását rövid puffer simítja. Frissítéskor mindkét játékos lépjen ki, a gép gazdája indítsa újra a szervert, majd mindketten lépjetek be újra az eredeti szobakóddal.
 
