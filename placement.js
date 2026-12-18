@@ -1,6 +1,7 @@
 // Oriented rectangles in the XZ plane, using the same +Y rotation as Three.
 export function footprint(kind,x,z,a=0){
  const box=(w,d,u=0,v=0)=>({x:x+u*Math.cos(a)+v*Math.sin(a),z:z-u*Math.sin(a)+v*Math.cos(a),a,w,d})
+ if(kind==='strip')return [box(1.02,.24)]
  if(kind==='pc')return [box(2.18,1),box(.82,.88,-.298,1.02)]
  if(kind==='srv')return [box(.94,.58)]
  if(kind==='wr')return [box(.74,.48)]

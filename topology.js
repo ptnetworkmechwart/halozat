@@ -1,6 +1,6 @@
 import {installed,runStatus} from './wall.js'
 import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
-import {powered,supplied,plugged,present,isSchool,isSite2,isPrinter} from './physical.js'
+import {powered,supplied,plugged,connectedSupply,stripOutage,present,isSchool,isSite2,isPrinter} from './physical.js'
 import {allClients,phones,printers,allEndpoints,wallOutlets,outletInfo,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
 import {network,rackSlots,serverConf,wirelessConf,wirelessPos,cabinetState,wifiConnected,diagnostics,linkReady,printerConf} from './sim.js'
 
@@ -619,7 +619,7 @@ export function drawTopology(canvas,s,net=network(s)){
 
   // Subtitle (IP / VLAN / SSID / Room)
   const off=!supplied(s,id),starting=!!s.live?.boot[id]
-  let sub=off?(n.kind==='phone'?'Lemerült':plugged(s,id)?'Biztosíték leoldott':'Nincs tápellátás'):starting?'Indítás…':deviceSub(s,id)
+  let sub=off?(n.kind==='phone'?'Lemerült':plugged(s,id)?connectedSupply(s,id)?'Biztosíték leoldott':stripOutage(s,id):'Nincs tápellátás'):starting?'Indítás…':deviceSub(s,id)
   g.fillStyle=off?'#a43624':starting?'#935800':'#475569'
   g.font='600 11px ui-monospace, SFMono-Regular, monospace'
   let maxCh=Math.max(10,Math.floor((n.w-20)/6.7))

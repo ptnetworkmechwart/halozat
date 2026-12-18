@@ -1,7 +1,7 @@
 import {labNow} from './labClock.js'
 // Coarse, serializable deadlines. Nothing here runs on the render loop.
 // The lab opens with its existing links settled. A changed link starts afresh.
-import {plugged,supplied,loads,circuitName,phones,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
+import {isStrip,connectedSupply,circuit,plugged,supplied,loads,circuitName,phones,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
 import {resolveEffCables,network,makeDevice,dhcpDetail,wifiNetworks,wirelessConf,recoverStartup} from './sim.js'
 import {frame} from './traffic.js'
 import {advanceRouting} from './routing.js'
@@ -191,7 +191,7 @@ function updatePower(s,now){
  for(const id of Object.keys(p.sockets))if(!list.includes(id))delete p.sockets[id]
  const active={}
  for(const id of phones){
-  const charging=plugged(s,id)&&!p.breaker[1]
+  const charging=connectedSupply(s,id)&&!p.breaker[circuit(s,id)]
   if(!!p.battery[id]?.charging!==charging){
    const level=battery(s,id,now)
    p.battery[id]={at:now,level,charging}
@@ -199,7 +199,7 @@ function updatePower(s,now){
   if(!list.includes(id)&&present(s,id))list.push(id)
  }
  for(const id of list){
-  if(!supplied(s,id,now))continue
+  if(isStrip(id)||!supplied(s,id,now))continue
   active[id]=true
   if(prev&&!prev[id]){
    if(isPhone(id)){

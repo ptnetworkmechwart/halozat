@@ -1,5 +1,5 @@
 import {labNow} from './labClock.js'
-import {loads,circuitName,circuit,plugged,powered,supplied,isSite2,watts,dev} from './physical.js'
+import {connectedSupply,stripOutage,loads,circuitName,circuit,plugged,powered,supplied,isSite2,watts,dev} from './physical.js'
 
 const labels={NEG:'Egyeztetés',LIS:'Listening',LRN:'Learning',BLK:'Blocking',DISC:'Discarding',FWD:'Forwarding',ERR:'Err-disabled',DOWN:'Nincs link',LACP:'LACP',PAgP:'PAgP'}
 const stamp=t=>new Date(t).toLocaleTimeString('hu-HU',{hour12:false})
@@ -43,7 +43,7 @@ export function monitor(s,root,esc){
   if(energy){
    const {load,cap,list}=energy
    if(filter&&list.includes(filter)){
-    const state=!plugged(s,filter)?'Kihúzva':!supplied(s,filter)?'Biztosíték leoldott':powered(s,filter)?'Üzemel':'Rendszerindítás'
+    const state=!plugged(s,filter)?'Kihúzva':!connectedSupply(s,filter)?stripOutage(s,filter):!supplied(s,filter)?'Biztosíték leoldott':powered(s,filter)?'Üzemel':'Rendszerindítás'
     summary=`<article><div><b>${esc(filter)} · ${circuitName(circuit(s,filter))}</b><span>${state} · ${supplied(s,filter)?watts(filter):0} W</span></div></article>`
    }else if(!filter)summary=[1,2,...(isSite2(s)?[3]:[])].map(c=>{
     const cut=s.power.breaker[c]

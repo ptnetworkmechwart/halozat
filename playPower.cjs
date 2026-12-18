@@ -3,9 +3,9 @@ const assert=require('node:assert/strict'),fs=require('fs'),url=page.url()
 const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
  name:'power-check',
  setup(b){
- b.onLoad({filter:/outlets3d\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {add,sync,hit}', 'return {add,sync,hit,units}')}))
+ b.onLoad({filter:/outlets3d\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {add,rack,sync,hit,', 'return {units,targets,sources,motion,add,rack,sync,hit,')}))
  b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
- window.sceneTest={position,restore,stations,available,target,check(){
+ window.sceneTest={position,restore,stations,available,target,outlets,placementPoint:()=>ghostPos,check(){
   const initial=position(),miss=[]
   for(const u of outlets.units.filter(u=>u.shown)){
    let found=false
@@ -17,7 +17,7 @@ const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['ap
     restore({x,z,y,yaw,pitch:0})
     if(Math.hypot(pos.x-x,pos.z-z)>.001)continue
     const eye=new V(x,y+1.57,z)
-    found=outlets.hit(eye,u.pos.clone().sub(eye).normalize(),region)?.id===u.id
+    const hit=outlets.hit(eye,u.pos.clone().sub(eye).normalize(),region);found=hit?.id===u.id&&hit.power==='socket'
    }
    if(!found)miss.push([u.id,u.pos.toArray()])
   }
@@ -38,46 +38,113 @@ async function look(x,z,yaw,pitch,id){
  await page.waitForSelector('.mark:visible[data-target="'+id+'"]',{timeout:4400})
  await page.waitForTimeout(300)
 }
+async function aim(id,kind='socket'){
+ const p=await page.evaluate(([id,kind])=>{
+  const t=sceneTest
+  const obj=kind==='device'?t.stations.find(s=>s.id===id):kind==='socket'?t.outlets.targets.get(id):t.outlets.sources.get(id)
+  const pt=kind==='device'?obj:obj.pos,y=obj.room===3?4.1:0
+  for(const d of [1.2,1.08,.88,.68,1.31])for(let i=0;i<32;i++){
+   const yaw=i*Math.PI/16,x=pt.x+Math.sin(yaw)*d,z=pt.z+Math.cos(yaw)*d
+   const pitch=Math.atan2(pt.y-1.57-y,d)
+   t.restore({x,z,y,yaw,pitch})
+   if(Math.hypot(t.position().x-x,t.position().z-z)<.001)return t.position()
+  }
+  throw Error('Unreachable '+id)
+ },[id,kind])
+ await page.waitForTimeout(300)
+ const q=await page.evaluate(()=>sceneTest.target())
+ if(q?.id!==id||kind!=='device'&&q?.power!==kind)console.log('aim failed',id,p,q)
+ assert.equal(q?.id,id)
+ if(kind!=='device')assert.equal(q.power,kind)
+}
+const hand=()=>page.evaluate(()=>sceneTest.outlets.motion.held)
 await page.reload();await click('[data-do=level][data-n=empty]')
 assert.deepEqual((await saveState()).power.sockets,{})
 assert.deepEqual(await page.evaluate(()=>sceneTest.check()),[])
 await look(-2.29,-3.84,-.25,-.48,'PC2')
 await shot('power-off')
-assert(await page.evaluate(()=>sceneTest.target()?.power))
+await key('g')
+assert.equal(await hand(),null)
+assert.equal(await page.evaluate(()=>sceneTest.target()?.power),'socket')
 await key('e')
+assert(!(await saveState()).power.sockets.PC2)
+await look(-.72,-3.55,.41,-.22,'PC2');await key('g')
+assert.equal(await hand(),'PC2')
+assert(!(await saveState()).power.sockets.PC2)
+await key('e')
+assert(!(await saveState()).power.sockets.PC2)
+await page.waitForTimeout(530);await shot('cord-held')
+const len=await page.evaluate(()=>sceneTest.outlets.length)
+await look(-2.29,-3.84,-.25,-.48,'PC2')
+assert(Math.abs(len-await page.evaluate(()=>sceneTest.outlets.length))>.02)
+await shot('cord-ready');await key('e')
 let s=await saveState()
 assert(s.power.sockets.PC2&&s.live.boot.PC2)
-await page.waitForTimeout(420)
-await shot('power-in')
+await page.waitForTimeout(550);await shot('power-in')
+await key('e');assert.equal(await hand(),'PC2')
+await key('q');assert(!(await saveState()).power.sockets.PC2)
+console.log('PASS isolated pickup, moving cable, physical insertion, disconnection and Q')
 await look(1.99,3.12,0,0,'rack')
+await key('e');await click('[data-mains=R1]')
+assert.equal(await hand(),'R1')
+assert(!(await saveState()).power.sockets.R1)
+await page.waitForTimeout(450);await shot('rack-grip')
+await aim('R1');await shot('rack-outlets');await key('e')
+assert((await saveState()).live.boot.R1)
+console.log('PASS rack device to 3D outlet')
+await look(-.86,4.23,0,-.55,'box0');await key('e')
+await click('[data-do=strip]')
+await page.evaluate(()=>sceneTest.restore({x:-2.06,y:0,z:-1.64,yaw:0,pitch:-.92}))
+await page.waitForTimeout(420)
+assert(await page.evaluate(()=>sceneTest.placementPoint()))
 await key('e')
-await click('[data-mains=R1]')
-await click('[data-mains=SW1]')
-await shot('power-rack')
-await key('q')
+assert((await saveState()).power.strips.EXT1)
+await aim('EXT1','strip');await key('g')
+assert.equal(await hand(),'EXT1')
+await page.waitForTimeout(460);await shot('strip-lead')
+await aim('EXT1.3');await key('e');assert.equal(await hand(),'EXT1')
+await look(-2.29,-3.84,-.25,-.48,'PC2');await key('e')
+assert.equal((await saveState()).power.sockets.EXT1,'PC2')
+for(const [id,n] of [['PC2',1],['PC',2]]){
+ await aim(id,'device');await key('g')
+ assert.equal(await hand(),id)
+ if(n===2){await aim('EXT1.1');await key('e');assert.equal(await hand(),id)}
+ await aim('EXT1.'+n);await shot('strip-aim');await key('e')
+ assert((await saveState()).live.boot[id])
+}
+await page.waitForTimeout(500);await shot('strip-on')
+await key('r')
 s=await saveState()
-assert(s.live.boot.R1&&s.live.boot.SW1&&!s.live.boot.SW2)
-await look(-.72,-3.55,.41,-.22,'PC2')
-await key('e')
-await page.waitForSelector('.winScreen',{timeout:18000})
-await key('Escape')
-await key('g')
-s=await saveState()
-assert(!s.power.sockets.PC2&&!s.live.boot.PC2)
-await key('g')
-assert((await saveState()).live.boot.PC2)
+assert(!s.live.boot.PC&&!s.live.boot.PC2&&!s.power.strips.EXT1.on&&s.live.boot.R1)
+await key('r');assert((await saveState()).live.boot.PC2)
 await page.reload();await click('[data-do=level][data-n=empty]')
 s=await saveState()
-assert(s.power.sockets.SW1&&s.power.sockets.PC2&&!s.power.sockets.SW2)
-await look(1.99,3.12,0,0,'rack')
-await key('e');await click('[data-mains=SW1]');await key('q')
+assert.equal(s.power.sockets.PC,'EXT1.2')
+await look(-2.29,-3.84,-.25,-.48,'PC2');await key('e')
 s=await saveState()
-assert(!s.power.sockets.SW1&&!s.live.boot.SW1)
-console.log('PASS 3D socket, PC startup and cutoff, individual rack sockets, save and reload')
-
+assert(!s.power.sockets.EXT1&&!s.live.feed.PC2&&!s.live.feed.PC)
+await key('q')
+await aim('EXT1','strip');await key('x')
+assert((await saveState()).power.strips.EXT1)
+for(const keyName of ['EXT1.1','EXT1.2']){
+ await aim(keyName);await key('e');await key('q')
+}
+await aim('EXT1','strip');await key('x')
+assert(!(await saveState()).power.strips.EXT1)
+await aim('PC2','device');await key('g')
+await page.waitForTimeout(420)
+assert.equal(await hand(),'PC2')
+await page.evaluate(()=>sceneTest.restore({x:4,y:0,z:-2.3,yaw:0,pitch:0}))
+await page.waitForFunction(()=>!sceneTest.outlets.motion.held,null,{timeout:3500})
+assert(!(await saveState()).power.sockets.PC2)
+console.log('PASS strip packing and cable length limit')
+console.log('PASS strip placement, occupied socket, no chaining, simultaneous outage, switch and reload')
+await look(3.43,4.65,-Math.PI/2,-.11,'cabinet')
+await key('e');await click('[data-cab="charge"][data-id="PH1"]')
+assert.equal(await hand(),'PH1')
+await aim('PH1');await key('e')
 await look(3.43,4.65,-Math.PI/2,-.11,'cabinet')
 await key('e')
-await click('[data-cab="charge"][data-id="PH1"]')
 await page.waitForFunction(()=>parseInt(document.querySelector('[data-charge="PH1"]').innerText)>1,null,{timeout:3500})
 await click('[data-cab="takePh"][data-id="PH1"]')
 await key('t')

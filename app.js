@@ -5,7 +5,7 @@ import {setupLab,timedCommand,interrupt} from './liveUI.js'
 import {advance,bootText} from './live.js'
 import {clearLease} from './leases.js'
 import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
-import {initPower,plugged,supplied,mainsDevice,circuit,battery,chargePhone,outletInfo} from './physical.js'
+import {occupant,destination,isStrip,stripOf,powerName,cordLength,localCircuit,validPower,initPower,plugged,supplied,mainsDevice,circuit,battery,chargePhone,outletInfo} from './physical.js'
 import {installed,betaWall,runKey,isRiser,runStatus} from './wall.js'
 import {installation} from './wallUI.js'
 import {accessPoints,rackLabel} from './physical.js'
@@ -137,6 +137,7 @@ async function importProgress(file){
  imported.kind='sandbox'
  releaseSheets(imported)
  prepareLab(imported)
+ if(!validPower(imported))return 'Hibás vagy többszörösen foglalt konnektor a mentésben.'
  sandboxConf(imported)
  const ends=imported.cables.flatMap(w=>[w.a,w.b])
  if(!ends.every(k=>typeof k==='string'&&/^[\w]+:[\w/]+$/.test(k))||new Set(ends).size!==ends.length)return 'A mentési fájl hibás kábelezési adatokat tartalmaz.'
@@ -221,25 +222,63 @@ function heldPhone(){
 function syncPhoneHand(){
  room?.setCarryPhone(heldPhone())
 }
-function powerAction(id,reset=false){
- changePlug(s,id,reset,(on,msg)=>{
-  record(msg)
-  clickSound(on?'in':'out')
-  refresh()
-  updateServerAudio()
-  toast(msg)
- })
+function takePower(id){
+ if(carry||placing||inHand(s,playerName))return toast('Előbb tedd le a kézben lévő tárgyat.')
+ if(plugged(s,id))return toast('A dugó a konnektorban van · '+outletName(destination(s,id))+' · Ott húzd ki az E gombbal.')
+ if(mode==='cable'){cable.dispose();cable=null;close(true)}
+ if(mode==='cabinet')close(true)
+ if(!room?.outlets.has(id))return toast('Az eszköz már nincs itt.')
+ carry={type:'mains',source:id}
+ syncCarry();clickSound('pick')
+}
+function outletName(key){
+ const strip=stripOf(key)
+ return strip?powerName(strip)+' / '+key.split('.')[1]:powerName(key)+' · 230 V'
+}
+function powerAction(id,reset=false,target){
+ const err=changePlug(s,id,reset,(on,msg)=>{
+  if(!reset){
+   carry=on?null:{type:'mains',source:id}
+   syncCarry()
+  }
+  record(msg);clickSound(on?'in':'out');refresh();updateServerAudio();toast(msg)
+ },target)
+ if(err)toast(err)
+}
+function usePower(q){
+ const key=q.id,owner=occupant(s,key),src=carry?.source
+ if(src){
+  if(q.power!=='socket')return toast('Célozz egy szabad 230 V-os aljzatra!')
+  if(owner)return toast('Foglalt aljzat · '+powerName(owner))
+  const error=room.outlets.canReach(src,key)
+  if(error)return toast(error)
+  return powerAction(src,false,key)
+ }
+ if(q.power==='socket'){
+  if(owner)return powerAction(owner)
+  if(!q.strip&&s.power.breaker[localCircuit(s,key)])return powerAction(key,true)
+  return toast('Szabad aljzat · Vedd fel a tápkábelt az eszköznél a G gombbal!')
+ }
+ if(q.power==='strip'&&plugged(s,key))return switchStrip(key)
+ takePower(key)
+}
+function switchStrip(id){
+ const strip=s.power.strips[id]
+ strip.on=!strip.on
+ const msg=powerName(id)+(strip.on?' · Bekapcsolva':' · Kikapcsolva')
+ record(msg);refresh();clickSound(strip.on?'in':'out');toast(msg)
+}
+function packStrip(id){
+ if(plugged(s,id)||[1,2,3,4].some(i=>occupant(s,id+'.'+i)))return toast('Előbb húzd ki az elosztó összes kábelét!')
+ delete s.power.strips[id]
+ refresh();toast('Az elosztó visszakerült a kábeldobozba.')
 }
 function showDevicePower(id){
  if(!s.power?.sockets||!mainsDevice(id))return false
- if(!supplied(s,id)){
-  if(s.power.breaker[circuit(s,id)]&&plugged(s,id)){toast('Leoldott a biztosíték. G · '+powerHint(s,id));return true}
-  powerAction(id)
-  if(!supplied(s,id))return true
- }
+ if(!plugged(s,id)){takePower(id);return true}
+ if(!supplied(s,id)){toast(powerHint(s,id)+' · '+outletName(destination(s,id)));return true}
  if(!s.live?.boot[id])return false
- open('boot')
- realtime.showBoot(id)
+ open('boot');realtime.showBoot(id)
  return true
 }
 function openCabinet(){
@@ -257,7 +296,7 @@ function openCabinet(){
    btns=st==='cabinet'?`<button class="action" data-cab="placeDev" data-id="${id}">Kivétel és elhelyezés (3D)</button>`
     : `<button class="action ghost" data-cab="placeDev" data-id="${id}">Áthelyezés (3D)</button><button class="action ghost" data-cab="store" data-id="${id}">Visszatétel</button>`
   }
-  if(kind==='phone'&&st==='cabinet')btns=`<button class="action ghost" data-cab="charge" data-id="${id}">${plugged(s,id)?'Töltő kihúzása':'Töltő bedugása'} · <span data-charge="${id}"></span></button>`+btns
+  if(kind==='phone'&&st==='cabinet')btns=`<button class="action ghost" data-cab="charge" data-id="${id}">${plugged(s,id)?'Töltő csatlakoztatva':'Töltőkábel felvétele'} · <span data-charge="${id}"></span></button>`+btns
   return `<div class="srvRow"><div><strong>${title}</strong> <span class="cabPill ${st}">${statusTxt(st)}</span><small>${desc}</small></div><div class="row">${btns}</div></div>`
  }
  win.innerHTML=top('Szerverlabor  /  Eszközszekrény','box')+`<div class="dialog">
@@ -272,7 +311,7 @@ function openCabinet(){
  showCharge()
  win.querySelectorAll('[data-cab]').forEach(b=>b.onclick=()=>{
   let act=b.dataset.cab,id=b.dataset.id
-  if(act==='charge'){powerAction(id);openCabinet();return}
+  if(act==='charge'){takePower(id);return}
   if(act==='takePh'){
    if(!battery(s,id))return toast('Lemerült telefon · Dugd be a töltőt és várj néhány másodpercet!')
    if(plugged(s,id))chargePhone(s,id,false)
@@ -283,13 +322,13 @@ function openCabinet(){
   }else if(act==='usePh'){
    phoneWin(id)
   }else if(act==='placeDev'){
-   if(plugged(s,id))return toast('Áthelyezés előtt húzd ki a tápkábelt az eszköznél a G gombbal!')
+   if(plugged(s,id)||occupant(s,id))return toast('Áthelyezés előtt húzd ki a tápkábeleket a konnektorból!')
    const kind=id==='WR1'?'wr':id.toLowerCase()
    placing='move_'+kind;placeRot=wirelessPos(s)[id]?.ry||0
    close(true);room?.setPlaceGhost(kind,placeRot);syncPlaceBar()
    toast('Vidd a(z) '+id+' eszközt bármelyik szobába és kattints / nyomd meg az E-t a lerakáshoz!')
   }else if(act==='store'){
-   if(plugged(s,id))return toast('Előbb húzd ki a tápkábelt az eszköznél a G gombbal!')
+   if(plugged(s,id)||occupant(s,id))return toast('Előbb húzd ki a tápkábeleket a konnektorból!')
    cab[id]='cabinet'
    // Disconnect physical cables if returning wireless equipment to cabinet
    if(id==='WR1'||accessPoints.includes(id)){
@@ -315,7 +354,7 @@ function syncPlaceBar(){
  if(!bar)return
  if(!placing){bar.hidden=true;bar.innerHTML='';room?.setPlaceGhost('');return}
  bar.hidden=false
- let labels={pc:'PC munkaállomás',router:'Router',switch:'Switch',srv:'Szerver (SRV)',wr:'Wireless Router (WR1 · asztalra)',ap:'Access Point (fali tartóra)',move_wr:'WR1 Wireless Router (asztalra)',place_ph1:'TEL-01 (állványra)',place_ph2:'TEL-02 (állványra)'}
+ let labels={strip:'Négyes elosztó · 7 m',pc:'PC munkaállomás',router:'Router',switch:'Switch',srv:'Szerver (SRV)',wr:'Wireless Router (WR1 · asztalra)',ap:'Access Point (fali tartóra)',move_wr:'WR1 Wireless Router (asztalra)',place_ph1:'TEL-01 (állványra)',place_ph2:'TEL-02 (állványra)'}
  let isWall=placing.startsWith('move_ap')
  if(isWall)labels[placing]=placing.slice(5).toUpperCase()+' Access Point (fali tartóra)'
  bar.innerHTML=`<div><strong>3D Elhelyező mód · ${labels[placing]||placing}</strong><span>${isWall?'Nézz egy kihelyezett <b>AP TARTÓ</b> fali lap felé · <b>Bal klikk / E</b> Felszerelés · <b>Q</b> Vissza szekrénybe':'Mozgasd a kamerát · <b>Bal klikk / E</b> Lerakás · <b>R</b> Forgatás · <b>Q</b> Vissza szekrénybe'}</span></div>${isWall?'':'<button id="rotPlace">Forgatás (R)</button>'}<button id="exitPlace">Vissza (Q)</button>`
@@ -323,6 +362,9 @@ function syncPlaceBar(){
  $('exitPlace').onclick=()=>{dropHeld();lockLook()}
 }
 function dropHeld(){
+ if(carry?.type==='mains'){
+  carry=null;syncCarry();toast('A dugó visszakerült az eszközhöz.');return true
+ }
  if(putSheet(s,playerName)){refresh();toast('A lap visszakerült oda, ahonnan felvetted.');return true}
  if(placing){
   let map={move_wr:'WR1',place_ph1:'PH1',place_ph2:'PH2'}
@@ -356,6 +398,16 @@ function confirmPlace(){
  if(!gp){
   if(!placing.startsWith('move_ap'))toast('Foglalt vagy nem használható hely. Nézz szabad területre.')
   else toast('Az Access Pointot csak egy kihelyezett AP TARTÓ fali lapra lehet felszerelni! Nézz a fali tartó felé.')
+  return
+ }
+ if(placing==='strip'){
+  const strips=s.power.strips??={}
+  let n=1
+  while(strips['EXT'+n])n++
+  if(n>12)return toast('Mind a 12 elosztó használatban van.')
+  strips['EXT'+n]={...gp,on:true}
+  placing=null;syncPlaceBar();refresh();clickSound('in')
+  toast('Elosztó '+n+' · G a tápkábel felvételéhez, R a kapcsolóhoz.')
   return
  }
  let cab=cabinetState(s)
@@ -445,6 +497,13 @@ function syncCarry(){
  let bar=$('carryBar')
  if(!bar)return
  if(!carry){bar.hidden=true;bar.innerHTML='';return}
+ if(carry.type==='mains'){
+  const id=carry.source
+  bar.hidden=false;bar.style.setProperty('--wire','#f5a928')
+  bar.innerHTML=`<i class="dot"></i><div><strong>${esc(powerName(id))} · Tápkábel · <b id="cordLength"></b> / ${cordLength(id)} m</strong><span>Nézz egy szabad ${isStrip(id)?'fix konnektorra':'konnektorra vagy elosztóra'} · E bedugás</span></div><button id="dropCarry">Elengedés · Q</button>`
+  $('dropCarry').onclick=dropHeld
+  return
+ }
  let t=types[carry.type]
  bar.hidden=false
  bar.style.setProperty('--wire',t.color)
@@ -464,6 +523,7 @@ function openCableBox(){
   <button class="cablePick" style="--wire:${types.con.color}" data-do="pickCable" data-n="con"><div><b>Konzolkábel (Rollover)</b><small>RS-232 · 9600 8N1 · Laptop COM ↔ Switch / Router / SRV-01 CON</small></div><kbd>3</kbd></button>
   <button class="cablePick" style="--wire:${types.ser.color}" data-do="pickCable" data-n="ser"><div><b>Serial WAN kábel (DCE / DTE)</b><small>Piros soros WAN · Router Se0/0/0 ↔ Router Se0/0/0 vagy WAN-S1/S2 telephelyek között</small></div><kbd>4</kbd></button>
  </div>
+ <button class="action ghost stripPick" data-do="strip">+ Négyes elosztó · 7 m · Elhelyezés a padlón</button>
  <div class="row">${carry?'<button class="action ghost" data-do="dropCable">Kézben lévő kábel visszatétele</button>':''}<button class="action ghost" data-do="close">Bezárás · Esc</button></div></div>`
 }
 function clickSound(kind='in'){
@@ -795,7 +855,7 @@ function cabling(initialCarry=null,rackId=1){
  if(mode==='cable')return
  open('cable');overlay.hidden=true
  cable=cableUI(s,room,{
- power:powerAction,reboot:realtime.reboot,
+ takePower,power:powerAction,reboot:realtime.reboot,
  toast,click(kind){
  if(kind==='pick'){beep(540,.056,.12);return}
  clickSound(kind)
@@ -831,7 +891,7 @@ function use(expected){
   refresh();clickSound('in')
   return toast(bin?'A lapot kidobtad.':'A lap az asztalon van. E-vel újra felveheted.')
  }
- if(q.power&&!carry)return powerAction(q.id)
+ if(carry?.type==='mains'||q.power&&!carry)return usePower(q)
  if(!carry&&q.outlet&&!installed(s,q.outlet))return installWall(q.outlet)
  if(q.id.startsWith('bin'))return toast('Papírgyűjtő · A kinyomtatott lapot itt dobhatod ki.')
  if(!carry&&(isPrinter(q.id)||allClients.includes(q.id))&&sheetsAt(s,q.id).length)return readPaper(q.id)
@@ -858,6 +918,12 @@ function progress(arr){
 }
 const realtime=setupLab({online:!!online,get:()=>s,terms:()=>terms,playing:()=>playing,mode:()=>mode,launchLaptop,printerWin,desktop,phoneWin,serverWin,wirelessWin,win,save,toast,refresh,close})
 function hud(timed=false){
+ if(carry?.type==='mains'){
+  const id=carry.source
+  if(plugged(s,id)||(isStrip(id)?!s.power.strips?.[id]:isPhone(id)?s.cabinet[id]!=='cabinet':!present(s,id))){
+   carry=null;syncCarry();toast('A tápkábel már nem elérhető.')
+  }
+ }
  if(carry?.from){
   const k=carry.from,id=dev(k)==='PP'?allClients[Number(k.slice(3))-1]:dev(k)
   if(!present(s,id)||wire(s,k)){
@@ -910,7 +976,7 @@ function markers(){
  else if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · B áthelyezés')
  if(inHand(s,playerName))caption=q.id.startsWith('bin')?'Lap kidobása':allClients.includes(q.id)?'Lap az asztalra · '+names[q.id]:'Keress asztalt vagy papírgyűjtőt'
  else if(!carry&&sheetsAt(s,q.id).length)caption='Nyomtatott lap · '+q.name
- if(carry&&!isBox){
+ if(carry&&carry.type!=='mains'&&!isBox){
   if(isRiser(wallKey)&&!installed(s,wallKey))caption=wallKey+' · Előbb vésd ki a gerincet · Q a kábel letételéhez'
   else if(q.id.startsWith('rack'))caption=q.name+(carry.from?' · Bedugás ('+label(carry.from)+')':' · Kábel bedugása')
   else if((q.id.startsWith('WO:')||q.id==='RISER_FSZ'||q.id==='RISER_EM'||q.id==='ADMIN_F'||q.id==='ADMIN_E')&&carry.type!=='con')caption=q.name+' · Bedugás'
@@ -919,11 +985,19 @@ function markers(){
   else if(q.id==='SRV'&&carry.type!=='con')caption='SRV-01'+(wire(s,'SRV:LAN')?' · Bekötve':' · Bedugás (LAN)')
   else if(allClients.includes(q.id)&&carry.type!=='con')caption=q.name+' · LAN bekötés'
  }
- if(!carry&&!inHand(s,playerName)&&mainsDevice(q.id)&&!s.devices[q.id]&&s.power?.sockets){
-  if(q.power)caption=names[q.id]+' · 230 V · '+powerHint(s,q.id)
-  else if(!sheetsAt(s,q.id).length){
-   if(!plugged(s,q.id))caption=q.name+' · '+powerHint(s,q.id)
-   else caption=q.name+' · G '+powerHint(s,q.id)
+ if(!inHand(s,playerName)&&s.power?.sockets){
+  if(carry?.type==='mains'){
+   const src=carry.source,owner=occupant(s,q.id)
+   caption=q.power!=='socket'?'Keress szabad 230 V-os aljzatot':owner?'Foglalt · '+powerName(owner):
+    isStrip(src)&&q.strip?'Fix konnektor szükséges':room.outlets.canReach(src,q.id)||outletName(q.id)+' · Bedugás'
+  }else if(!carry&&q.power){
+   const key=q.id,taken=occupant(s,key)
+   if(q.power==='socket')caption=outletName(key)+(taken?' · '+powerName(taken)+' kihúzása':
+    !q.strip&&s.power.breaker[localCircuit(s,key)]?' · Biztosíték visszakapcsolása':' · Szabad')
+   else caption=powerName(key)+' · '+(q.power==='strip'&&plugged(s,key)?'Kapcsoló':'Tápkábel felvétele')
+   if(q.strip)caption+=' · R '+(s.power.strips[q.strip]?.on?'kikapcsolás':'bekapcsolás')+' · X elrakás'
+  }else if(!carry&&mainsDevice(q.id)&&!s.devices[q.id]&&!sheetsAt(s,q.id).length){
+   caption=q.name+' · '+powerHint(s,q.id)
   }
  }
  let ic=isBox?'box':q.id==='SRV'?'srv':'rack'
@@ -994,6 +1068,11 @@ function draw(t){
  lastRender=t
  let old=frame&&[frame.pos.x,frame.pos.z]
  frame=room.update(dt,t*.001,keys,wallJob)
+ if(carry?.type==='mains'){
+  const len=room.outlets.length,max=cordLength(carry.source),field=$('cordLength')
+  if(field&&field.textContent!==len.toFixed(1))field.textContent=len.toFixed(1)
+  if(len>max+.25){dropHeld();toast('Elfogyott a tápkábel · Használj elosztót!')}
+ }
  if(old&&Math.hypot(frame.pos.x-old[0],frame.pos.z-old[1])<1){step+=Math.hypot(frame.pos.x-old[0],frame.pos.z-old[1]);if(step>.82){beep(87,.145,.32);step=0}}
  if(t-lastAudioAt>100){lastAudioAt=t;updateServerAudio()}
  markers();radar(t)
@@ -1703,6 +1782,12 @@ win.onclick=e=>{
  if(op==='map5')openBoard()
  if(op==='tester')redrawTester()
  if(op==='monitor')monitor(s,win.querySelector('.boardWrap'),esc)
+ if(op==='strip'){
+  if(carry)return toast('Előbb tedd el a kábelt a Q gombbal!')
+  placing='strip';placeRot=0;close(true);room.setPlaceGhost('strip',0);syncPlaceBar()
+  toast('Nézz a padlóra · R forgatás · E lerakás')
+  return
+ }
  if(op==='pickCable'){
   carry={type:btn.dataset.n,from:''}
   close();syncCarry();beep(660,.06,.16)
@@ -1813,15 +1898,23 @@ window.addEventListener('keydown',e=>{
  }
  if(e.code==='KeyR'&&placing&&!placing.startsWith('move_ap')){placeRot=(placeRot+Math.PI/2)%(Math.PI*2);room?.setPlaceGhost(placing==='move_wr'?'wr':placing==='place_ph1'?'ph1':placing==='place_ph2'?'ph2':placing,placeRot);return}
  if(e.code==='KeyQ'){dropHeld();return}
- if(e.code==='KeyG'&&!placing&&!carry&&!inHand(s,playerName)){
+ if(!placing&&!carry&&!inHand(s,playerName)&&['KeyG','KeyR','KeyX'].includes(e.code)){
   const q=room?.target()
-  if(q&&mainsDevice(q.id)&&!s.devices[q.id])powerAction(q.id)
-  else toast('Nézz egy eszközre. A rackben a 230 V-os elosztót használd.')
-  return
+  if(q?.strip){
+   if(e.code==='KeyR')return switchStrip(q.strip)
+   if(e.code==='KeyX')return packStrip(q.strip)
+   return takePower(q.strip)
+  }
+  if(e.code==='KeyG'){
+   if(q?.power==='socket')return toast('A konnektort az E gombbal használhatod. A tápkábelt az eszköznél vedd fel!')
+   if(q&&(mainsDevice(q.id)||q.power==='lead'))return takePower(q.id)
+   return toast('Nézz egy eszközre. A rackben válaszd ki a tápkábelt.')
+  }
  }
  if(e.code==='KeyE')use()
- if(e.code==='KeyT'){let ph=heldPhone();if(ph)phoneWin(ph)}
+ if(e.code==='KeyT'&&carry?.type!=='mains'){let ph=heldPhone();if(ph)phoneWin(ph)}
  if(e.code==='Space'){e.preventDefault();room?.leap()}
+ if(e.code==='KeyX'&&carry?.type==='mains')return dropHeld()
  if(e.code==='KeyX'&&carry){carry=null;syncCarry();beep(320,.05,.12);toast('Kábel eltéve.')}
  if(e.code==='KeyM')openBoard()
  if(e.code==='KeyF')station()

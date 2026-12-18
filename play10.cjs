@@ -2,7 +2,9 @@
 const assert=require('node:assert/strict'),fs=require('fs'),url=page.url()
 const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
  name:'lab-ui-test',
- setup(b){b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
+ setup(b){
+ b.onLoad({filter:/outlets3d\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {add,rack,sync,hit,','return {targets,add,rack,sync,hit,')}))
+ b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
  const aimWall=buildWall.aim
  buildWall.aim=(key,r,room)=>{
   const aim=aimWall(key,r,room)
@@ -10,7 +12,7 @@ const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['ap
   window.targetInfo=aim
   return aim
  }
- window.testLab={probe:()=>({pos:position(),placeKind,ghostPos}),position,restore,stations,available,placement,animCables,liveTrail,hand,renderer,move,collide,deskPages,handPage,prtSheets}
+ window.testLab={target,outlets,probe:()=>({pos:position(),placeKind,ghostPos}),position,restore,stations,available,placement,animCables,liveTrail,hand,renderer,move,collide,deskPages,handPage,prtSheets}
  return {position,pose,`)}))}
 }]})
 const html=fs.readFileSync(require('node:url').fileURLToPath(url),'utf8').replace(/<script>[\s\S]*?<\/script>/,()=>'<script>'+outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>')
@@ -73,7 +75,7 @@ for(const id of ['rack3','rack4','rack10','rack11','rack5','rack2']){
  await key('q')
  assert.equal((await flush()).rackSlots[id.slice(4)].length,id==='rack2'?5:2)
 }
-await aim('PC20');await key('Escape')
+await aim('PC20');await key('q')
 await key('Escape');await page.selectOption('#graphicMode','fast');await click('#resumeGame')
 await key('m');await click('#enlarge')
 assert.equal(await page.locator('#boardCanvas').evaluate(c=>c.width),3600)
@@ -85,6 +87,16 @@ for(const [id,x,z,yaw] of [['AP3',12,-2.03,Math.PI],['AP4',21.32,1.88,-Math.PI/2
  await key('e')
  assert.equal((await flush()).cabinet[id],'placed')
  await page.waitForSelector('.mark:visible[data-target="'+id+'"]',{timeout:4400})
+ await key('e')
+ await page.evaluate(id=>{
+  const p=testLab.position(),q=testLab.outlets.targets.get(id).pos,dx=q.x-p.x,dz=q.z-p.z
+  testLab.restore({...p,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(q.y-p.y-1.57,Math.hypot(dx,dz))})
+ },id)
+ await page.waitForFunction(()=>testLab.target()?.power==='socket',null,{timeout:3500})
+ await key('e')
+ assert((await flush()).power.sockets[id],id+' cable')
+ await page.evaluate(({x,z,yaw})=>testLab.restore({x,z,yaw,y:0,pitch:.53}),{x,z,yaw})
+ await page.waitForFunction(id=>testLab.target()?.id===id&&!testLab.target().power,id,{timeout:3500})
  await key('e')
  await page.waitForSelector('#bootPhase',{timeout:3500})
  assert.equal(await page.inputValue('#apRange',{timeout:25000}),'10')

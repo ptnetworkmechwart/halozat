@@ -6,7 +6,7 @@ import {arpTable,macTable,counters,radioQuality,frame} from './traffic.js'
 import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
-import {powered,plugged} from './physical.js'
+import {powered,plugged,occupant} from './physical.js'
 import {present,rackNumbers,extraUpstairs,accessPoints} from './physical.js'
 import {same6,parse6,cfg6,run6,iface6,show6,ping6,info6,status6,web6} from './ipv6.js'
 import {clients,allClients,floor2Clients,phones,printers,allEndpoints,wallOutlets,adminForWall,wallForAdmin,isPhone,isPrinter,isSchool,isSite2,client,names,laptops,laptopFor,socket,other} from './physical.js'
@@ -172,7 +172,7 @@ export function addRackDevice(s,rackId,kind){
 export function removeRackDevice(s,rackId,id){
  if(id==='WR1'||id==='R1'||id==='SW1')return {ok:false,reason:'Az alapeszköz ('+id+') nem szerelhető ki.'}
  if(!s.kind&&id==='SW2'&&plan(s.index).dual)return {ok:false,reason:'Az SW2 szükséges ehhez a küldetéshez.'}
- if(plugged(s,id))return {ok:false,reason:'Kiszerelés előtt húzd ki a tápkábelt!'}
+ if(plugged(s,id)||occupant(s,id))return {ok:false,reason:'Kiszerelés előtt húzd ki a tápkábelt!'}
  let slots=rackSlots(s)[rackId]||[]
  let idx=slots.indexOf(id)
  if(idx<0)return {ok:false,reason:'Az eszköz nincs ebben a rackben.'}

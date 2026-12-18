@@ -107,14 +107,16 @@ try{
  console.log('PASS synchronized port deadlines and DHCP retries in both sessions')
  // The cables stay attached when one partner cuts power to a switch.
  const cut=await a.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state)
- delete cut.power.sockets.SW1
+ cut.power.strips={EXT1:{x:1,y:0,z:3,ry:0,room:0,on:false}}
+ cut.power.sockets.SW1='EXT1.1'
+ cut.power.sockets.EXT1='SW1'
  await a.keyboard.press('Escape')
  await load({...progressFile,state:cut})
  await b.waitForFunction(()=>{
   const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
-  return !s.power.sockets.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
+  return s.power.sockets.SW1==='EXT1.1'&&s.power.sockets.EXT1==='SW1'&&!s.power.strips.EXT1.on&&!s.live.feed.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
  },null,{timeout:4200})
- console.log('PASS synchronized power loss, persistent physical cable')
+ console.log('PASS synchronized power strip outage, persistent physical cable')
  // 8. Teacher sees live log & both players
  await t.getByText('Mentés betöltve',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})

@@ -370,3 +370,5 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
 #rackPower .starting b{color:#ffd175}
 #rackPower .trip b,#rackPower .trip{color:#ffa799}
 @media(max-width:850px),(max-height:600px){#rackPower{left:5px;width:94px;padding:3px}#rackPower i{width:25px;height:25px}#rackPower b{font-size:15px}#rackPower button{gap:4px;padding:3px}#rackPower .inserted i:after{left:7px;top:9px;width:5px;height:16px}#rackPower span{font-size:9px}}
+
+.stripPick{margin-top:12px;width:100%;min-height:40px;white-space:normal}

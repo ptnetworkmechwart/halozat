@@ -2,7 +2,7 @@
 
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát és a kilépést. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
-Új pályán a gépeket először áram alá kell helyezni. A 3D konnektornál az **E**, az eszközre nézve a **G** csatlakoztatja vagy húzza ki a dugót. A rackben minden routernek és switchnek külön aljzata van a bal oldali **230 V** elosztón. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
+Új pályán először vedd kézbe az eszköz tápkábelét a **G** gombbal. Vidd a dugót egy szabad 230 V-os aljzathoz, célozz rá, és nyomj **E**-t. A rackben a bal oldali **230 V** panelen választhatsz tápkábelt. A kábeldobozból négyes elosztót is kivehetsz. Ennek a vezetékét is vidd el egy fix aljzathoz. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
 
 Az **M → Hálózati napló** nézetben portonként követheted a kapcsolat felépülését, az adatforgalmat és a hibákat. A [mérési feladatok](LABOR.md#élő-hálózati-mérések) bemutatják, hogyan derítsd ki, miért késik az első ping, mikor kap címet a PC, és mi történik egy router kiesésekor.
 

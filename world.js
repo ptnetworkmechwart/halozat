@@ -277,12 +277,14 @@ let face=texture(1024,214,(g,w,h)=>{
  txt(g,'#ecffff','Cisco',894,123,36)
 })
 let barcode=texture(256,96,g=>{rect(g,'#e2e8f0',0,0,256,96);for(let i=12;i<244;i+=4)rect(g,'#1e293b',i,6,rand()*4,47);txt(g,'#0f172a','DEB • MECHWART',10,85,26,'monospace')})
+const outlets=outletScene(scene)
 const annexRacks=new Map(),annexStations=[]
 let hw,hw2,upstairsHw,activeHw,r2Group,marks=[],blocks=[],blinks=[]
 function obstacle(x,z,w,d,a=0){blocks.push({x,z,w,d,a})}
 let cableColors=[0x0878e8,0x1e9bbc,0xffb019,0x075ccb,0xe75012]
 function rack(x,z,a,id,active=false){
  let p=obj(scene,x,0,z,0,a);obstacle(x,z,.85,1.08,a)
+ outlets.rack(p,+id)
  shadow(p,0,.002,0,1.75,2.1)
  box(p,0,1.24,0,.824,2.39,.97,black)
  for(let s of [-1,1]){
@@ -403,7 +405,7 @@ light(scene,.67,2.85,-.14,0xfffdf8,2.0,5)
 light(scene,2.43,3.1,-3.9,0xfffbf2,3.4,7.5)
 light(scene,-2.6,3.1,-3.94,0xf5f9ff,3.4,7.5)
 const stations=[...annexStations],monitors=[],animCables=new Map(),anchors={},pcGroups=[]
-const outlets=outletScene(scene),powerLeds=[]
+const powerLeds=[]
 function monitor(id,lt=false){
  let tex=texture(768,440,()=>{})
  monitors.push({tex,id,lt,key:null})
@@ -445,7 +447,7 @@ function buildPC(i,x,y0,z,roomIdx,hasWall=false){
  box(g,.778,1.121,-.111,.303,.59,.489,dark)
  plane(g,.778,1.168,.135,.257,.346,vent)
  plane(g,.778,.924,.136,.214,.071,label(names[id],'#1b3a6b','#ffffff',3))
- outlets.add(id,g,-.78,.961,-.301,[[.715,.955,-.356],[.62,.858,-.427],[-.47,.85,-.423],[-.58,.85,-.224]],-.5,1)
+ outlets.add(id,g,-.78,.961,-.301,[[.715,.955,-.356],[.62,.858,-.427],[-.47,.85,-.423],[-.545,.853,-.17]],-.5,1,1,{desk:true})
  powerLeds.push([id,dynBox(g,.778,1.38,.139,.03,.01,.011,mint),mint])
  box(g,.767,1.32,-.369,.04,.032,.039,black)
  let dropX=x+.767,dropZ=z-.37
@@ -526,6 +528,7 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
  light(f2,4,3.2,3.5,0xfffbf2,2.8,9)
  // Upstairs Rack 02 (contains SW3 + EM 01-04 patch panel + vertical riser conduit to Rack 01!)
  r2Group=obj(scene,9.85,FL2,-1.2,0,-PI/2);r2Group.userData.mobile=new Map()
+ outlets.rack(r2Group,'upper')
  upstairsHw=hardware(r2Group,texture,noise,bloom)
  shadow(r2Group,0,.002,0,1.6,1.8)
  box(r2Group,0,1.24,0,.84,2.42,.98,black)
@@ -727,6 +730,7 @@ let site2Obstacle=(x,z,w,d)=>{site2Blocks.push({x,z,w,d})}
   plane(rb,0,1.53+j*.435,.558,.647,.16,vent)
   for(let i=0;i<3;i++)box(rb,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,0x172135)
  }
+ outlets.rack(rb,2)
  hw2=hardware(rb,texture,noise,bloom)
 
  // Burgundia furniture obstacles (LT-04, PRT-02, boxB)
@@ -1040,6 +1044,7 @@ const cabShelf={}
   dynBox(g,0,0,0,.11,.21,.014,0x1e293b)
   plane(g,0,0,.009,.098,.195,phoneScreenTex)
   cabShelf[id]=g
+  outlets.add(id,cab,px,.832,.29,[[px,1.53,.1],[px,1.485,.309],[px+.07,1.095,.338],[px+.07,.75,.344]],-.1,1,.92,{phone:true})
  }
  makeShelfPhone('PH1',-.18)
  makeShelfPhone('PH2',.18)
@@ -1306,7 +1311,11 @@ let placeKind='',placeRot=0,ghostPos=null,lastPlacedSig=''
 const ghostMat=new T.MeshStandardMaterial({color:0x2563eb,transparent:true,opacity:.48,depthWrite:false,roughness:.3})
 function makeMiniModel(kind,m=null){
  let g=new T.Group(),useM=c=>m||mat(c)
- if(kind==='pc'){
+ if(kind==='strip'){
+  dynBox(g,0,.055,0,.98,.11,.21,m)
+  for(let i=0;i<4;i++)cyl(g,-.155+i*.17,.12,0,.068,.018,m)
+  dynBox(g,-.33,.12,0,.11,.04,.12,m)
+ }else if(kind==='pc'){
   const part=(x,y,z,w,h,d,c)=>{
    let mesh=new T.Mesh(new T.BoxGeometry(w,h,d),useM(c));mesh.position.set(x,y,z);g.add(mesh)
   }
@@ -1366,7 +1375,7 @@ let physicalGroups=[...pcGroups,srvDesk].map((g,j)=>{
  let points=Object.entries(anchors[key]).map(([k,p])=>[k,g.worldToLocal(new V(...p))])
  return {g,id,st,original:{...st},pos:g.position.clone(),rot:g.rotation.y,points,key}
 })
-let furniture=[]
+let furniture=[],stripFootprints=[]
 const upstairsBlocks=[{x:9.85,z:-1.2,w:1.10,d:.88,rack2Only:false},{x:9.65,z:.45,w:.66,d:1.06,rack2Only:true},{x:9.4,z:2.2,w:.52,d:.78}]
 const stairZone={x:-3,z:5.12,w:6.48,d:1.99}
 function refreshFurniture(placed){
@@ -1393,6 +1402,7 @@ function placement(gx,gz){
  const fixed=room===3?upstairsBlocks.filter(o=>!o.rack2Only||!site2Mode):blocks
  if(room<0||parts.some(b=>inside(b,pos.x,pos.z,.26)||overlaps(b,stairZone)||
    fixed.some(o=>overlaps(o,b))||
+   stripFootprints.some(o=>Math.abs(o.y-floorY)<1&&overlaps(o,b))||
    furniture.some(o=>o.id!==placingId&&Math.abs(o.y-floorY)<1&&overlaps(o,b))||
    schoolMode&&schoolBlocks.some(o=>Math.abs(o.floor-floorY)<1&&overlaps(o,b))||
    site2Mode&&room===5&&site2Blocks.some(o=>overlaps(o,b))||
@@ -1633,6 +1643,8 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let firstSync=true,handLift=0,phoneLift=0
 let carryRef=null
 function setCarry(c){
+ outlets.grip(c?.type==='mains'?c.source:null)
+ if(c?.type==='mains')c=null
  if(c&&!carryRef)handLift=reduceMotion.matches?1:0
  carryRef=c
  eachRack(unit=>unit.hold(c))
@@ -1907,7 +1919,8 @@ function update(dt,time,keys,work){
    }
   }else{
    ghostGroup.visible=true
-   let gx=pos.x-Math.sin(yaw)*2.8,gz=pos.z-Math.cos(yaw)*2.8
+   const reach=placeKind==='strip'?T.MathUtils.clamp(1.48/Math.tan(Math.max(.4,-pitch)),.65,2.4):2.8
+   let gx=pos.x-Math.sin(yaw)*reach,gz=pos.z-Math.cos(yaw)*reach
    ghostPos=placement(gx,gz)
    ghostMat.color.set(ghostPos?0x2563eb:0xe23e39)
    ghostGroup.position.set(gx,ghostPos?.y??floorY,gz)
@@ -1929,6 +1942,7 @@ function update(dt,time,keys,work){
   phoneHand.rotation.z=.08-Math.cos(walk/2)*.025*sway
  }
  updateTrail()
+ outlets.tick(dt,time,camera,walk,sway)
  // Animate floor cables unrolling + data packet pulses traveling along active floor cables
  for(let [key,c] of animCables){
   if(!c.target&&(c.progress<=0||reduceMotion.matches)){
@@ -2006,7 +2020,7 @@ function available(st){
 function target(){
  let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
  let f=Math.cos(pitch),dir={x:-Math.sin(yaw)*f,y:Math.sin(pitch),z:-Math.cos(yaw)*f}
- let q=outlets.hit(camera.position,dir,roomIdx)||selectTarget(dynamicStations.length?stations.concat(dynamicStations):stations,camera.position,dir,roomIdx,available)
+ let q=!carryRef&&outlets.hit(camera.position,dir,roomIdx)||selectTarget(dynamicStations.length?stations.concat(dynamicStations):stations,camera.position,dir,roomIdx,available)
  if(!q)return null
  let p=new V(q.x,q.y,q.z).project(camera)
  if(p.z<=0||p.z>=1||Math.abs(p.x)>.97||Math.abs(p.y)>.97)return null
@@ -2030,7 +2044,7 @@ function target(){
    }
   }
  }
- return {name:q.name,id:q.id,power:q.power,outlet,x:(p.x+1)*50,y:(1-p.y)*50}
+ return {name:q.name,id:q.id,power:q.power,strip:q.strip,outlet,x:(p.x+1)*50,y:(1-p.y)*50}
 }
 const lamp=light(scene,1.47,2.02,2.06,0xfffbf4,.8,2.5)
 function wiring(s,rackId=1){
@@ -2078,6 +2092,7 @@ function status(s,owner){
  }
  eachRack((unit,n)=>{unit.sync(s,n);unit.hold(carryRef)})
  syncSandbox3D(s)
+ stripFootprints=Object.values(s.power?.strips||{}).map(q=>({...footprint('strip',q.x,q.z,q.ry)[0],y:q.y}))
  outlets.sync(s,stations)
  for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
  for(const b of blinks)b.userData.on=s.rackSlots[b.userData.rack]?.some(id=>powered(s,id))
@@ -2148,5 +2163,5 @@ function status(s,owner){
  }
 }
 graphics.init();resize()
-return {position,pose,buildWall,graphics,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
+return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

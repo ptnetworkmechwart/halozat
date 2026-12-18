@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
 import {rackSlots,cabinetState,addRackDevice,removeRackDevice,cli,session,wifiNetworks,pcCmd,serverCmd} from './sim.js'
-import {initPower,appliances,plugged,powered,supplied,state,patch,wire,loads,chargePhone,battery,circuit,migrate} from './physical.js'
+import {validPower,destination,occupant,initPower,appliances,plugged,powered,supplied,state,patch,wire,loads,chargePhone,battery,circuit,migrate} from './physical.js'
 import {advance,enableLive,bootSeconds} from './live.js'
 import {changePlug} from './powerUI.js'
 import {probe} from './traffic.js'
@@ -13,7 +13,7 @@ function lab(slot='empty',connected=false){
 }
 const step=(s,t)=>advance(s,start+t)
 function toggle(s,id,t,reset=false){
- changePlug(s,id,reset,()=>{})
+ changePlug(s,id,reset,()=>{},id)
  step(s,t)
 }
 for(const map of ['empty','school','site2']){
@@ -102,3 +102,39 @@ console.log('PASS breaker isolates overloaded circuit, refuses premature reset a
  assert(!supplied(s,'PH1',start+1810001))
 }
 console.log('PASS phone charging dock and timed battery discharge')
+
+{
+ const s=lab(),p=s.power
+ p.strips={EXT1:{x:1,y:0,z:3,ry:0,room:0,on:true},EXT2:{x:-2,y:0,z:3,ry:0,room:0,on:true}}
+ const connect=(id,key)=>changePlug(s,id,false,()=>{},key)
+ assert(connect('PC'))
+ assert(!plugged(s,'PC'))
+ assert(!supplied(s,'EXT1'))
+ assert(!connect('PC','EXT1.2'))
+ assert(connect('PC2','EXT1.2'))
+ assert(connect('EXT2','EXT1.1'))
+ assert(!connect('PC2','EXT1.1'))
+ assert.equal(occupant(s,'EXT1.2'),'PC')
+ assert.equal(loads(s).load[1],0)
+ assert(!connect('EXT1','PC'))
+ step(s,5)
+ assert(s.live.boot.PC&&s.live.boot.PC2)
+ assert.equal(loads(s).load[1],330)
+ assert.equal(destination(s,'EXT1'),'PC')
+ assert(validPower(s))
+ p.strips.EXT1.on=false
+ step(s,50)
+ assert(!s.live.boot.PC&&!supplied(s,'PC2'))
+ assert.equal(loads(s).load[1],0)
+ p.strips.EXT1.on=true
+ step(s,510)
+ assert(s.live.boot.PC&&s.live.boot.PC2)
+ toggle(s,'EXT1',550)
+ assert(!supplied(s,'EXT1')&&!supplied(s,'PC')&&plugged(s,'PC'))
+ p.sockets.PC2='EXT1.2'
+ assert(!validPower(s))
+ p.sockets.PC2='EXT1.1'
+ delete p.strips.EXT1
+ assert(!validPower(s))
+}
+console.log('PASS explicit destination, exclusive sockets, strip supply, no chaining and saved wiring validation')

@@ -14,23 +14,33 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 | B | A Kis laborban egy szabad fali aljzat elhelyezése vagy áthelyezése fúrás előtt |
 | F | Munkalap |
 | T | Kézben tartott telefon |
-| G | A célzott eszköz tápkábelének bedugása vagy kihúzása a teremben |
+| G | A célzott eszköz vagy elosztó szabad tápkábelének felvétele |
 | Q | Kilépés a rackből a megfogott kábelvéggel. Az egérrel azonnal körülnézhetsz. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
-| X | Kábel eltétele a teremben |
+| R | Elhelyezéskor forgatás, a lerakott elosztóra nézve ki- és bekapcsolás |
+| X | Kábel eltétele vagy üres, kihúzott elosztó elrakása |
 | Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
 
 ### Tápellátás és áramkimaradás
 
 Új pályán a PC-k, laptopok, szerverek, nyomtatók, routerek, switchek, AP-k és a vezeték nélküli router kihúzott dugóval indulnak. A hálózati kábelt áram nélkül is csatlakoztathatod. A kapcsolat csak az eszközök indítása után épül fel.
 
-- **Terem.** Nézz a konnektorra, és az **E** gombbal dugd be vagy húzd ki a tápkábelt. Az eszközre nézve a **G** ugyanezt teszi. Ha a gépre nézel, az első **E** bedugja a tápkábelt, és megnyitja az indítási képernyőt. Az **Esc** bezárja ezt az ablakot, az indítás folytatódik. A gép indulását a 3D monitoron is láthatod.
-- **Rack.** Nyisd ki az **E** gombbal. A bal oldali **230 V** elosztón válaszd ki az adott eszköz aljzatát. Az újonnan beszerelt eszközt is külön csatlakoztasd. A narancssárga fény indítást jelez, a zöld üzemkész állapotot. Kiszerelés előtt húzd ki a dugót.
-- **Telefon.** Az eszközszekrényben kattints a **Töltő bedugása** gombra. A játékban a teljes töltés 10 másodpercig tart, az akkumulátor 30 percig működik. Kézbevételkor a töltő lecsatlakozik. A telefon a **T** gombbal nyitható meg. A **Q** visszateszi a szekrénybe.
-- **Áramkörök.** A földszint és az emelet külön áramkör. A kéttelephelyes pályán Burgundiának is van saját áramköre. A játék áramkörönként a Kis laborban 2300 W, a többi pályán 3600 W felett oldja le a biztosítékot. Az **M → Hálózati napló** mutatja a csatlakoztatott eszközök összesített névleges terhelését. Húzz ki annyi fogyasztót, hogy a terhelés a határ alá kerüljön. A helyi rack elosztóján kattints a **Visszakapcsolás** gombra, vagy nézz a már kihúzott eszközre, és nyomj **G**-t. A bedugva maradt eszközök újraindulnak.
+1. Nézz az eszközre és nyomj **G**-t, vagy nézz a szabad dugóra és nyomj **E**-t. A kikapcsolt, kihúzott gépnél az **E** is felveszi a vezetéket. A rackben a bal oldali **230 V** panelen válaszd ki az eszközt. A telefonhoz az eszközszekrényben válaszd a **Töltőkábel felvétele** gombot.
+2. Vidd el a dugót egy szabad aljzathoz ugyanabban a helyiségben. A kijelzőn látod, meddig ér a 4 méteres vezeték. Célozd meg az aljzatot és nyomj **E**-t. A narancssárga fény indítást jelez, a zöld üzemkész állapotot. Ha közben a gépre nézel és megnyomod az **E**-t, láthatod az indítás menetét.
+3. Kihúzáshoz célozz a bedugott csatlakozóra és nyomj **E**-t. A dugó a kezedben marad, így átviheted másik aljzathoz. A **Q** elengedi a dugót, a kábel visszakerül az eszközhöz.
+
+**Négyes elosztó**
+
+- A kábeldobozban válaszd a négyes elosztót. Nézz egy üres padlórészre, az **R** gombbal forgasd, majd az **E** gombbal tedd le.
+- Nézz az elosztóra, nyomj **G**-t, és a narancssárga, 7 méteres tápkábelt vidd egy fix konnektorhoz. Az **E** bedugja. A játékban az elosztók egymásba nem csatlakoztathatók.
+- A gépek vezetékeit egyesével vidd el a négy aljzathoz. A kapcsoló az **R** gombbal működik. Próbáld ki, melyik eszköz áll le, ha kihúzod az elosztót. Az összes vezeték kihúzása után az **X** elrakja az elosztót.
+
+**Telefon.** A játékban a teljes töltés 10 másodpercig tart, az akkumulátor 30 percig működik. Kézbevételkor a töltő lecsatlakozik. A telefon a **T** gombbal nyitható meg. A **Q** visszateszi a szekrénybe.
+
+**Áramkörök.** A földszint és az emelet külön áramkör. A kéttelephelyes pályán Burgundiának is van saját áramköre. A játék áramkörönként a Kis laborban 2300 W, a többi pályán 3600 W felett oldja le a biztosítékot. Az **M → Hálózati napló** mutatja a csatlakoztatott eszközök összesített névleges terhelését. Húzz ki annyi fogyasztót, hogy a terhelés a határ alá kerüljön. A helyi rack elosztóján kattints a **Visszakapcsolás** gombra, vagy üres kézzel nézz egy szabad fix aljzatra, és nyomj **E**-t. A bedugva maradt eszközök újraindulnak.
 
 **Páros feladat.** Mentsétek a switch konfigurációját a `write memory` paranccsal, majd változtassátok meg a nevét mentés nélkül. Az egyik játékos egy PC-n indítson folyamatos pinget egy másik elérhető gépre. A társa húzza ki a közös switch tápkábelét, majd dugja vissza. A hálózati kábelek a helyükön maradnak. Mérjétek meg, mikor tér vissza az első válasz. Miért hosszabb a kiesés a switch 40 másodperces indításánál? Ellenőrizzétek, melyik név maradt meg.
 
-A játékállás megőrzi a csatlakozókat, az indítási időket és a leoldott biztosítékokat. A korábbi verzióból betöltött, már működő vagy bekábelezett labor meglévő eszközeit a játék csatlakoztatva veszi át. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
+A játékállás megőrzi az elosztók helyét, a kapcsolók állását, a csatlakozásokat, az indítási időket és a leoldott biztosítékokat. A korábbi verzióból betöltött, már működő vagy bekábelezett labor meglévő eszközeit a játék csatlakoztatva veszi át. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
 
 ### Mentés és visszatérés a főmenübe
 

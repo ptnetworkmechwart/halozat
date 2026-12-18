@@ -192,17 +192,57 @@ export function initPower(s,connected=false){
  }
  s.power.breaker??={};s.power.battery??={}
 }
+export const isStrip=id=>/^EXT[1-9]\d?$/.test(id)
+export const stripOf=key=>/^EXT[1-9]\d?\.[1-4]$/.test(key)?key.split('.')[0]:''
+export const powerName=id=>isStrip(id)?'Elosztó '+id.slice(3):names[id]||id
+export const cordLength=id=>isStrip(id)?7:4
+// Older saves stored true for a cable in the outlet beside its own device.
+export function destination(s,id){
+ const value=s.power?.sockets?.[id]
+ return value===true?id:typeof value==='string'?value:''
+}
+export function occupant(s,key){
+ return Object.keys(s.power?.sockets||{}).find(id=>destination(s,id)===key)
+}
+export function validPower(s){
+ const used=new Set(),p=s.power
+ if(!p?.sockets)return true
+ const outlets=new Set([...appliances(s),...phones])
+ for(const [id,q] of Object.entries(p.strips||{})){
+  if(!isStrip(id)||Number(id.slice(3))>12||typeof q?.on!=='boolean'||![q?.x,q?.y,q?.z,q?.ry].every(Number.isFinite)||![0,1,2,3,4,5].includes(q.room))return false
+ }
+ for(const id of Object.keys(p.sockets)){
+  const key=destination(s,id),strip=stripOf(key)
+  if(used.has(key)||!(outlets.has(id)||p.strips?.[id]))return false
+  if(strip?(!p.strips?.[strip]||isStrip(id)):!outlets.has(key))return false
+  used.add(key)
+ }
+ return true
+}
+export function connectedSupply(s,id){
+ const key=destination(s,id),strip=stripOf(key)
+ if(!strip)return !!key
+ return !!s.power.strips?.[strip]?.on&&plugged(s,strip)&&!stripOf(destination(s,strip))
+}
+export function stripOutage(s,id){
+ const strip=stripOf(destination(s,id))
+ return strip&&!plugged(s,strip)?'Elosztó kihúzva':'Elosztó kikapcsolva'
+}
 export function circuit(s,id){
+ const key=destination(s,id)||id,strip=stripOf(key)
+ return localCircuit(s,strip?destination(s,strip)||strip:key)
+}
+export function localCircuit(s,id){
  if(s.power?.sockets){
   if(isPhone(id))return 1
-  const room=s.wirelessPos?.[id]?.room??s.sandbox?.placed?.find(q=>q.targetId===id)?.room
+  const room=s.power.strips?.[id]?.room??s.wirelessPos?.[id]?.room??s.sandbox?.placed?.find(q=>q.targetId===id)?.room
   if(room!=null)return room===5?3:room===3?2:1
   if(isSite2(s)&&(['PC13','PC14','PRT2','LT4'].includes(id)||s.rackSlots?.[2]?.includes(id)))return 3
  }
  return s.power?.plug?.[id]??((s.rackSlots?.[2]||[]).includes(id)||(s.rackSlots?.[5]||[]).includes(id)||isUpstairsPC(id)||s.wirelessPos?.[id]?.room===3||id==='AP2'&&!s.wirelessPos?.AP2||id==='PRT2'||id==='LT4'?2:1)
 }
 export const circuitName=c=>['','Földszint','Emelet','Burgundia'][c]
-export const plugged=(s,id)=>s.power?.sockets?.[id]===true
+export const plugged=(s,id)=>!!destination(s,id)
 const discharge=30*60000,charge=10000
 export function battery(s,id,now=labNow()){
  const b=s.power?.battery?.[id]
@@ -218,8 +258,8 @@ export function chargePhone(s,id,on,now=labNow()){
 export function supplied(s,id,now=labNow()){
  if(s.power?.sockets){
   if(isPhone(id))return battery(s,id,now)>0
-  if(!mainsDevice(id))return true
-  return plugged(s,id)&&!s.power.breaker[circuit(s,id)]
+  if(!mainsDevice(id)&&!isStrip(id))return true
+  return connectedSupply(s,id)&&!s.power.breaker[circuit(s,id)]
  }
  const c=circuit(s,id)
  return !!c&&!s.power?.breaker?.[c]&&!s.power?.off?.[id]
@@ -227,12 +267,12 @@ export function supplied(s,id,now=labNow()){
 export function powered(s,id){
  return !s.live?.boot[id]&&supplied(s,id)
 }
-export function watts(id){return id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
+export function watts(id){return isStrip(id)?0:id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
 export function circuitCap(s){return isSchool(s)||isSite2(s)?3600:2300}
 export function loads(s,trip=true){
  const list=appliances(s),load=[0,0,0,0],cap=circuitCap(s)
- if(s.power?.sockets)list.push(...phones.filter(id=>plugged(s,id)))
- for(const id of list)if(s.power?.sockets?plugged(s,id):!s.power?.off?.[id])load[circuit(s,id)]+=watts(id)
+ if(s.power?.sockets)list.push(...phones.filter(id=>plugged(s,id)),...Object.keys(s.power.strips||{}))
+ for(const id of list)if(s.power?.sockets?connectedSupply(s,id):!s.power?.off?.[id])load[circuit(s,id)]+=watts(id)
  if(trip)for(let i of [1,2,3])if(load[i]>cap){s.power??={};(s.power.breaker??={})[i]='trip'}
  return {list,load,cap}
 }

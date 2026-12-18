@@ -1,6 +1,6 @@
 import {enableLive,advance,due} from './live.js'
 import {inHand,putSheet,releaseSheets} from './paper.js'
-import {initPower} from './physical.js'
+import {initPower,validPower} from './physical.js'
 import {rackSlots,cabinetState} from './sim.js'
 import {initRuns} from './wall.js'
 import http from 'node:http'
@@ -165,6 +165,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    // combine() may share branches with the revision history.
    state=structuredClone(state)
    cabinetState(state);rackSlots(state);initPower(state)
+   need(validPower(state),`Foglalt vagy hibás konnektor.`)
    enableLive(state);advance(state)
   }
   room.state=state;room.history.set(++room.rev,state)

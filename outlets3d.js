@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {plugged,supplied,present,names} from './physical.js'
+import {destination,plugged,supplied,present,occupant,isSite2,isSchool,powerName,localCircuit} from './physical.js'
+import {cordMotion,reachError} from './cordMotion.js'
 
 // All receptacles, plugs and leads share a few instanced draws, including on low settings.
 export function outletScene(scene){
@@ -9,7 +10,7 @@ export function outletScene(scene){
  const shell=new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
  const dark=0x172433,white=0xf5f6f7
  function batch(geometry,material=shell){
-  const mesh=new T.InstancedMesh(geometry,material,40)
+  const mesh=new T.InstancedMesh(geometry,material,192)
   mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);batches.push(mesh)
   return mesh
  }
@@ -38,15 +39,17 @@ export function outletScene(scene){
  const led=batch(new T.BoxGeometry(.035,.01,.004),new T.MeshBasicMaterial())
  const plug=shape((box,disc)=>{
   disc(0,0,.022,.042,.044,dark)
+  disc(0,0,.032,.043,.005,0xf9aa2a)
   disc(0,0,.041,.035,.01,0x364252)
   for(const x of [-.022,.022])disc(x,0,-.016,.005,.033,0xdeb05b)
   box(0,-.019,.044,.032,.059,.028,dark)
   for(let i=0;i<4;i++)box(0,-.04-i*.006,.044,.024,.004,.024,0x475465)
  })
  const leads=new Map()
- function add(id,base,x,y,z,from,tilt=-.5,side=1,scale=1){
+ function add(id,base,x,y,z,from,tilt=-.5,side=1,scale=1,extra={}){
   const local=new M().makeRotationX(tilt).scale(new V(scale,scale,scale)).setPosition(x,y,z)
   const poses=[new M().makeRotationZ(side*1.08).multiply(new M().makeRotationY(-side*1.65)).setPosition(side*.13,-.018,.042),new M().makeTranslation(0,-.01,.041)]
+  if(extra.slot!=null)poses[0]=new M().makeRotationZ(-.35).multiply(new M().makeRotationY(.85)).setPosition(0,.27,.078)
   const cords=poses.map((pose,i)=>{
    const key=JSON.stringify([from,x,y,z,tilt,side,scale,i])
    if(!leads.has(key)){
@@ -58,38 +61,110 @@ export function outletScene(scene){
    }
    return leads.get(key)
   })
-  units.push({id,base,local,poses,cords,pos:new V(),shown:false})
+  units.push({id,base,local,poses,cords,from,pos:new V(),shown:false,...extra})
  }
- const push=(mesh,m)=>mesh.setMatrixAt(mesh.count++,m)
- function sync(s,stations){
+ function rack(base,n){
+  for(let i=0;i<5;i++){
+   const x=(i-2)*.132
+   add('',base,x,.824,.621,[[x,1.235,.60],[x+.024,1.115,.653],[x-.03,.995,.675]],-.1,1,.80,{rack:n,slot:i})
+  }
+ }
+ const stripBody=shape((box,disc)=>{
+  box(0,.053,0,.976,.093,.198,0x222e43)
+  box(0,.094,0,.962,.02,.183,0xe7ecf2)
+  box(-.33,.102,0,.14,.026,.148,0x1d2639)
+  box(-.48,.055,0,.094,.032,.036,0xe78b19)
+  for(const z of [-.064,.064])disc(.45,.061,z,.009,.018,0x929eab)
+ })
+ const rocker=batch(new RoundedBoxGeometry(.10,.033,.105,2,.009),new T.MeshBasicMaterial())
+ const sources=new Map(),targets=new Map(),bodies=[],push=(mesh,m)=>mesh.setMatrixAt(mesh.count++,m)
+ let state,stations
+ const motion=cordMotion(scene,plug,()=>{if(state)sync(state,stations)})
+ function zone(u,s){
+  if(u.room===3&&isSchool(s))return +(u.pos.x>7.05)
+  if(u.room===5)return +(u.pos.x>22.6)
+  return 0
+ }
+ function addStrip(s,id,q){
+  const matrix=new M().makeRotationY(q.ry).setPosition(q.x,q.y,q.z)
+  const at=(x,y,z)=>new V(x,y,z).applyMatrix4(matrix)
+  const pos=at(-.33,.135,0)
+  const u={id,ext:true,room:q.room,pos,floor:q.y,stem:[at(-.5,.055,0),at(-.568,.032,.036)]}
+  u.zone=zone(u,s)
+  u.loose=matrix.clone().multiply(new M().makeRotationY(half).setPosition(-.66,.067,.08))
+  sources.set(id,u);bodies.push(u)
+  push(stripBody,matrix)
+  rocker.setColorAt(rocker.count,new T.Color(!q.on?0x5e2834:supplied(s,id)?0x21cd83:0xff4a29))
+  push(rocker,matrix.clone().multiply(new M().makeRotationZ(q.on ? .15 : -.15).setPosition(-.33,.127,0)))
+  for(let i=0;i<4;i++){
+   const key=id+'.'+(i+1),x=-.155+i*.17
+   const face=matrix.clone().multiply(new M().makeRotationX(-half).setPosition(x,.12,0))
+   targets.set(key,{id:key,strip:id,pos:at(x,.16,0),room:q.room,zone:u.zone,face,seat:face.clone().multiply(new M().makeTranslation(0,-.01,.041))})
+  }
+ }
+ function sync(s,list){
+  state=s;stations=list
+  sources.clear();targets.clear();bodies.length=0
   for(const mesh of batches)mesh.count=0
   for(const u of units){
-   u.shown=!!s.power?.sockets&&u.base.visible&&present(s,u.id)
+   if(u.rack){
+    const n=u.rack==='upper'?(isSite2(s)?5:2):u.rack
+    u.id=s.rackSlots?.[n]?.[u.slot]
+    u.room=u.rack==='upper'?3:n===2?5:0
+   }else u.room=u.phone?0:stations.find(st=>st.id===u.id)?.room
+   u.shown=!!(s.power?.sockets&&u.id&&u.base.visible&&(u.phone||present(s,u.id))&&(u.rack!==2||isSite2(s)))
    if(!u.shown)continue
-   u.room=stations.find(st=>st.id===u.id)?.room
    u.base.updateWorldMatrix(true,false)
-   const mat=u.base.matrixWorld.clone().multiply(u.local)
-   const on=+plugged(s,u.id)
-   push(socket,mat);push(plug,mat.clone().multiply(u.poses[on]))
-   push(u.cords[on],u.base.matrixWorld)
-   led.setColorAt(led.count,new T.Color(!on?0x2d3c4d:!supplied(s,u.id)?0xff2e16:s.live?.boot[u.id]?0xff9a18:0x26ff87))
-   push(led,mat.clone().multiply(new M().makeTranslation(0,.054,.036)))
-   u.pos.set(0,0,.042).applyMatrix4(mat)
+   u.face=u.base.matrixWorld.clone().multiply(u.local)
+   u.loose=u.face.clone().multiply(u.poses[0])
+   u.seat=u.face.clone().multiply(u.poses[1])
+   u.pos.set(0,0,.042).applyMatrix4(u.face)
+   u.floor=u.room===3?4.1:u.room===5 ? .034 : 0
+   u.zone=zone(u,s)
+   u.stem=u.from.map(p=>new V(...p).applyMatrix4(u.base.matrixWorld))
+   sources.set(u.id,u);targets.set(u.id,u)
   }
-  for(const mesh of batches)if(mesh.count)mesh.instanceMatrix.needsUpdate=true
-  if(led.instanceColor)led.instanceColor.needsUpdate=true
+  for(const [id,q] of Object.entries(s.power?.strips||{}))addStrip(s,id,q)
+  for(const u of targets.values()){
+   const owner=occupant(s,u.id)
+   const live=u.strip?supplied(s,u.strip)&&s.power.strips[u.strip].on:!s.power.breaker[localCircuit(s,u.id)]
+   push(socket,u.face)
+   led.setColorAt(led.count,new T.Color(!live?0xff361b:!owner?0x285684:s.live?.boot[owner]?0xff9a18:0x26ff87))
+   push(led,u.face.clone().multiply(new M().makeTranslation(0,.054,.036)))
+  }
+  for(const u of sources.values()){
+   const seated=targets.get(destination(s,u.id))
+   u.current=seated?.seat||u.loose
+   u.external=!!u.ext||!!seated&&seated!==u
+   if(motion.moving===u.id)continue
+   push(plug,u.current)
+   if(!u.external)push(u.cords[+!!seated],u.base.matrixWorld)
+  }
+  motion.settled(sources)
+  for(const mesh of batches)if(mesh.count){
+   mesh.instanceMatrix.needsUpdate=true
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  }
  }
  function hit(eye,dir,room){
-  let best=null,dist=Infinity
-  for(const u of units){
-   if(!u.shown||u.room!==room)continue
-   const x=u.pos.x-eye.x,y=u.pos.y-eye.y,z=u.pos.z-eye.z
-   if(x*x+z*z>1.35**2)continue
+  let best=null,score=Infinity
+  function aim(u,p,r,kind){
+   if(u.room!==room)return
+   const x=p.x-eye.x,y=p.y-eye.y,z=p.z-eye.z
+   if(x*x+z*z>1.45**2)return
    const d=x*dir.x+y*dir.y+z*dir.z
-   if(d<0||d>dist||x*x+y*y+z*z-d*d>.104**2)continue
-   dist=d;best={id:u.id,name:names[u.id],x:u.pos.x,y:u.pos.y,z:u.pos.z,power:true}
+   const miss=x*x+y*y+z*z-d*d
+   if(d<0||miss>r*r||miss>=score)return
+   score=miss
+   best={id:u.id,name:powerName(u.id),x:p.x,y:p.y,z:p.z,power:kind,strip:u.strip||u.ext&&u.id}
   }
+  for(const u of targets.values())aim(u,u.pos,u.strip||u.rack ? .088 : .104,'socket')
+  for(const u of bodies)aim(u,u.pos,.14,'strip')
+  if(!motion.held)for(const u of sources.values())if(u.room===room&&!plugged(state,u.id)&&motion.moving!==u.id)
+   aim(u,new V(0,0,.025).applyMatrix4(u.loose),.066,'lead')
   return best
  }
- return {add,sync,hit}
+ return {add,rack,sync,hit,grip:id=>motion.grip(id,sources),tick:(dt,time,camera,walk,bob)=>motion.tick(dt,time,camera,sources,walk,bob),
+  canReach:(id,key)=>reachError(sources.get(id),targets.get(key)),has:id=>sources.has(id),
+  get length(){return motion.length},get moving(){return motion.moving}}
 }

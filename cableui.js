@@ -137,8 +137,9 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
  if(b.id==='leaveRack'){leave();return}
  let d=b.dataset
  if(d.mains||d.reset){
-  if(orig)cancel()
-  handlers.power(d.mains||d.reset,!!d.reset)
+  if(held||initialCarry){handlers.toast('Előbb tedd el a hálózati kábelt!');return}
+  if(d.mains){handlers.takePower(d.mains);return}
+  handlers.power(d.reset,true)
   dirty=true;refresh();return
  }
  if(d.adddev){
@@ -146,7 +147,7 @@ export function cableUI(s,room,handlers,initialCarry=null,rackId=1){
   let res=addRackDevice(s,activeRack,d.adddev)
   if(!res.ok){handlers.toast(res.reason);return}
   pins.innerHTML='';room?.wiring(s,activeRack);handlers.change();dirty=true;refresh()
-  handlers.toast('✓ '+res.id+' beépítve a '+rackLabel(activeRack)+' szekrénybe! Dugd be a 230 V-os elosztóba.')
+  handlers.toast('✓ '+res.id+' beépítve a '+rackLabel(activeRack)+' szekrénybe! Vedd fel a tápkábelét a bal oldalon.')
   return
  }
  if(d.rmdev){
