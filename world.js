@@ -1,7 +1,7 @@
 import {footprint,inside,overlaps,placementRoom} from './placement.js'
 import {CableTube,floorRoute,upper as FL2} from './cablepath.js'
 import {selectTarget} from './proximity.js'
-import {poseTrack} from './motion.js'
+import {peerTrack} from './motion.js'
 import {nodes,edges,measure,occupancy,recalc} from './trays.js'
 import {powered} from './physical.js'
 import {six} from './ipv6.js'
@@ -14,9 +14,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export function world(canvas){
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-const render=film(renderer)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.06,64),PI=Math.PI,V=T.Vector3
+const graphics=film(canvas,scene),{renderer,render}=graphics
 scene.background=new T.Color(0xdbe6f2)
 scene.fog=new T.FogExp2(0xe4ecf4,.014)
 let seed=344,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -86,10 +85,8 @@ function shadow(p,x,y,z,w,d){plane(p,x,y+.002,z,w,d,ao,-PI/2)}
 let steel=0x6b7785,dark=0x2c3643,black=0x1b222c,silver=0xb7c2cc,navy=0x1b3a6b,trimBlue=0x264b82,ochre=0xc98a1d,wallLight=0xe6ebf1,deskTop=0xd5c4aa,white='!f9fbfd',mint='!28a863',amberLed='!d98a1a'
 scene.add(new T.HemisphereLight(0xf8fbff,0xc8d0da,1.55))
 let key=obj(scene,-3,6,-4,0,0,0,new T.DirectionalLight(0xfff9ee,1.18))
-renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
-renderer.shadowMap.needsUpdate=true
 let lampTop=obj(scene,-.61,3.55,2.28,0,0,0,new T.SpotLight(0xfffaf0,4.2,9,1.15,.62,1.4))
 lampTop.target=obj(scene,-1.55,0,.93)
 lampTop.castShadow=true;lampTop.shadow.mapSize.set(1024,1024);lampTop.shadow.bias=-.00015;lampTop.shadow.normalBias=.002
@@ -1578,17 +1575,26 @@ for(let [i,j] of edges){
   box(scene,x+t*(a-x),y+t*dy-.015,z+t*(c-z),dx?.024:.19,.024,dx?.19:.024,0x9caab5)
  }
 }
-for(let base of [...pcGroups,srvDesk,...Object.values(prtGroups),lt4Group,r2Group,labSealNorth,labSealEast,schoolGroup,site2Group]){
- for(let [m,list] of base.userData.mobile){
-  let inst=new T.InstancedMesh(cube,m,list.length)
-  list.forEach((a,i)=>inst.setMatrixAt(i,a));base.add(inst)
+// Put tiny details (individual keycaps etc.) at the end of the instance
+// buffer. A lower draw count can skip them without rebuilding the scene.
+const fineDetails=[]
+function addBoxes(parent,m,list){
+ let inst=new T.InstancedMesh(cube,m,list.length),count=0,tail=list.length
+ for(let a of list){
+  const detail=m.isMeshStandardMaterial&&a.getMaxScaleOnAxis()<.049
+  inst.setMatrixAt(detail?--tail:count++,a)
  }
+ if(count<list.length){
+  inst.computeBoundingSphere() // include details even when the first frame uses a reduced count
+  fineDetails.push([inst,count,list.length])
+ }
+ parent.add(inst)
+}
+for(let base of [...pcGroups,srvDesk,...Object.values(prtGroups),lt4Group,r2Group,labSealNorth,labSealEast,schoolGroup,site2Group]){
+ for(let [m,list] of base.userData.mobile)addBoxes(base,m,list)
  delete base.userData.mobile
 }
-for(let [m,list] of sets){
- let inst=new T.InstancedMesh(cube,m,list.length)
- list.forEach((a,i)=>inst.setMatrixAt(i,a));scene.add(inst)
-}
+for(let [m,list] of sets)addBoxes(scene,m,list)
 for(let [m,gs] of tubes)scene.add(new T.Mesh(mergeGeometries(gs),m))
 scene.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){o.castShadow=true;o.receiveShadow=true}})
 let streaks=[]
@@ -1596,9 +1602,9 @@ function piHalf(){return Math.PI/2}
 let pos=new V(.62,1.57,5.08),yaw=.043,pitch=-.131,bob=0,walk=0,floorY=0
 function resize(){
  let a=innerWidth/innerHeight;camera.aspect=a;camera.fov=a<1.38?Math.min(96,63*1.38/a):63;camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(1.6,devicePixelRatio,Math.sqrt(2950000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
+ graphics.resize()
 }
-resize();window.addEventListener('resize',resize)
+window.addEventListener('resize',resize)
 function collide(){
  if(touchesStation(pos.x,pos.z,floorY))return true
  let inStairRamp=pos.z>=4.52&&pos.z<=5.68&&pos.x>=-5.66&&pos.x<=-.45
@@ -1654,8 +1660,7 @@ function restore(p){
  if(collide())jump(false)
 }
 function pose(){return {...position(),y:floorY+height}}
-const makePeerTrack=()=>poseTrack(36,{adaptive:true,minDelay:30,maxDelay:95,maxExtrap:85})
-let partner=new T.Group(),track=makePeerTrack(),legs=[],stride=0,partnerSettled=true
+let partner=new T.Group(),track=peerTrack(),legs=[],stride=0,partnerSettled=true
 let head=new T.Group()
 head.position.y=1.60
 partner.add(head)
@@ -1677,11 +1682,11 @@ let badge=new T.Sprite(new T.SpriteMaterial({transparent:true}))
 badge.scale.set(1.3,.24,1);badge.position.y=2.06;partner.add(badge)
 function peerView(peer){
  if(!peer?.pos){
-  partner.visible=false;track=makePeerTrack();partner.name='';partnerSettled=true;return
+  partner.visible=false;track=peerTrack();partner.name='';partnerSettled=true;return
  }
  let p=peer.pos
  if(partner.name!==peer.name){
-  track=makePeerTrack()
+  track=peerTrack()
   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw||0;head.rotation.x=(p.pitch||0)*.7
   partner.name=peer.name
   badge.material.map?.dispose()
@@ -1693,32 +1698,7 @@ function peerView(peer){
 }
 let smoothVx=0,smoothVz=0
 function peerMoving(){return !partnerSettled||track.moving()||Math.abs(legs[0].rotation.x)>.005||Math.abs(smoothVx)>.02||Math.abs(smoothVz)>.02||height>0||hand.visible&&handLift<1||phoneHand.visible&&phoneLift<1||doors.some(d=>d.open>.001&&d.open<.999)||[...animCables.values()].some(c=>c.progress!==c.target)}
-function update(dt,time,keys){
- let p=track.read(performance.now())
- if(p){
-  let ox=partner.position.x,oz=partner.position.z
-  let err=Math.hypot(p.x-ox,p.y-partner.position.y,p.z-oz)
-  if(err>2.5){
-   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw;head.rotation.x=p.pitch*.7
-  }else{
-   let k=1-Math.exp(-26*dt)
-   partner.position.x+=(p.x-ox)*k
-   partner.position.y+=(p.y-partner.position.y)*k
-   partner.position.z+=(p.z-oz)*k
-   let dy=p.yaw-partner.rotation.y
-   partner.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k
-   head.rotation.x+=(p.pitch*.7-head.rotation.x)*k
-  }
-  let remErr=Math.hypot(p.x-partner.position.x,p.y-partner.position.y,p.z-partner.position.z)
-  let remYaw=Math.abs(Math.atan2(Math.sin(p.yaw-partner.rotation.y),Math.cos(p.yaw-partner.rotation.y)))
-  partnerSettled=!track.moving()&&remErr<.003&&remYaw<.005
-  let distance=Math.hypot(partner.position.x-ox,partner.position.z-oz)
-  partner.visible=Math.hypot(partner.position.x-pos.x,partner.position.y-floorY,partner.position.z-pos.z)>.37
-  stride+=distance*4.4
-  let swing=Math.min(1,distance/Math.max(.001,dt*2.7))*Math.sin(stride)*.49
-  legs[0].rotation.x+=(swing-legs[0].rotation.x)*Math.min(1,dt*24)
-  legs[1].rotation.x=-legs[0].rotation.x
- }
+function move(dt,keys){
  height=Math.max(0,height+vertical*dt-4.905*dt*dt)
  vertical=height?vertical-9.81*dt:0
  look(((+!!keys.ArrowRight)-(+!!keys.ArrowLeft))*dt*1.8,((+!!keys.ArrowDown)-(+!!keys.ArrowUp))*dt*1.55)
@@ -1738,7 +1718,7 @@ function update(dt,time,keys){
   pos.x+=dx/steps;if(collide())pos.x-=dx/steps
   pos.z+=dz/steps;if(collide())pos.z-=dz/steps
  }
- let distance=Math.hypot(pos.x-oldX,pos.z-oldZ)
+
  // Smooth staircase elevation between Ground Floor (0) and 2nd Floor (FL2 = 4.10)
  if(pos.z>=4.52&&pos.z<=5.68&&pos.x>=-5.66&&pos.x<=-.45){
   floorY=T.MathUtils.clamp((-.60-pos.x)/4.30,0,1)*FL2
@@ -1746,6 +1726,36 @@ function update(dt,time,keys){
   floorY=floorY>=FL2/2?FL2:0
  }
  pos.y=floorY+1.57
+ return Math.hypot(pos.x-oldX,pos.z-oldZ)
+}
+function update(dt,time,keys){
+ let p=track.read(performance.now())
+ if(p){
+  let ox=partner.position.x,oz=partner.position.z
+  let err=Math.hypot(p.x-ox,p.y-partner.position.y,p.z-oz)
+  if(err>2.5){
+   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw;head.rotation.x=p.pitch*.7
+  }else{
+   let k=1-Math.exp(-42*dt)
+   partner.position.x+=(p.x-ox)*k
+   partner.position.y+=(p.y-partner.position.y)*k
+   partner.position.z+=(p.z-oz)*k
+   let dy=p.yaw-partner.rotation.y
+   partner.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k
+   head.rotation.x+=(p.pitch*.7-head.rotation.x)*k
+  }
+  let remErr=Math.hypot(p.x-partner.position.x,p.y-partner.position.y,p.z-partner.position.z)
+  let remYaw=Math.abs(Math.atan2(Math.sin(p.yaw-partner.rotation.y),Math.cos(p.yaw-partner.rotation.y)))
+  partnerSettled=!track.moving()&&remErr<.003&&remYaw<.005
+  let distance=Math.hypot(partner.position.x-ox,partner.position.z-oz)
+  partner.visible=Math.hypot(partner.position.x-pos.x,partner.position.y-floorY,partner.position.z-pos.z)>.37
+  stride+=distance*4.4
+  let swing=Math.min(1,distance/Math.max(.001,dt*2.7))*Math.sin(stride)*.49
+  legs[0].rotation.x+=(swing-legs[0].rotation.x)*Math.min(1,dt*24)
+  legs[1].rotation.x=-legs[0].rotation.x
+ }
+ let distance=0,steps=Math.ceil(dt*60)
+ for(let i=0;i<steps;i++)distance+=move(dt/steps,keys)
  walk+=distance*5.5
  bob+=((distance>.0001&&!reduceMotion.matches?1:0)-bob)*(1-Math.exp(-12*dt))
  let baseFov=camera.aspect<1.38?Math.min(96,63*1.38/camera.aspect):63
@@ -1827,7 +1837,15 @@ function update(dt,time,keys){
   d.left.rotation.y=ang;d.right.rotation.y=-ang
  }
  for(let i=0;i<blinks.length;i++)blinks[i].visible=Math.sin(time*(4+i%8)+4*i)>.1
- hw.tick(time);rackTwo().tick(time);render(scene,camera)
+ hw.tick(time,graphics.fast);rackTwo().tick(time,graphics.fast)
+ for(let [inst,simple,full] of fineDetails)inst.count=graphics.fast?simple:full
+ // The solid slab hides workstations on the other floor away from the stairwell.
+ if(graphics.fast&&pos.z<3.5&&(floorY===0||floorY===FL2)){
+  const hidden=pcGroups.filter(g=>g.visible&&(g.position.y>=2)!==(floorY>=2))
+  for(let g of hidden)g.visible=false
+  render(camera)
+  for(let g of hidden)g.visible=true
+ }else render(camera)
  let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
  let subRoom=floorY>=FL2/2?(schoolMode&&pos.x>=7.05?5:3):(site2Mode&&pos.z>=wallZ&&pos.x>=5.95?(pos.x<12.00?9:pos.x<18.35?6:pos.x<22.60?7:8):roomIdx)
  let aim=target()
@@ -1864,7 +1882,7 @@ function closeup(rect,z,ax,ay,x,y,t,preview){
  let focus=cur.view(rect,z,ax,ay,x,y)
  cur.ghost(...preview);cur.tick(t);cur.loose.visible=false
  floor.visible=false;let prevHand=hand.visible,prevTrail=liveTrail.visible,prevPhone=phoneHand.visible;hand.visible=false;liveTrail.visible=false;phoneHand.visible=false
- render(scene,focus,true)
+ render(focus,true)
  cur.loose.visible=true;floor.visible=true;hand.visible=prevHand;liveTrail.visible=prevTrail;phoneHand.visible=prevPhone
  return cur.screen()
 }
@@ -1954,5 +1972,6 @@ function status(s){
  tex.needsUpdate=true
  }
 }
-return {position,pose,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
+graphics.init();resize()
+return {position,pose,graphics,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

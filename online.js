@@ -4,7 +4,7 @@ import {combine,same,updateObject} from './shared.js'
 export const online=location.protocol.startsWith('http')&&location.pathname==='/labor'?JSON.parse(sessionStorage.getItem('netshift.room')):null
 if(location.pathname==='/labor'&&!online)location.replace('/')
 
-let events=[],remote=null,leaving=false,wsOpen=false,rttMs=null,pushTrigger=null,lastBackupAt=0,backupPending=null
+let events=[],remote=null,leaving=false,wsOpen=false,httpOpen=false,rttMs=null,pushTrigger=null,lastBackupAt=0,backupPending=null
 
 function saveRoomBackup(state){
  if(!online||!state)return
@@ -48,7 +48,7 @@ export function info(esc){
   <p><a href="${coopHref}"${isWeb?'':' target="_blank" rel="noopener"'}>${isWeb?'Közös labor (Co-op) belépés →':'Helyi belépés ↗'}</a> &nbsp; · &nbsp; <a href="${teacherHref}"${isWeb?'':' target="_blank" rel="noopener"'}>Tanári nézet ${isWeb?'→':'↗'}</a></p>
   ${saveButtons}`
  }
- let connBadge=wsOpen?(rttMs!==null?`● Élő kapcsolat · ${rttMs} ms`:'● Élő kapcsolat (WebSocket)'):'◌ Újracsatlakozás…'
+ let connBadge=wsOpen?(rttMs!==null?`● Élő kapcsolat · ${rttMs} ms`:'● Élő kapcsolat (WebSocket)'):httpOpen?'● Tartalék kapcsolat (HTTP)':'◌ Újracsatlakozás…'
  return `<h2>${esc(online.code)}${online.label?' · '+esc(online.label):''} &nbsp; · &nbsp; ${remote?'2':'1'} / 2</h2>
  <p><strong>${connBadge}</strong> &nbsp; · &nbsp; ${esc(online.name)} &nbsp; · &nbsp; ${remote?'Társad: '+esc(remote.name)+' ('+esc(remote.activity)+')':'A második hely szabad.'}</p>
  <p>Minden változtatás azonnal szinkronizálódik a társaddal, a mentés pedig a szerveren és helyben is eltárolható.</p>
@@ -59,12 +59,13 @@ export function info(esc){
 export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  if(!online)return
  let token=online.token,ws=null,lost=false,syncing=false,syncTimer=0,localDirty=false,pendingForce=false,seq=0,pendingAck=null
- let lastSentPose=null,lastAct='',reconnectDelay=250,fallbackMotion=null,fallbackSyncTimer=0
+ let lastSentPose=null,confirmStop=false,lastAct='',reconnectDelay=500,retryTimer=0,ackTimer=0,lastPong=0,fallbackMotion=null,fallbackSyncTimer=0
 
  const persistSession=()=>{try{sessionStorage.setItem('netshift.room',JSON.stringify(online))}catch{}}
 
  const post=async(path,data)=>{
-  let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...data}),keepalive:JSON.stringify(data).length<28000,signal:AbortSignal.timeout(8000)})
+  let body=JSON.stringify({token,...data})
+  let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<28000,signal:AbortSignal.timeout(8000)})
   if(r.status===401){sessionStorage.removeItem('netshift.room');location.replace('/')}
   if(!r.ok)throw Error('Hálózati hiba')
   return r.json()
@@ -102,7 +103,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  function sendSyncNow(force=false){
   if(leaving)return
   if(force){pendingForce=true;localDirty=true}
-  if(syncing){if(!syncTimer)syncTimer=setTimeout(()=>{syncTimer=0;sendSyncNow(false)},25);return}
+  if(syncing)return // the acknowledgement drains pending edits
   let act=activity()
   let batch=events.slice()
   if(!localDirty&&!pendingForce&&!batch.length&&act===lastAct&&wsOpen)return
@@ -113,7 +114,7 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   localDirty=false
   lastAct=act
 
-  if(ws&&ws.readyState===1){
+  if(wsOpen&&ws?.readyState===1){
    if(!changed&&!batch.length){
     try{ws.send(JSON.stringify({type:'act',activity:act}))}catch{}
     return
@@ -121,28 +122,30 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    syncing=true
    events.splice(0,batch.length)
    let id=++seq
-   pendingAck={id,sent:sent||online.state,batch}
+   pendingAck={id,sent:sent||online.state,batch,doForce}
    try{
-    ws.send(JSON.stringify({type:'sync',id,rev:online.rev,force:doForce||undefined,state:changed?sent:undefined,pos:position(),activity:act,events:batch}))
-   }catch{
-    events.unshift(...batch);localDirty=true;syncing=false;pendingAck=null
-   }
-   setTimeout(()=>{if(pendingAck?.id===id){syncing=false;pendingAck=null;if(localDirty)sendSyncNow(false)}},3500)
+    ws.send(JSON.stringify({type:'sync',id,compactAck:true,rev:online.rev,force:doForce||undefined,state:changed?sent:undefined,pos:position(),activity:act,events:batch}))
+    ackTimer=setTimeout(()=>{if(pendingAck?.id===id)disconnect(ws)},6000)
+   }catch{disconnect(ws)}
    return
   }
 
   // HTTP fallback if WebSocket is currently reconnecting
   syncing=true
+  const base=sent||online.state
   post('/sync',{rev:online.rev,force:doForce||undefined,state:changed?sent:undefined,pos:position(),activity:act,events:batch})
    .then(res=>{
     events.splice(0,batch.length)
-    applyIncomingState(res.rev,res.state,res.conflict,sent||online.state)
+    if(wsOpen&&res.rev<=online.rev)return
+    applyIncomingState(res.rev,res.state,res.conflict,base)
+    if(wsOpen)return
+    httpOpen=true
     handlePeerUpdate(res.peer||null)
     if(!fallbackMotion?.streaming())peerView(remote)
     if(lost){notify('A közös labor újra elérhető.');lost=false}
    })
-   .catch(()=>{localDirty=true;if(!lost){notify('A közös mentés szünetel, újracsatlakozás…');lost=true}})
-   .finally(()=>{syncing=false})
+   .catch(()=>{localDirty=true;pendingForce||=doForce;httpOpen=false;if(!lost){notify('A közös mentés szünetel, újracsatlakozás…');lost=true}})
+   .finally(()=>{syncing=false;if(wsOpen&&(localDirty||events.length))sendSyncNow()})
  }
 
  let queued=false
@@ -157,45 +160,62 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   }else if(!syncTimer)syncTimer=setTimeout(()=>{syncTimer=0;sendSyncNow(false)},12)
  }
 
- // Ultra-low-latency 36 Hz compact pose sender over open WebSocket with zero-bufferbloat guard!
+ // Sample the latest pose only. One final identical sample cancels prediction on stop.
  const r3=n=>Math.round(n*1000)/1000
  function sendMotion(){
-  if(leaving||document.hidden||!ws||ws.readyState!==1||ws.bufferedAmount>512)return
+  if(leaving||document.hidden||!wsOpen||!ws||ws.readyState!==1||ws.bufferedAmount>512)return
   let pose=position()
   if(!pose)return
   let x=r3(pose.x),y=r3(pose.y),z=r3(pose.z),yaw=r3(pose.yaw),pitch=r3(pose.pitch)
-  if(lastSentPose&&x===lastSentPose.x&&y===lastSentPose.y&&z===lastSentPose.z&&yaw===lastSentPose.yaw&&pitch===lastSentPose.pitch)return
+  const still=lastSentPose&&x===lastSentPose.x&&y===lastSentPose.y&&z===lastSentPose.z&&yaw===lastSentPose.yaw&&pitch===lastSentPose.pitch
+  if(still&&!confirmStop)return
+  confirmStop=!!lastSentPose&&!still
   lastSentPose={x,y,z,yaw,pitch}
   try{ws.send('{"type":"m","p":['+x+','+y+','+z+','+yaw+','+pitch+','+Math.round(performance.timeOrigin+performance.now())+']}')}catch{}
  }
 
  function sendActivityAndPing(){
-  if(leaving||!ws||ws.readyState!==1)return
+  if(leaving||!wsOpen||ws?.readyState!==1)return
+  if(performance.now()-lastPong>12000&&!document.hidden){disconnect(ws);return}
   let act=activity()
   if(act!==lastAct){lastAct=act;try{ws.send(JSON.stringify({type:'act',activity:act}))}catch{}}
   try{ws.send(JSON.stringify({type:'ping',t:performance.now()}))}catch{}
  }
 
+ function scheduleRetry(){
+  if(leaving||retryTimer)return
+  startHttpFallback()
+  retryTimer=setTimeout(()=>{retryTimer=0;openSocket()},reconnectDelay)
+  reconnectDelay=Math.min(15000,reconnectDelay*2)
+ }
+
+ function disconnect(sock){
+  if(ws!==sock)return
+  ws=null;wsOpen=false;rttMs=null
+  clearTimeout(ackTimer)
+  if(pendingAck){
+   events.unshift(...pendingAck.batch)
+   localDirty=true;pendingForce||=pendingAck.doForce
+   pendingAck=null;syncing=false
+  }
+  try{sock.close()}catch{}
+  scheduleRetry()
+ }
+
  function openSocket(){
-  if(leaving)return
+  if(leaving||ws)return
   let proto=location.protocol==='https:'?'wss:':'ws:'
   let sock
   try{sock=new WebSocket(proto+'//'+location.host+'/ws?token='+encodeURIComponent(token))}
-  catch{startHttpFallback();return}
+  catch{scheduleRetry();return}
   ws=sock
-  sock.onopen=()=>{
-   wsOpen=true;reconnectDelay=250;lastSentPose=null
-   if(fallbackMotion){fallbackMotion.stop();fallbackMotion=null}
-   if(fallbackSyncTimer){clearInterval(fallbackSyncTimer);fallbackSyncTimer=0}
-   if(lost){notify('A közös labor újra elérhető.');lost=false}
-   sendMotion()
-   sendActivityAndPing()
-   if(localDirty||events.length)sendSyncNow(false)
-  }
+  // Some proxies accept the connection but never complete the upgrade.
+  const handshake=setTimeout(()=>disconnect(sock),4000)
   sock.onmessage=e=>{
+   if(ws!==sock||leaving)return
    let msg
    try{msg=JSON.parse(e.data)}catch{return}
-   if(msg.type==='pong'){rttMs=Math.max(1,Math.round(performance.now()-msg.t));return}
+   if(msg.type==='pong'){lastPong=performance.now();rttMs=Math.max(1,Math.round(performance.now()-msg.t));return}
    if(msg.type==='m'){
     if(Array.isArray(msg.p))peerView({name:msg.n,pos:{x:msg.p[0],y:msg.p[1],z:msg.p[2],yaw:msg.p[3],pitch:msg.p[4],t:msg.p[5]}})
     else peerView(msg.peer)
@@ -203,10 +223,17 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    }
    if(msg.type==='peer'){handlePeerUpdate(msg.peer);return}
    if(msg.type==='hello'){
+    clearTimeout(handshake)
+    wsOpen=true;httpOpen=false;reconnectDelay=500;lastSentPose=null;lastPong=performance.now()
+    fallbackMotion?.stop();fallbackMotion=null
+    clearInterval(fallbackSyncTimer);fallbackSyncTimer=0
+    if(lost){notify('A közös labor újra elérhető.');lost=false}
     applyIncomingState(msg.rev,msg.state,'')
     remote=msg.peer||null
     if(msg.motion)peerView(msg.motion)
     else if(!remote)peerView(null)
+    sendMotion();sendActivityAndPing()
+    if(localDirty||events.length)sendSyncNow()
     return
    }
    if(msg.type==='state'){
@@ -214,9 +241,10 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
     return
    }
    if(msg.type==='ack'){
-    let base=pendingAck?.id===msg.id?pendingAck.sent:null
-    if(pendingAck?.id===msg.id){pendingAck=null;syncing=false}
-    applyIncomingState(msg.rev,msg.state,msg.conflict,base)
+    if(pendingAck?.id!==msg.id)return
+    const base=pendingAck.sent
+    clearTimeout(ackTimer);pendingAck=null;syncing=false
+    applyIncomingState(msg.rev,msg.accepted?base:msg.state,msg.conflict,base)
     if(msg.peer!==undefined)handlePeerUpdate(msg.peer)
     if(localDirty||events.length)sendSyncNow(false)
     return
@@ -229,33 +257,34 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    }
   }
   sock.onclose=ev=>{
-   wsOpen=false;syncing=false;pendingAck=null
-   if(leaving)return
-   if(ev.code===4001){sessionStorage.removeItem('netshift.room');location.replace('/');return}
-   if(!lost){notify('Kapcsolat újracsatlakozása…');lost=true}
-   setTimeout(()=>{
-    if(!leaving)openSocket()
-   },reconnectDelay)
-   reconnectDelay=Math.min(2000,reconnectDelay*2)
+   clearTimeout(handshake)
+   if(ws!==sock)return
+   if(ev.code===4001){leaving=true;sessionStorage.removeItem('netshift.room');location.replace('/')}
+   disconnect(sock)
   }
-  sock.onerror=()=>{try{sock.close()}catch{}}
+  sock.onerror=()=>{clearTimeout(handshake);disconnect(sock)}
  }
 
  function startHttpFallback(){
   if(fallbackMotion)return
   fallbackMotion=liveMotion(token,position,peerView)
   fallbackSyncTimer=setInterval(()=>{if(!leaving&&!wsOpen)sendSyncNow(false)},500)
+  sendSyncNow()
  }
 
- let motionTimer=setInterval(sendMotion,28)
+ let motionTimer=setInterval(sendMotion,sampleMs)
  let pingTimer=setInterval(sendActivityAndPing,2500)
  // Zero-allocation safety check: only serializes if localDirty or queued events exist!
  let dirtyTimer=setInterval(()=>{if(!leaving&&!syncing&&(localDirty||events.length))sendSyncNow(false)},1200)
 
  openSocket()
 
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastPong=performance.now();sendActivityAndPing()}})
  window.addEventListener('pagehide',()=>{
   if(leaving)return
+  leaving=true
+  clearTimeout(retryTimer);fallbackMotion?.stop()
   saveRoomBackup(snapshot())
   // Flush pending state reliably via keepalive fetch on tab close
   let sent=snapshot()
@@ -269,7 +298,6 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  document.addEventListener('click',async e=>{
   if(e.target.id!=='leaveLab')return
   leaving=true
-  clearInterval(motionTimer);clearInterval(pingTimer);clearInterval(dirtyTimer);clearTimeout(syncTimer)
   saveRoomBackup(snapshot())
   try{
    let sent=snapshot()
@@ -279,8 +307,10 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
    await post('/leave',{})
   }catch{
    notify('Nem sikerült kilépni, próbáld újra.')
-   leaving=false;openSocket();return
+   leaving=false;if(!ws)openSocket();return
   }
+  clearInterval(motionTimer);clearInterval(pingTimer);clearInterval(dirtyTimer);clearInterval(fallbackSyncTimer)
+  clearTimeout(syncTimer);clearTimeout(retryTimer);clearTimeout(ackTimer)
   try{ws?.close()}catch{}
   fallbackMotion?.stop()
   sessionStorage.removeItem('netshift.room')

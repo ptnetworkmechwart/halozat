@@ -8,9 +8,10 @@ const V=T.Vector3,pi=Math.PI,S=.000424
 export function hardware(host,texture,noise,bloom){
 const root=new T.Group()
 host.add(root);root.position.set(0,1.53,.575);root.scale.setScalar(S)
-let base=new T.Group(),dynamic=new T.Group(),preview=new T.Group(),loose=new T.Group()
-root.add(base,dynamic,preview,loose)
-let sockets={},cache=new Map(),fixed=[],lights=[],lastBuild='',signature='',ghostKey='',curRackH=1370
+let base=new T.Group(),overview=new T.Group(),dynamic=new T.Group(),preview=new T.Group(),loose=new T.Group()
+root.add(base,overview,dynamic,preview,loose)
+overview.visible=false
+let sockets={},cache=new Map(),lights=[],leds,lastBuild='',signature='',ghostKey='',curRackH=1370
 const std=(color,metalness=.17,roughness=.38)=>new T.MeshStandardMaterial({color,metalness,roughness})
 function mat(c){if(c.isMaterial)return c
  if(!cache.has(c))cache.set(c,c.startsWith('!')?new T.MeshBasicMaterial({color:'#'+c.slice(1)}):std(c))
@@ -27,21 +28,21 @@ function panelTexture(w,h,draw){
 }
 function face(p,x,y,z,w,h,m){return mesh(p,new T.PlaneGeometry(w,h),m,x,y,z)}
 function release(p){
- p.traverse(o=>{if(o.isSprite){o.material.dispose()}if(o.isMesh){o.geometry.dispose()
+ p.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isSprite){o.material.dispose()}if(o.isMesh){o.geometry.dispose()
  if(o.material.map&&o.material.map!==bloom){o.material.map.dispose();o.material.dispose()}}})
  p.clear()
 }
 function batch(p){
  let lists=new Map()
  for(let o of p.children){
- if(!o.isMesh||o.userData.keep)continue
+ if(!o.isMesh)continue
  let m=o.material
  if(!lists.has(m))lists.set(m,[])
  o.updateMatrix()
  let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry
  geo.applyMatrix4(o.matrix);lists.get(m).push(geo)
  }
- for(let o of p.children.slice())if(o.isMesh&&!o.userData.keep){p.remove(o);o.geometry.dispose()}
+ for(let o of p.children.slice())if(o.isMesh){p.remove(o);o.geometry.dispose()}
  for(let [m,gs] of lists){mesh(p,mergeGeometries(gs),m,0,0,0);for(let g of gs)g.dispose()}
 }
 function rect(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}
@@ -89,9 +90,30 @@ function port(id,x,y,consolePort=false,wanSerial=false){
  box(base,x,y+23,21,64,3,6,rim)
  box(base,x-23,y+23,24,16,7,3,black)
  box(base,x+23,y+23,24,16,7,3,black)
- let lamp=box(base,x-23,y+23,26,13,4.7,2,'#172a27');lamp.userData.keep=true
- let activity=box(base,x+23,y+23,26,13,4.7,2,'#172a27');activity.userData.keep=true
- sockets[id]={id,x,y,lamp,activity,consolePort,wanSerial}
+ let lamp=lights.length
+ lights.push([x-23,y+23],[x+23,y+23])
+ sockets[id]={id,x,y,lamp,consolePort,wanSerial}
+}
+// A rack has dozens of ports. Draw all its LEDs together and only upload
+// instance colours when a link or activity light actually changes.
+function buildLights(){
+ leds=new T.InstancedMesh(new T.BoxGeometry(13,4.7,2),mat('!ffffff'),lights.length)
+ let transform=new T.Matrix4()
+ for(let [i,[x,y]] of lights.entries()){
+  leds.setMatrixAt(i,transform.makeTranslation(x,y,26))
+  leds.setColorAt(i,mat('#172a27').color)
+ }
+ base.add(leds)
+ // In the room view a port is only a few pixels wide. Keep the labels,
+ // LEDs and cables, but skip individual pins and screw threads.
+ release(overview);overview.visible=false
+ box(overview,0,0,-94,1610,curRackH,161,rubber)
+ for(let p of Object.values(sockets))box(overview,p.x,p.y,10,64,46,16,black)
+ batch(overview)
+}
+function setLight(index,colour){
+ leds.setColorAt(index,mat(colour).color)
+ leds.instanceColor.needsUpdate=true
 }
 function device(y,w,h,m,x=0){
  box(base,x,y,-50,w,h,100,dark,8)
@@ -306,7 +328,7 @@ function directCable(group,p,type,n){
 }
 function sync(s,rackId=1){
  let bKey=[rackId,(rackSlots(s)[rackId]||[]).join(','),Object.keys(s.devices).sort().join(',')].join('|')
- if(lastBuild!==bKey){lastBuild=bKey;build(s,rackId);signature='';preview.visible=false;ghostKey=''}
+ if(lastBuild!==bKey){lastBuild=bKey;build(s,rackId);buildLights();signature='';preview.visible=false;ghostKey=''}
  let str=rackId+'|'+s.cables.filter(w=>sockets[w.a]||sockets[w.b]).map(w=>[w.a,w.b,w.type].join('/')).join('|')
  if(str!==signature){
  signature=str;release(dynamic)
@@ -339,25 +361,32 @@ function sync(s,rackId=1){
   if(p.id.startsWith('WAN:')){
    let k=p.id.slice(4),otherWan='WAN:'+(k.startsWith('A')?'B'+k.slice(1):'A'+k.slice(1))
    let wHere=wire(s,p.id),wThere=wire(s,otherWan),bothUp=!!(wHere&&wThere&&linkReady(s,p.id))
-   p.lamp.material=mat(bothUp?'!56ff84':(wHere||wThere)?'!ff9900':'#172a27')
+   setLight(p.lamp,bothUp?'!56ff84':(wHere||wThere)?'!ff9900':'#172a27')
    p.on=bothUp
    continue
   }
   if(p.id.startsWith('WP:')){
    let k=p.id.slice(3),wRoom=wire(s,'WO:'+k),wRack=wire(s,p.id),bothUp=!!(wRoom&&wRack&&linkReady(s,p.id))
-   p.lamp.material=mat(bothUp?'!56ff84':(wRoom||wRack)?'!ff9900':'#172a27')
+   setLight(p.lamp,bothUp?'!56ff84':(wRoom||wRack)?'!ff9900':'#172a27')
    p.on=bothUp
    continue
   }
   let q=state(s,wire(s,p.id))
   if(q==='UP'&&!linkReady(s,p.id))q='WAIT'
-  p.lamp.material=mat(q==='COM'?'!3eefff':q==='UP'?'!56ff84':q==='EMPTY'||q==='POWER'?'#172a27':'!ff8000')
+  setLight(p.lamp,q==='COM'?'!3eefff':q==='UP'?'!56ff84':q==='EMPTY'||q==='POWER'?'#172a27':'!ff8000')
   p.on=q==='UP'
  }
 }
-function tick(time){
- let i=0
- for(let p of Object.values(sockets)){i++;p.activity.material=mat(p.on&&Math.sin(i+time*11)>.24?'!f0fd70':'#172a27')}
+function tick(time,simple=false){
+ if(overview.visible!==simple){
+  overview.visible=simple
+  for(let m of base.children)m.visible=!simple||m===leds||!!m.material.map
+ }
+ for(let p of Object.values(sockets)){
+  let lit=p.on&&Math.sin(1+p.lamp/2+time*11)>.24
+  if(p.lit===lit)continue
+  p.lit=lit;setLight(p.lamp+1,lit?'!f0fd70':'#172a27')
+ }
 }
 let focus=new T.PerspectiveCamera(26,1,.08,30),plane=new T.Plane(),normal=new V(),origin=new V()
 function view(rect,zoom,ax,ay,panX,panY){

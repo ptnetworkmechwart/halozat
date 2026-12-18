@@ -50,3 +50,9 @@
 .modeList button.locked{opacity:.52;cursor:not-allowed;background:#f1f5f9;border-color:#cbd5e1}
 .modeList button.locked:hover{transform:none;border-color:#cbd5e1;background:#f1f5f9}
 .modeList small.lockTag{color:#64748b;font-weight:700}
+.hubfoot{flex-wrap:wrap}
+.graphicMode{display:flex;align-items:center;flex-direction:row;gap:8px;margin:0 auto 0 0;font-size:14px;font-weight:600;color:var(--navy)}
+.graphicMode select{font:inherit;color:var(--navy);padding:7px 8px;background:#fff;border:1px solid #94a3b8;border-radius:5px;cursor:pointer}
+.graphicMode small{font-size:10px;letter-spacing:0;color:#475569}
+.fastGraphics #overlay{backdrop-filter:none}
+@media(max-width:980px){.hubfoot{gap:7px}.hubfoot button{padding:8px}.graphicMode small{display:none}}

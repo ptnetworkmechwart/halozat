@@ -1,4 +1,5 @@
 import http from 'node:http'
+import {gzipSync} from 'node:zlib'
 import {createHash,randomBytes} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync,rmSync} from 'node:fs'
 import {writeFile,rename} from 'node:fs/promises'
@@ -44,6 +45,16 @@ function attachWebSocket(socket,onMessage,onClose){
   if(closed||socket.destroyed||!socket.writable)return false
   try{socket.write(wsEncode(typeof obj==='string'?obj:JSON.stringify(obj),1));return true}catch{return false}
  }
+ // Motion is replaceable. While the TCP buffer drains keep just the latest
+ // sample, including the final position. Saves still use ordered delivery.
+ let pendingMotion=null
+ const motion=payload=>{
+  if(socket.writableNeedDrain)pendingMotion=payload
+  else send(payload)
+ }
+ socket.on('drain',()=>{
+  if(pendingMotion!==null){send(pendingMotion);pendingMotion=null}
+ })
  const close=(code=1000)=>{
   if(closed)return
   closed=true
@@ -82,7 +93,7 @@ function attachWebSocket(socket,onMessage,onClose){
  })
  socket.on('close',()=>{if(!closed){closed=true;onClose()}})
  socket.on('error',()=>{if(!closed){closed=true;try{socket.destroy()}catch{};onClose()}})
- return {send,close,ping}
+ return {send,motion,close,ping}
 }
 
 export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RENDER?'.netshift-rooms':'../.netshift-rooms'),teacher=process.env.TEACHER_KEY||'dori123'){
@@ -90,6 +101,9 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  const lobbyFile=join(folder,'_lobbies.json')
  const rooms=new Map(),players=new Map()
  const lobbyHtml=readFileSync(join(dir,'lobby.html'),'utf8'),html=game&&readFileSync(game)
+
+ // The self-contained game is identical for every student. Compress once.
+ const compressed=html&&gzipSync(html)
 
  function saveLobbiesMeta(){
   let list=[...rooms.values()].map(r=>({code:r.code,label:r.label,variant:r.variant||'lab',locked:!!r.locked,createdAt:r.createdAt}))
@@ -158,8 +172,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let peer=otherInRoom(target.room,target)
   let pos=peer?.pos
   if(target.ws){
-   if(pos)target.ws.send('{"type":"m","n":'+JSON.stringify(peer.name)+',"p":['+pos.x+','+pos.y+','+pos.z+','+pos.yaw+','+pos.pitch+','+pos.t+']}')
-   else target.ws.send('{"type":"m","peer":null}')
+   if(pos)target.ws.motion('{"type":"m","n":'+JSON.stringify(peer.name)+',"p":['+pos.x+','+pos.y+','+pos.z+','+pos.yaw+','+pos.pitch+','+pos.t+']}')
+   else target.ws.motion('{"type":"m","peer":null}')
   }
   let out=target.stream
   if(out&&!out.destroyed&&!out.writableEnded&&!out.writableNeedDrain)out.write(JSON.stringify(pos?{name:peer.name,pos}:null)+'\n')
@@ -234,7 +248,10 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    }
   }
   let peer=inRoom(r).find(q=>p!==q)
-  return {rev:r.rev,state:conflict||data.rev!==r.rev?r.state:undefined,conflict,peer:peer?info(peer):null}
+  // Only elide the echo when the authoritative result exactly matches
+  // the submitted state. Concurrent merges and conflicts still send it.
+  const accepted=data.compactAck&&data.state&&!conflict&&(r.state===data.state||same(r.state,data.state))
+  return {rev:r.rev,accepted:accepted||undefined,state:!accepted&&(conflict||data.rev!==r.rev)?r.state:undefined,conflict,peer:peer?info(peer):null}
  }
 
  function sweepIdle(){
@@ -257,6 +274,13 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
 
  let server=http.createServer(async(req,res)=>{
   function send(data,status=200,mime='application/json'){
+   if(data===html&&html){
+    res.setHeader('Vary','Accept-Encoding')
+    if(/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+     res.setHeader('Content-Encoding','gzip')
+     data=compressed
+    }
+   }
    res.writeHead(status,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'})
    res.end(req.method==='HEAD'?undefined:(mime==='application/json'?JSON.stringify(data):data))
   }

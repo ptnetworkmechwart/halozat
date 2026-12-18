@@ -114,7 +114,7 @@ function importProgress(){
 }
 if($('saveBtn'))$('saveBtn').onclick=exportProgress
 window.addEventListener('pagehide',flush)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){lastRender=0;keys={};flush()}})
 setInterval(()=>{if(!online&&room&&!mode&&JSON.stringify(data.view)!==JSON.stringify(room.position()))save()},1600)
 function openWorkshop(){
  open('workshop');win.className='office workshop'
@@ -901,15 +901,19 @@ function radar(now=0){
  g.fillStyle='#1b3a6b28';g.beginPath();g.moveTo(0,0);g.arc(0,0,4.5,-2.27,-.87);g.fill()
  g.fillStyle='#1b3a6b';g.beginPath();g.moveTo(0,-1.1);g.lineTo(.78,.82);g.lineTo(0,.48);g.lineTo(-.78,.82);g.fill();g.restore()
 }
-let step=0,lastRender=0,lastAudioAt=0,lastClockTxt=''
+let step=0,lastRender=0,lastActive=false,lastAudioAt=0,lastClockTxt=''
 function draw(t){
  requestAnimationFrame(draw)
- if(document.hidden)return
+ if(document.hidden){lastRender=0;lastActive=false;return}
  if(mode==='cable'){cable?.tick(t);return}
  if(mode||!room)return
  let active=room.peerMoving()||placing||drag||document.pointerLockElement||Object.values(keys).some(Boolean)
  if(!active&&t-lastRender<30)return
- let dt=lastRender?Math.min(.05,Math.max(.001,(t-lastRender)/1000)):.016
+ const elapsed=lastRender?t-lastRender:0
+ room.graphics.measure(active&&lastActive?elapsed:0)
+ lastActive=!!active
+ // Simulate ordinary slow frames in small steps, but never fast-forward a suspended tab.
+ let dt=elapsed?Math.min(.2,Math.max(.001,elapsed/1000)):.016
  lastRender=t
  let old=frame&&[frame.pos.x,frame.pos.z]
  frame=room.update(dt,t*.001,keys)
@@ -998,8 +1002,20 @@ function menu(group){
  let saved=data.extra[k]||data.states[k],here=!locked&&saved===s
  return `<button ${locked?'class="locked" disabled':'data-do="level" data-n="'+k+'"'}><b>${locked?'🔒':number(i)}</b><div><h2>${title}</h2><p>${desc}</p></div><small class="${locked?'lockTag':saved?.done?'good':here?'here':''}">${locked?'🔒 Zárolva':here?'Aktív · Indítás →':saved?.played?'Folytatás →':'Indítás →'}</small></button>`
  }).join('')}</div></div>`
- win.innerHTML+=`<div class="hubfoot"><p>Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · műhely</p>
+ let gfx=room?.graphics
+ win.innerHTML+=`<div class="hubfoot">
+ ${gfx?`<label class="graphicMode">Grafika
+ <select id="graphicMode">
+ <option value="auto">Automatikus</option><option value="fast">Iskolai gép</option><option value="detail">Részletes</option>
+ </select><small id="graphicStatus"></small></label>`:''}
  <button class="action ghost" data-do="exportSave">💾 Mentés fájlba</button><button class="action ghost" data-do="importSave">📂 Betöltés</button><button class="action ghost" data-do="coop">Közös labor</button>${online?'':'<button class="action ghost" data-do="reset">Újrakezdés</button>'}<button class="action" data-do="close">Vissza a terembe</button></div>`
+ if(gfx){
+  let select=$('graphicMode')
+  select.value=gfx.mode
+  const status=()=>{$('graphicStatus').textContent=[gfx.fast?'Gyors':'Részletes',gfx.fps?gfx.fps+' FPS':''].filter(Boolean).join(' · ')}
+  select.onchange=()=>{gfx.select(select.value);status();select.blur()}
+  status()
+ }
 }
 function switchLevel(k,reset=false){
  if(!['empty','school','site2'].includes(k)){toast('Ez a játékmód jelenleg zárolva van.');return}
