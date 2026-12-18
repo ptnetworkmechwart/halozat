@@ -51,6 +51,7 @@ function zone([x,y,z],site,school){
  if(z>4.4&&x<-.52&&x>-4.99)return 'steps'
  if(y>=upper-.01)return school&&x>7.05?'teachers':'upper'
  if(z<-.68)return x>5.95?'lab2':'lab'
+ if(site&&z>=6)return 'passage'
  if(x<=5.95)return 'admin'
  if(!site)return 'office'
  return x<11.95?'hall':x<18.4?'yard':x<22.6?'branch':'desks'
@@ -63,7 +64,8 @@ export function floorRoute(a,b,site=false,school=false,lane=0){
   lab2:['lab',[6.33,0,-2.36+l],[5.58,0,-2.36+l]],
   lab:['admin',[.91+l,0,-1.08],[.91+l,0,-.28]],
   office:['admin',[6.36,0,3.54+l],[5.55,0,3.54+l]],
-  hall:['admin',[6.36,0,3.54+l],[5.55,0,3.54+l]],
+  passage:['admin',[2.8+l,0,7.45+l],[2.8+l,0,6.34],[2.8+l,0,5.23]],
+  hall:['passage',[9+l,0,5.36],[9+l,0,6.4],[9+l,0,7.45+l]],
   yard:['hall',[12.38,.045,3.54+l],[11.87,.045,3.54+l],[11.56,0,3.54+l]],
   branch:['yard',[18.82,.034,3.54+l],[18.52,.045,3.54+l],[18.07,.045,3.54+l]],
   desks:['branch',[22.96,.034,3.54+l],[22.24,.034,3.54+l]],

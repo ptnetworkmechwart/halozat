@@ -331,3 +331,8 @@ body:has(#hud:not([hidden]) :is(#carryBar,#placeBar):not([hidden])) #toast{top:7
 .wrPorts button:hover{border-color:#1d6cc4}
 .wrPorts [aria-pressed=true]{background:#1b3a6b;color:white;border-color:#1b3a6b}
 #window .wrPorts button small{color:inherit;text-transform:none;letter-spacing:normal;font-size:clamp(10px,1.1vw,12px)}
+
+.mapScroll{flex:1;min-height:0;width:100%;overflow:auto}
+.mapScroll #boardCanvas{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;box-shadow:none}
+.mapScroll.zoomed #boardCanvas{width:max(1800px,170%);height:auto}
+.boardWrap>.row{flex:none;flex-wrap:wrap;justify-content:center}

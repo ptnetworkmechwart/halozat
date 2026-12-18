@@ -1,3 +1,7 @@
+import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
+import {installed,betaWall} from './wall.js'
+import {wallWorkshop} from './wallUI.js'
+import {accessPoints,rackLabel} from './physical.js'
 import {renderPTServer,resetPTServerTab,renderPTWirelessRouter,renderPTAccessPoint,renderPTPrinter} from './ptui.js'
 import {gameMenu} from './gameMenu.js'
 import {online,record,notifyChange,connectionInfo,connect,sessionEnding} from './online.js'
@@ -7,7 +11,7 @@ import {present,allEndpoints,dev} from './physical.js'
 import {createSlot,tickets,steps6,stepsSrv,common6,solved,sixGoals,srvGoals,vlsm} from './scenarios.js'
 import {status6,dns6,web6,server6,linklocal,global6,canon} from './ipv6.js'
 import {valid,ipok,serverConf,serverDiag,serverCmd,dhcpDetail,httpRequest,wirelessConf,wirelessPos,cabinetState,wifiNetworks,wifiConnected,sandboxConf,makeDevice,rackSlots,linkReady,effectivePeer,printerConf,printJob} from './sim.js'
-import {drawTopology} from './topology.js'
+import {drawTopology,topologyHeight} from './topology.js'
 import {clients,extraClients,floor2Clients,schoolClients,allClients,phones,printers,wallMeta,adminForWall,wallForAdmin,isUpstairsPC,isSchool,isSite2,isPhone,isPrinter,client,names,laptops,laptopFor,targets,socket,wire,patch,peer} from './physical.js'
 import {logNat,diagnostics,pcCmd,dhcp,publicIP,site,ipPlan} from './sim.js'
 import {wanGuide,dhcpGuide} from './guides.js'
@@ -21,6 +25,7 @@ const canvas=$('world'),overlay=$('overlay'),win=$('window'),lsKey='netshift.hu.
 let data={states:[fresh(0),fresh(1),fresh(2)],active:0,mute:false},storage=true
 try{let stored=!online&&JSON.parse(localStorage.getItem(lsKey));if(stored?.states?.length===3)data=stored}catch{storage=false}
 data.states.forEach(st=>{migrate(st);if(!st.devices.SW3)st.devices.SW3=makeDevice('SW3')})
+const playerName=online?.name||'local'
 let cable=null
 data.extra??={}
 if(online){
@@ -29,6 +34,7 @@ if(online){
  data.slot=sl
 }
 if(!data.extra.empty||data.extra.empty.variant==='school'||data.extra.empty.variant==='site2')data.extra.empty=createSlot('empty')
+data.extra.empty.variant??='lab'
 if(!data.extra.school||data.extra.school.variant!=='school')data.extra.school=createSlot('school')
 if(!data.extra.site2||data.extra.site2.variant!=='site2')data.extra.site2=createSlot('site2')
 const maps=['empty','school','site2']
@@ -83,6 +89,7 @@ function save(){
 }
 function exportProgress(){
  let snap=JSON.parse(JSON.stringify(snapshot()))
+ releaseSheets(snap)
  if(!online){saveTimer=1;flush()}
  let code=(online?.code||'egyeni').replace(/[^A-Z0-9_-]/gi,'')
  let stamp=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')
@@ -110,6 +117,7 @@ async function importProgress(file){
  imported.variant??='lab'
  if(imported.variant!==(s.variant??'lab'))return 'Ez a mentés másik pályához tartozik. A főmenüben válaszd ki a hozzá tartozó pályát.'
  imported.kind='sandbox'
+ releaseSheets(imported)
  migrate(imported)
  sandboxConf(imported)
  const ends=imported.cables.flatMap(w=>[w.a,w.b])
@@ -215,8 +223,7 @@ function openCabinet(){
   ${itemRow('PH1','TEL-01 (Okostelefon)','Wi-Fi + Safari + Terminál · bárhová magaddal viheted','phone')}
   ${itemRow('PH2','TEL-02 (Okostelefon)','Wi-Fi + Safari + Terminál · bárhová magaddal viheted','phone')}
   ${itemRow('WR1','WR1 (Asztali Wireless Router)','Bármelyik szobában asztalra tehető, fali csatlakozóról kap netet','wr')}
-  ${itemRow('AP1','AP1 (Fali Access Point)','Csak a kihelyezett AP fali tartólapokra szerelhető fel','ap')}
-  ${itemRow('AP2','AP2 (Fali Access Point)','Csak a kihelyezett AP fali tartólapokra szerelhető fel','ap')}
+  ${accessPoints.map(id=>itemRow(id,id+' (Fali Access Point)','AP tartóra szerelhető · Alap hatótáv 10 m','ap')).join('')}
   <div class="row" style="margin-top:14px"><button class="action ghost" data-do="close">Bezárás · Esc</button></div>
  </div>`
  win.querySelectorAll('[data-cab]').forEach(b=>b.onclick=()=>{
@@ -229,15 +236,14 @@ function openCabinet(){
   }else if(act==='usePh'){
    phoneWin(id)
   }else if(act==='placeDev'){
-   let modeMap={WR1:'move_wr',AP1:'move_ap1',AP2:'move_ap2'}
-   let ghostMap={WR1:'wr',AP1:'ap1',AP2:'ap2'}
-   placing=modeMap[id];placeRot=wirelessPos(s)[id]?.ry||0
-   close(true);room?.setPlaceGhost(ghostMap[id],placeRot);syncPlaceBar()
+   const kind=id==='WR1'?'wr':id.toLowerCase()
+   placing='move_'+kind;placeRot=wirelessPos(s)[id]?.ry||0
+   close(true);room?.setPlaceGhost(kind,placeRot);syncPlaceBar()
    toast('Vidd a(z) '+id+' eszközt bármelyik szobába és kattints / nyomd meg az E-t a lerakáshoz!')
   }else if(act==='store'){
    cab[id]='cabinet'
-   // Disconnect physical cables if returning WR1/AP1/AP2 to cabinet
-   if(id==='WR1'||id==='AP1'||id==='AP2'){
+   // Disconnect physical cables if returning wireless equipment to cabinet
+   if(id==='WR1'||accessPoints.includes(id)){
     s.cables=s.cables.filter(w=>!w.a.startsWith(id+':')&&!w.b.startsWith(id+':'))
    }
    clickSound('out');save();hud();syncPhoneHand()
@@ -251,21 +257,23 @@ function syncPlaceBar(){
  if(!bar)return
  if(!placing){bar.hidden=true;bar.innerHTML='';room?.setPlaceGhost('');return}
  bar.hidden=false
- let labels={pc:'PC munkaállomás',router:'Router',switch:'Switch',srv:'Szerver (SRV)',wr:'Wireless Router (WR1 · asztalra)',ap:'Access Point (fali tartóra)',move_wr:'WR1 Wireless Router (asztalra)',move_ap1:'AP1 Access Point (fali tartóra)',move_ap2:'AP2 Access Point (fali tartóra)',place_ph1:'TEL-01 (állványra)',place_ph2:'TEL-02 (állványra)'}
- let isWall=placing==='move_ap1'||placing==='move_ap2'
+ let labels={pc:'PC munkaállomás',router:'Router',switch:'Switch',srv:'Szerver (SRV)',wr:'Wireless Router (WR1 · asztalra)',ap:'Access Point (fali tartóra)',move_wr:'WR1 Wireless Router (asztalra)',place_ph1:'TEL-01 (állványra)',place_ph2:'TEL-02 (állványra)'}
+ let isWall=placing.startsWith('move_ap')
+ if(isWall)labels[placing]=placing.slice(5).toUpperCase()+' Access Point (fali tartóra)'
  bar.innerHTML=`<div><strong>3D Elhelyező mód · ${labels[placing]||placing}</strong><span>${isWall?'Nézz egy kihelyezett <b>AP TARTÓ</b> fali lap felé · <b>Bal klikk / E</b> Felszerelés · <b>Q</b> Vissza szekrénybe':'Mozgasd a kamerát · <b>Bal klikk / E</b> Lerakás · <b>R</b> Forgatás · <b>Q</b> Vissza szekrénybe'}</span></div>${isWall?'':'<button id="rotPlace">Forgatás (R)</button>'}<button id="exitPlace">Vissza (Q)</button>`
  if($('rotPlace'))$('rotPlace').onclick=()=>{placeRot=(placeRot+Math.PI/2)%(Math.PI*2);room?.setPlaceGhost(placing==='move_wr'?'wr':placing==='place_ph1'?'ph1':placing==='place_ph2'?'ph2':placing,placeRot);lockLook()}
  $('exitPlace').onclick=()=>{dropHeld();lockLook()}
 }
 function dropHeld(){
+ if(putSheet(s,playerName)){refresh();toast('A lap visszakerült oda, ahonnan felvetted.');return true}
  if(placing){
-  let map={move_wr:'WR1',move_ap1:'AP1',move_ap2:'AP2',place_ph1:'PH1',place_ph2:'PH2'}
-  let devId=map[placing]
+  let map={move_wr:'WR1',place_ph1:'PH1',place_ph2:'PH2'}
+  let devId=placing.startsWith('move_ap')?placing.slice(5).toUpperCase():map[placing]
   placing=null;syncPlaceBar()
   if(devId){
    let cab=cabinetState(s)
    cab[devId]='cabinet'
-   if(devId==='WR1'||devId==='AP1'||devId==='AP2')s.cables=s.cables.filter(w=>!w.a.startsWith(devId+':')&&!w.b.startsWith(devId+':'))
+   if(devId==='WR1'||accessPoints.includes(devId))s.cables=s.cables.filter(w=>!w.a.startsWith(devId+':')&&!w.b.startsWith(devId+':'))
    save();hud();syncPhoneHand();beep(320,.05,.12)
    toast((names[devId]||devId)+' visszatéve az Eszközszekrénybe.')
   }
@@ -288,18 +296,21 @@ function confirmPlace(){
  if(!placing)return
  const gp=room?.placementPoint()
  if(!gp){
-  if(placing!=='move_ap1'&&placing!=='move_ap2')toast('Foglalt vagy nem használható hely. Nézz szabad területre.')
+  if(!placing.startsWith('move_ap'))toast('Foglalt vagy nem használható hely. Nézz szabad területre.')
   else toast('Az Access Pointot csak egy kihelyezett AP TARTÓ fali lapra lehet felszerelni! Nézz a fali tartó felé.')
   return
  }
  let cab=cabinetState(s)
- if(placing==='move_ap1'||placing==='move_ap2'){
-  let id=placing==='move_ap1'?'AP1':'AP2',otherId=id==='AP1'?'AP2':'AP1'
+ if(placing.startsWith('move_ap')){
+  const id=placing.slice(5).toUpperCase()
+  for(const otherId of accessPoints){
+   if(otherId===id)continue
   let op=wirelessPos(s)[otherId]
   if(cab[otherId]==='placed'&&op&&Math.hypot(op.x-gp.x,op.z-gp.z)<.4&&op.room===gp.room){
    toast('Erre az AP tartóra már fel van szerelve a(z) '+otherId+'!')
    return
   }
+ }
  }
  if(placing==='place_ph1'||placing==='place_ph2'){
   let id=placing==='place_ph1'?'PH1':'PH2'
@@ -308,8 +319,8 @@ function confirmPlace(){
   toast('✓ '+names[id]+' letéve a szobában!')
   return
  }
- if(placing==='move_wr'||placing==='move_ap1'||placing==='move_ap2'){
-  let id=placing==='move_wr'?'WR1':placing==='move_ap1'?'AP1':'AP2'
+ if(placing==='move_wr'||placing.startsWith('move_ap')){
+  let id=placing==='move_wr'?'WR1':placing.slice(5).toUpperCase()
   if(s.kind==='sandbox'){
    let sb=sandboxConf(s)
    if(id==='WR1')sb.hasWr=true
@@ -317,8 +328,8 @@ function confirmPlace(){
   }
   wirelessPos(s)[id]={...gp};cab[id]='placed'
   placing=null;syncPlaceBar();clickSound('in');save();hud()
-  let roomName=isSchool(s)?(['Szerverterem','101 · Infó terem','102 · Infó terem','Emelet / Tanári','Titkárság'][gp.room]||'Iskola'):(['Szerverlabor','Gépterem 1','Gépterem 2','Emelet'][gp.room]||'Labor')
-  toast('✓ '+id+(id==='WR1'?' elhelyezve asztalra':' felszerelve a falra')+' ('+roomName+')! Kösd be egy közeli fali csatlakozóba!')
+  let roomName=gp.room===5?'Burgundia':isSchool(s)?(['Szerverterem','101 · Infó terem','102 · Infó terem','Emelet / Tanári','Titkárság'][gp.room]||'Iskola'):(['Szerverlabor','Gépterem 1','Gépterem 2','Emelet'][gp.room]||'Labor')
+  toast('✓ '+id+(id==='WR1'?' elhelyezve asztalra':' felszerelve a falra')+' ('+roomName+')! Kösd a hálózatra UTP kábellel!')
   return
  }
 }
@@ -336,9 +347,33 @@ function wirelessWin(id){
  }
  renderPTAccessPoint(win,s,id,{
   refresh,toast,beep,
-  moveAp:()=>{placing=id==='AP1'?'move_ap1':'move_ap2';close();room?.setPlaceGhost(id==='AP1'?'ap1':'ap2',0);syncPlaceBar()},
+  moveAp:()=>{placing='move_'+id.toLowerCase();close();room?.setPlaceGhost(id.toLowerCase(),0);syncPlaceBar()},
   storeAp:()=>{cabinetState(s)[id]='cabinet';s.cables=s.cables.filter(w=>!w.a.startsWith(id+':')&&!w.b.startsWith(id+':'));clickSound('out');close();refresh();toast(id+' visszatéve az Eszközszekrénybe.')}
  })
+}
+function readPaper(at){
+ open('paper');win.className='compact'
+ const pile=sheetsAt(s,at).reverse()
+ let index=0
+ function show(){
+  const page=pile[index]
+  win.innerHTML=top((isPrinter(at)?'Kiadótálca':'Asztal')+' · '+names[at],'pc')+`<div class="paperViewer">
+   <div class="row"><button id="prevSheet" class="action ghost" ${index?'':'disabled'}>‹</button>
+    <b>${index+1} / ${pile.length}</b><button id="nextSheet" class="action ghost" ${index+1<pile.length?'':'disabled'}>›</button>
+    <button class="action" id="takeSheet">Lap felvétele</button>
+    <button class="action ghost" id="useMachine">${isPrinter(at)?'Nyomtató':'Számítógép'} használata</button>
+   </div>
+   <article><small>NETSHIFT　/　${esc(page.from)}</small><h2>${esc(page.title)}</h2><p>${esc(page.body)}</p></article>
+  </div>`
+  $('prevSheet').onclick=()=>{index--;show()}
+  $('nextSheet').onclick=()=>{index++;show()}
+  $('useMachine').onclick=()=>isPrinter(at)?printerWin(at):desktop(at)
+  $('takeSheet').onclick=()=>{
+   if(!pickSheet(s,page.id,playerName)){close();return toast('A lap már nincs itt.')}
+   record('Nyomtatott lap felvétele');save();close()
+  }
+ }
+ show()
 }
 function printerWin(id='PRT1'){
  open('printer')
@@ -381,13 +416,20 @@ function clickSound(kind='in'){
 function handleCarryUse(id){
  if(id.startsWith('box')){openCableBox();return}
  if(id==='cabinet'){openCabinet();return}
- if(id==='rack'){cabling(carry,1);return}
- if(id==='rack2'){cabling(carry,2);return}
+
  openPortPlug(id)
 }
+function installWall(key,source){
+ open('wall')
+ wallWorkshop(win,s,key,top,msg=>{record(key+' · '+msg);save();clickSound('in')},()=>{
+  if(source.startsWith('WO:')&&!installed(s,key))close()
+  else openPortPlug(source)
+ })
+}
 function openPortPlug(id,stepState=null){
+ if(id.startsWith('WO:')&&!installed(s,id.slice(3)))return installWall(id.slice(3),id)
  open('port')
- let srvCon=id==='SRV'&&(carry?.type==='con'||stepState==='serial'),isLt=laptops.includes(id),isSrv=id==='SRV',isPc=allClients.includes(id),isWr=id==='WR1',isAp=id==='AP1'||id==='AP2',isPrt=isPrinter(id),isWo=id.startsWith('WO:'),isRiser=id==='RISER_FSZ'||id==='RISER_EM',isAdminWall=id==='ADMIN_F'||id==='ADMIN_E'
+ let srvCon=id==='SRV'&&(carry?.type==='con'||stepState==='serial'),isLt=laptops.includes(id),isSrv=id==='SRV',isPc=allClients.includes(id),isWr=id==='WR1',isAp=accessPoints.includes(id),isPrt=isPrinter(id),isWo=id.startsWith('WO:'),isRiser=id==='RISER_FSZ'||id==='RISER_EM',isAdminWall=id==='ADMIN_F'||id==='ADMIN_E'
  win.className=isAdminWall?'portWin adminPortWin':'portWin'
  let wireCol=carry?types[carry.type].color:'#2563eb'
  let wireName=carry?types[carry.type].name:'UTP'
@@ -472,6 +514,7 @@ function openPortPlug(id,stepState=null){
     <div class="adminWallGrid">${aPorts.map(aid=>{
      let p='WA:'+aid,wk=wallForAdmin(aid),wo='WO:'+wk,meta=wallMeta[wk]
      let w=wire(s,p),wRoom=wire(s,wo),holding=carry?.from===p,seated=!!(w||holding),col=w?types[w.type].color:wireCol,eff=linkReady(s,p)
+     if(!installed(s,wk))return `<div class="awCell"><div class="awTop"><strong>${aid} ↔ ${wk}</strong><small>${meta.room.split('·')[0]}</small></div><button class="action wallStart" data-work-key="${wk}">${s.wallRuns?.[wk]?'Folytatás':'Kiépítés'} →</button></div>`
      let roomTxt=wRoom?label(peer(s,wo)):'üres'
      let admTxt=w?label(peer(s,p)):holding?'kézben…':'üres'
      let cls=eff?'up':(w||wRoom||holding)?'wait':''
@@ -489,6 +532,7 @@ function openPortPlug(id,stepState=null){
      </div>`
     }).join('')}</div>
    </div></div>`
+   if(betaWall(s))hint='Fali szerelés · BÉTA — válassz egy kiépítendő aljzatot. A kész portot UTP kábellel kötheted a switchhez.'
    actions=(carry?.from&&carry.from.startsWith('WA:')?'<button class="action" data-do="close">Tovább a Rack 01-hez →</button>':'')
 
     +'<button class="action ghost" data-do="close">Vissza · Esc</button>'
@@ -497,7 +541,7 @@ function openPortPlug(id,stepState=null){
    let isUp=id==='RISER_EM'
    let ports=isUp?['RISER:UP1','RISER:UP2']:['RISER:DN1','RISER:DN2']
    let otherPorts=isUp?['RISER:DN1','RISER:DN2']:['RISER:UP1','RISER:UP2']
-   let rackLabel=isUp?'Rack 02 (SW3 / fenti eszközök)':'Rack 01 (SW1 / SW2 / SRV-01)'
+   let rackLabel=isUp?(isSite2(s)?'Rack 05 (emelet)':'Rack 02 (emelet)'):'Rack 01 (SW1 / SW2 / SRV-01)'
    let wrong=carry&&['con','ser'].includes(carry.type)
    let statusLines=ports.map((p,idx)=>{
     let w=wire(s,p),ow=wire(s,otherPorts[idx]),eff=linkReady(s,p)
@@ -561,6 +605,7 @@ function openPortPlug(id,stepState=null){
    ${body}
    <div class="row">${actions}</div>
   </div>`
+  for(let button of win.querySelectorAll('[data-work-key]'))button.onclick=()=>installWall(button.dataset.workKey,id)
   for(let button of win.querySelectorAll('[data-wrport]'))button.onclick=()=>{
    wrPort=button.dataset.wrport;render()
    win.querySelector('[data-wrport="'+wrPort+'"]').focus({preventScroll:true})
@@ -657,8 +702,18 @@ marker.onclick=()=>use(marker.dataset.target)
 $('hud').append(marker)
 function openBoard(){
  open('board');win.className='office boardModal'
- win.innerHTML=top('Élő 2D Hálózati Topológia Térkép  ·  M / Esc','rack')+'<div class="boardWrap"><canvas id="boardCanvas" width="1800" height="1080"></canvas><div class="row"><button class="action" data-do="tester">Kábelvizsgáló</button><button class="action ghost" data-do="close">Vissza a terembe · M / Esc</button></div></div>'
- drawTopology($('boardCanvas'),s)
+ win.innerHTML=top('Élő 2D Hálózati Topológia Térkép  ·  M / Esc','rack')+'<div class="boardWrap"><div class="mapScroll"><canvas id="boardCanvas"></canvas></div><div class="row"><button id="enlarge" class="action ghost">Nagyítás +</button><button class="action" data-do="tester">Kábelvizsgáló</button><button class="action ghost" data-do="close">Vissza a terembe · M / Esc</button></div></div>'
+ const canvas=$('boardCanvas'),view=canvas.parentElement
+ // This is a separate 2D surface, independent of the WebGL rendering scale.
+ const height=topologyHeight(s)
+ canvas.width=3600;canvas.height=2*height
+ drawTopology(canvas,s)
+ $('enlarge').onclick=()=>{
+  const enlarged=view.classList.toggle('zoomed')
+  $('enlarge').textContent=enlarged?'Teljes térkép':'Nagyítás +'
+  if(!enlarged)view.scrollTo(0,0)
+ }
+
 }
 function cabling(initialCarry=null,rackId=1){
  if(mode==='cable')return
@@ -691,19 +746,28 @@ function use(expected){
  if(placing){confirmPlace();return}
  const q=room.target()
  if(!q||expected&&q.id!==expected)return toast('Menj közelebb, és nézz közvetlenül az eszközre.')
- if(s.devices[q.id])return cabling(carry,rackSlots(s)[2].includes(q.id)?2:1)
+ if(inHand(s,playerName)){
+  const bin=q.id.startsWith('bin')
+  if(!bin&&!allClients.includes(q.id))return toast('Nézz egy PC asztalára vagy a papírgyűjtőre, majd nyomj E-t.')
+  putSheet(s,playerName,bin?'bin':q.id)
+  record(bin?'Papír a gyűjtőbe került':'Lap az asztalon · '+names[q.id])
+  refresh();clickSound('in')
+  return toast(bin?'A lapot kidobtad.':'A lap az asztalon van. E-vel újra felveheted.')
+ }
+ if(q.id.startsWith('bin'))return toast('Papírgyűjtő · A kinyomtatott lapot itt dobhatod ki.')
+ if(!carry&&(isPrinter(q.id)||allClients.includes(q.id))&&sheetsAt(s,q.id).length)return readPaper(q.id)
+ if(q.id.startsWith('rack'))return cabling(carry,Number(q.id.slice(4))||1)
+ if(s.devices[q.id])return cabling(carry,Number(Object.keys(rackSlots(s)).find(n=>s.rackSlots[n].includes(q.id)))||1)
  if(q.id.startsWith('box')){openCableBox();return}
  if(q.id==='cabinet'){openCabinet();return}
  if(carry&&q.id!=='board'&&!isPhone(q.id)){handleCarryUse(q.id);return}
  record('Használat · '+(names[q.id]||q.id))
- if(q.id==='rack')cabling(null,1)
- else if(q.id==='rack2')cabling(null,2)
- else if(q.id==='board')openBoard()
+ if(q.id==='board')openBoard()
  else if(q.id.startsWith('WO:')||q.id==='RISER_FSZ'||q.id==='RISER_EM'||q.id==='ADMIN_F'||q.id==='ADMIN_E')openPortPlug(q.id)
  else if(isPhone(q.id))phoneWin(q.id)
  else if(isPrinter(q.id))printerWin(q.id)
  else if(q.id==='SRV')serverWin()
- else if(q.id==='WR1'||q.id==='AP1'||q.id==='AP2')wirelessWin(q.id)
+ else if(q.id==='WR1'||accessPoints.includes(q.id))wirelessWin(q.id)
  else if(laptops.includes(q.id))launchLaptop(q.id)
  else if(allClients.includes(q.id))desktop(q.id)
 
@@ -722,7 +786,10 @@ function hud(){
  }
  rackSlots(s);cabinetState(s)
  if(s.kind==='sandbox')for(let [i,id] of allClients.entries())s.walls[i]=!!wire(s,socket(id))
- if(!mode)room?.status(s)
+ const page=inHand(s,playerName)
+ $('paperHint').hidden=!page
+ if(page)$('paperHint').textContent=page.title+' · E asztal / papírgyűjtő · Q visszatesz'
+ if(!mode)room?.status(s,playerName)
  syncPhoneHand()
 }
 hud()
@@ -739,18 +806,20 @@ function markers(){
  let m=marker,q=frame.target
  if(!q||placing){m.hidden=true;return}
  m.hidden=false;m.dataset.target=q.id
- let isBox=q.id.startsWith('box')||q.id==='cabinet',isBig=q.id==='rack'||q.id==='rack2'||q.id==='SRV'||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E'||isBox
+ let isBox=q.id.startsWith('box')||q.id==='cabinet',isBig=q.id.startsWith('rack')||q.id==='SRV'||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E'||isBox
  let lx=Math.max(25,Math.min(75,q.x)).toFixed(2)+'%',ly=Math.round(Math.max(Math.min(190,innerHeight*.47),Math.min(innerHeight-(carry?176:78),q.y*innerHeight/100-12)))+'px'
  if(m._lx!==lx){m.style.left=lx;m._lx=lx}
  if(m._ly!==ly){m.style.top=ly;m._ly=ly}
- m.classList.toggle('alt',q.id==='rack'||q.id==='rack2'||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E')
+ m.classList.toggle('alt',q.id.startsWith('rack')||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E')
  m.classList.toggle('smallPin',!isBig)
  m.classList.add('hot')
  let caption=q.name
+ if(inHand(s,playerName))caption=q.id.startsWith('bin')?'Lap kidobása':allClients.includes(q.id)?'Lap az asztalra · '+names[q.id]:'Keress asztalt vagy papírgyűjtőt'
+ else if(!carry&&sheetsAt(s,q.id).length)caption='Nyomtatott lap · '+q.name
  if(carry&&!isBox){
-  if(q.id==='rack'||q.id==='rack2')caption=q.name+(carry.from?' · Bedugás ('+label(carry.from)+')':' · Kábel bedugása')
+  if(q.id.startsWith('rack'))caption=q.name+(carry.from?' · Bedugás ('+label(carry.from)+')':' · Kábel bedugása')
   else if((q.id.startsWith('WO:')||q.id==='RISER_FSZ'||q.id==='RISER_EM'||q.id==='ADMIN_F'||q.id==='ADMIN_E')&&carry.type!=='con')caption=q.name+' · Bedugás'
-  else if((q.id==='WR1'||q.id==='AP1'||q.id==='AP2')&&carry.type!=='con')caption=q.name+' · UTP bekötés'
+  else if((q.id==='WR1'||accessPoints.includes(q.id))&&carry.type!=='con')caption=q.name+' · UTP bekötés'
   else if(laptops.includes(q.id)&&carry.type==='con')caption=q.name+(wire(s,q.id+':COM')?' · Bekötve':' · Bedugás (COM)')
   else if(q.id==='SRV'&&carry.type!=='con')caption='SRV-01'+(wire(s,'SRV:LAN')?' · Bekötve':' · Bedugás (LAN)')
   else if(allClients.includes(q.id)&&carry.type!=='con')caption=q.name+' · LAN bekötés'
@@ -776,7 +845,8 @@ function radar(now=0){
  for(let z=-6;z<=6;z+=2){g.beginPath();g.moveTo(-6,z);g.lineTo((school||site2||z<-.68)?maxX:6,z);g.stroke()}
  if(site2&&floor<2){
   // Covered Mechwart hallway + sunny green courtyard + warm amber Burgundia building
-  g.fillStyle='#e2e8f0';g.fillRect(6,-.58,6,6.53)
+  g.fillStyle='#e2e8f0';g.fillRect(6,-.58,6,6.53);g.fillRect(1.7,6,8.4,2.8)
+  g.strokeStyle='#b87914';g.lineWidth=.32;g.beginPath();g.moveTo(2.8,5.2);g.lineTo(2.8,7.45);g.lineTo(9,7.45);g.lineTo(9,3.5);g.lineTo(12,3.5);g.stroke()
   g.fillStyle='#dcfce7';g.fillRect(12,-.58,6.4,6.53)
   g.fillStyle='#cbd5e1';g.fillRect(12,2.50,6.4,2.00)
   g.fillStyle='#fef3c7';g.fillRect(18.4,-.58,8.9,6.53)
@@ -784,7 +854,7 @@ function radar(now=0){
  g.strokeStyle='#1b3a6b';g.lineWidth=.18
  g.beginPath()
  if(site2&&floor<2){
-  g.moveTo(-6,-6);g.lineTo(18,-6);g.lineTo(18,-.68);g.lineTo(12,-.68);g.lineTo(12,6);g.lineTo(-6,6);g.closePath();g.stroke()
+  g.moveTo(-6,-6);g.lineTo(18,-6);g.lineTo(18,-.68);g.lineTo(12,-.68);g.lineTo(12,6);g.lineTo(10,6);g.lineTo(10,8.8);g.lineTo(1.7,8.8);g.lineTo(1.7,6);g.lineTo(-6,6);g.closePath();g.stroke()
   g.strokeStyle='#9a3412';g.lineWidth=.22;g.beginPath()
   g.rect(18.4,-.58,8.9,6.53);g.moveTo(22.6,-.58);g.lineTo(22.6,5.95);g.stroke()
  }else if(school){
@@ -898,8 +968,8 @@ function menu(){
  if(playing||online)return
  open('menu');win.className='launcher'
  const list=[
-  ['empty','Kis labor','Két gépterem, 12 PC és két rack.'],
-  ['school','Kis iskola','Hét helyiség, két szint, 16 PC.'],
+  ['empty','Kis labor','Két gépterem, 16 PC és hat rack.'],
+  ['school','Kis iskola','Hét helyiség, két szint, 20 PC.'],
   ['site2','Két telephely','Mechwart és Burgundia, soros WAN-kapcsolattal.']
  ]
  win.innerHTML='<div class="top">'+icon('menu')+'<h2>Főmenü · Válassz pályát</h2></div>'+`<div class="hub">
@@ -924,6 +994,7 @@ function specialSide(){
  <h2>Rack szekrények</h2>
  <div class="roRow"><span>Rack 01 (${isSite2(s)?'Mechwart':'Fsz'})</span><code>${slots[1].join(', ')}</code></div>
  <div class="roRow"><span>Rack 02 (${isSite2(s)?'Burgundia':'Em'})</span><code>${slots[2].join(', ')}</code></div>
+ ${Object.entries(slots).filter(([n,list])=>n>2&&list.length).map(([n,list])=>`<div class="roRow"><span>${rackLabel(n)}</span><code>${esc(list.join(', '))}</code></div>`).join('')}
  <h2>Szerverlabor</h2>
  <div class="roRow"><span>SRV-01</span><code>${esc(srv.ip||'Nincs IP')}</code></div>
  ${laptops.map(id=>`<div class="roRow"><span>${names[id]}</span><code>${consoleDevice(s,id)||'Üres'}</code></div>`).join('')}
@@ -1225,11 +1296,12 @@ function desktop(id,tab='home',message=''){
  if(tab==='home')return
  let w=$('osmain')
  if(tab==='wifi'){
-  let wf=wifiConnected(s,id),nets=wifiNetworks(s)
+  let wf=wifiConnected(s,id),nets=wifiNetworks(s,id)
   w.innerHTML=`<div class="content"><div class="tag">${names[id]} / Wi-Fi adapter</div><h1>${wf.ok?'Csatlakozva: '+esc(wf.ssid):'Nincs Wi-Fi kapcsolat'}</h1>
    ${wf.ok?`<div class="box"><p class="good">✓ Aktív vezeték nélküli kapcsolat: <strong>${esc(wf.ssid)}</strong> (${wf.target})</p><div class="row" style="margin-top:10px"><button class="action" data-do="dhcp">DHCP-cím kérése Wi-Fi-n</button><button class="action ghost" id="wifiDisc">Leválasztás</button></div></div>`:'<p>Válassz egy elérhető Wi-Fi hálózatot (WR1 vagy Access Point). Ha jelszóval védett, add meg a WPA2 kulcsot.</p>'}
+   ${wf.reason?'<p class="bad">A korábbi hálózat hatótávon kívül van. Helyezz el közelebb egy hozzáférési pontot.</p>':''}
    <h3>Elérhető Wi-Fi hálózatok (${nets.length})</h3>
-   ${nets.map(n=>`<div class="wifiCard ${wf.ok&&wf.target===n.id?'conn':''}"><div><strong>${esc(n.ssid)}</strong> · <small>${esc(n.name)} · Ch ${n.channel} · ${n.sec==='wpa2'?'WPA2':'Nyílt'} · ${n.wired?'Uplink OK':'Csak helyi / nincs uplink'}</small></div><form class="row wifiJoin" data-target="${n.id}">${n.sec==='wpa2'?'<input name="pass" type="password" placeholder="WPA2 jelszó" style="width:140px">':''}<button class="action ${wf.ok&&wf.target===n.id?'ghost':''}">${wf.ok&&wf.target===n.id?'Csatlakozva':'Csatlakozás'}</button></form></div>`).join('')||'<p>Nincs bekapcsolt Wi-Fi hálózat.</p>'}
+   ${nets.map(n=>`<div class="wifiCard ${wf.ok&&wf.target===n.id?'conn':''}"><div><strong>${esc(n.ssid)}</strong> · <small>${esc(n.name)} · ${n.signal}% · Ch ${n.channel} · ${n.sec==='wpa2'?'WPA2':'Nyílt'} · ${n.wired?'Uplink OK':'Csak helyi / nincs uplink'}</small></div><form class="row wifiJoin" data-target="${n.id}">${n.sec==='wpa2'?'<input name="pass" type="password" placeholder="WPA2 jelszó" style="width:140px">':''}<button class="action ${wf.ok&&wf.target===n.id?'ghost':''}">${wf.ok&&wf.target===n.id?'Csatlakozva':'Csatlakozás'}</button></form></div>`).join('')||'<p>Nincs bekapcsolt Wi-Fi hálózat.</p>'}
   </div>`
   if($('wifiDisc'))$('wifiDisc').onclick=()=>{delete p.wifi;refresh();desktop(id,'wifi')}
   w.querySelectorAll('.wifiJoin').forEach(form=>form.onsubmit=e=>{
@@ -1330,8 +1402,13 @@ function renew(){
 }
 let phoneLogs={}
 function phoneWin(id,screen='home',note=''){
+ if(room&&heldPhone()===id){
+  const {x,y,z}=room.position()
+  s.phonePos[id]={x,y,z,room:frame?.room??0,ry:0}
+  save()
+ }
  open('phone');win.className='iosModal'
- let p=client(s,id),wf=wifiConnected(s,id),nets=wifiNetworks(s),nowTime=$('clock')?.textContent||'09:25'
+ let p=client(s,id),wf=wifiConnected(s,id),nets=wifiNetworks(s,id),nowTime=$('clock')?.textContent||'09:25'
  let wifiOn=p.wifiOff!==true
  let wifiSvg=wf.ok?'<svg viewBox="0 0 24 24" class="iosSig on"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>':'<svg viewBox="0 0 24 24" class="iosSig"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>'
  let inner=''
@@ -1370,9 +1447,9 @@ function phoneWin(id,screen='home',note=''){
     </div>`:''}
     ${wifiOn?`<div class="iosSec">ELÉRHETŐ HÁLÓZATOK</div><div class="iosCard">
      ${nets.length?nets.map(n=>`<div class="iosNet">
-      <div class="iosRow"><div><strong>${esc(n.ssid)}</strong><small>${esc(n.name)} · Ch ${n.channel} · ${n.sec==='wpa2'?'🔒 WPA2':'Nyílt'}</small></div><span class="iosBadge ${n.wired?'ok':''}">${n.wired?'Uplink OK':'Helyi'}</span></div>
+      <div class="iosRow"><div><strong>${esc(n.ssid)}</strong><small>${esc(n.name)} · ${n.signal}% · Ch ${n.channel} · ${n.sec==='wpa2'?'🔒 WPA2':'Nyílt'}</small></div><span class="iosBadge ${n.wired?'ok':''}">${n.wired?'Uplink OK':'Helyi'}</span></div>
       ${!(wf.ok&&wf.target===n.id)?`<form class="iosJoin" data-target="${n.id}">${n.sec==='wpa2'?'<input name="pass" type="password" placeholder="WPA2 jelszó">':''}<button>Csatlakozás</button></form>`:''}
-     </div>`).join(''):'<div class="iosRow"><small>Nem található bekapcsolt Wi-Fi hálózat (WR1 / AP1 / AP2).</small></div>'}
+     </div>`).join(''):'<div class="iosRow"><small>Nincs Wi-Fi hálózat hatótávon belül.</small></div>'}
     </div>`:'<div class="iosCard"><div class="iosRow"><small>Kapcsold be a Wi-Fi-t a hálózatok kereséséhez.</small></div></div>'}
     ${note?'<p class="iosNote">'+esc(note)+'</p>':''}
    </div>
@@ -1566,7 +1643,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();pauseMenu.show();return
  }
  if(mode==='cable'){cable?.key(e);return}
- if(['port','box','cabinet','board'].includes(mode)&&e.code==='KeyQ'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+ if(['port','box','cabinet','board','wall','paper'].includes(mode)&&e.code==='KeyQ'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
   e.preventDefault();close(true);return
  }
  if(e.key==='Escape'&&mode){e.preventDefault();if(!e.repeat)close(false);return}
@@ -1581,7 +1658,7 @@ window.addEventListener('keydown',e=>{
  sound();keys[e.code]=true
  if(wantLock&&walkLockKeys.has(e.code)&&document.pointerLockElement!==canvas)lockLook()
  if(e.repeat)return
- if(e.code==='KeyR'&&placing&&placing!=='move_ap1'&&placing!=='move_ap2'){placeRot=(placeRot+Math.PI/2)%(Math.PI*2);room?.setPlaceGhost(placing==='move_wr'?'wr':placing==='place_ph1'?'ph1':placing==='place_ph2'?'ph2':placing,placeRot);return}
+ if(e.code==='KeyR'&&placing&&!placing.startsWith('move_ap')){placeRot=(placeRot+Math.PI/2)%(Math.PI*2);room?.setPlaceGhost(placing==='move_wr'?'wr':placing==='place_ph1'?'ph1':placing==='place_ph2'?'ph2':placing,placeRot);return}
  if(e.code==='KeyQ'){dropHeld();return}
  if(e.code==='KeyE')use()
  if(e.code==='KeyT'){let ph=heldPhone();if(ph)phoneWin(ph)}
@@ -1615,7 +1692,7 @@ $('loading').hidden=true
 
 const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],()=>{
  let old=mode
- if(['cable','server','pc','wireless','board','port','console'].includes(old)){
+ if(['cable','server','pc','wireless','board','port','console','wall','printer','paper'].includes(old)){
   if(old==='cable'){const pending=cable?.pending();cable?.dispose(true);cable=null;if(pending){carry=pending;syncCarry()}}
   if(old==='console'&&consoleDevice(s,terminalFocus)===terms[terminalFocus]?.device)hud()
   else{close(false);toast('A társad módosította a labort. A nézet frissült.')}

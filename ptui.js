@@ -1167,7 +1167,6 @@ let apState={top:'Config',sub:'Port 1'}
 export function renderPTAccessPoint(win,s,id,ctx){
  let {refresh,toast,beep,moveAp,storeAp}=ctx
  let wc=wirelessConf(s),d=wc[id]
- d.range??='140,00'
  d.authMode??=(d.sec==='open'?'Disabled':'WPA2-PSK')
  d.enc??=(d.sec==='open'?'Disabled':'AES')
  let w=wire(s,id+':LAN'),eff=effectivePeer(s,id+':LAN')
@@ -1217,7 +1216,7 @@ export function renderPTAccessPoint(win,s,id,ctx){
      <div class="apFormGrid">
       <span>SSID</span><input class="ptBoxIn" id="apSsid" value="${esc(d.ssid)}">
       <span>2.4 GHz Channel</span><select class="ptSel" id="apCh">${Array.from({length:11},(_,i)=>i+1).map(c=>`<option value="${c}" ${Number(d.channel)===c?'selected':''}>${c}</option>`).join('')}</select>
-      <span>Coverage Range (meters)</span><input class="ptBoxIn" id="apRange" value="${esc(d.range)}">
+      <span>Hatótáv (3–12 m)</span><input type="number" min="3" max="12" step="0.5" class="ptBoxIn" id="apRange" value="${esc(d.range)}">
      </div>
      <fieldset class="apAuthBox">
       <legend>Authentication</legend>
@@ -1248,7 +1247,9 @@ export function renderPTAccessPoint(win,s,id,ctx){
     d.enabled=main.querySelector('#apOn').checked
     d.ssid=main.querySelector('#apSsid').value.trim()||'Default'
     d.channel=Number(main.querySelector('#apCh').value)||6
-    d.range=main.querySelector('#apRange').value.trim()||'140,00'
+    const range=main.querySelector('#apRange')
+    d.range=Math.min(12,Math.max(3,Number(range.value)||10))
+    range.value=d.range
     let auth=main.querySelector('input[name="apAuth"]:checked').value
     d.authMode=auth
     if(auth==='Disabled'){d.sec='open';d.enc='Disabled'}

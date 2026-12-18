@@ -38,6 +38,31 @@ A PC-k alkalmazásai egy sorban, szűk kijelzőn két sorban jelennek meg. A tá
 
 A WR1 **Portok** gombjával válthatsz a WAN-aljzat és a négy LAN-aljzat között.
 
+### Burgundia, Wi-Fi és topológia
+
+A Két telephely pályán az adminszobából a lépcső melletti dupla ajtón át indulj Burgundia felé. Kint fordulj balra, majd az épület sarkánál kövesd az átjárót.
+
+A WR1 alapvető hatótávolsága a játékban 10 méter. A falak és a födémek gyengítik a jelet. Az eszközszekrényből vedd ki az AP3 vagy AP4 eszközt, célozd meg a kívánt helyiségben az **AP TARTÓ** feliratú lapot, majd nyomj **E**-t. Kösd az AP LAN-portját a hálózatra. A **Config → Port 1** alatt az SSID, a védelem és a 3–12 méter között állítható hatótáv is megadható.
+
+Az **M** megnyitja a külön nagy felbontásban kirajzolt topológiát. Kis grafikán is használhatod a **Nagyítás +** gombot, majd görgethetsz a részletekhez.
+
+### Fali szerelés a Kis laborban (béta)
+
+A Kis laborban a falba épített vezeték és a két külső patchkábel külön része a kapcsolatnak. Egy korábbi mentésben már használatba vett aljzatpárok bekötve maradnak. A többi pályán a falban lévő összeköttetések készen állnak.
+
+1. Menj például a terem **F2** aljzatához, és nyomj **E**-t. A falmetszet az **A2** adminoldali végpontot is mutatja.
+2. Jelöld ki a nyomvonalat, vágd ki a két szerelvénydoboz helyét, majd vésd ki sorban a három jelölt szakaszt.
+3. Rögzítsd a dobozokat és a védőcsövet. Húzd be a Cat 6 kábelt.
+4. A színkulcs szerint kösd be külön-külön mindkét aljzat nyolc érintkezőjét. Mindkét oldalon a **T568B** sorrendet használd.
+5. Futtasd a kábeltesztet. Hibánál válaszd ki az újrakötendő oldalt, és a javítás után mérj újra. A sikeres mérés után szereld fel a fedlapokat.
+6. Egyenes kábellel kösd össze a PC-t az **F2** porttal, majd az adminszobában az **A2** portot egy szabad switchporttal. Az **M** térképén ellenőrizd az útvonalat.
+
+A **Folytatás később** gombbal félbehagyhatod a munkát. A játék megőrzi az addig bekötött ereket is.
+
+### Nyomtatott lapok
+
+Sikeres nyomtatás után az **E** gombbal nézd meg a nyomtató tálcáján lévő lapokat. Vedd fel a kívánt lapot, majd nyomj **E**-t egy PC-nél a lerakáshoz. A lapot később ugyanott felveheted. A kék **PAPÍR** feliratú kukánál az **E** kidobja a lapot. A **Q** visszateszi oda, ahonnan felvetted.
+
 ## Hálózati gyakorlatok
 
 ### STP és EtherChannel
@@ -107,7 +132,9 @@ A kábeldobozból vegyél ki egy vezetéket. Menj az első eszközhöz, nyomd me
 
 Az **M → Kábelvizsgáló** nézet a passzív aljzatokon át is követi az összeköttetést. Az E5 az A13-hoz tartozik. Ha az egyik oldal hiányzik, piros jelzés mutatja a nyitott végpontot. Adj egyedi címkét a kábelnek, például EM-PC09. Az UP működő fizikai kapcsolatot jelez. A helyes VLAN-t, átjárót és DNS-t külön kell ellenőrizned.
 
-A két rackben egyenként öt eszköz fér el. Összesen legfeljebb tíz router és switch lehet a laborban, ezen belül hat router és nyolc switch a típusonkénti korlát. A kis laborban 12, az iskolában 16, a két telephelyes pályán 14 munkaállomás fér el, mellettük egy szerver, egy vezeték nélküli router és két AP. A kiválasztott PC és a szerver áthelyezéséhez előbb húzd ki a kábeleket. Az egyedileg elhelyezett routerek és switchek a megfelelő emelet rackjéhez tartoznak. Az eszközszám csökkentése eltávolítja a kivett eszközök vezetékeit is.
+Az adminszobában az 01, 03, 04, 10 és 11 jelű rackbe is tehetsz routert és switchet. A rackben nyisd meg a bővítési lehetőségeket. Szekrényenként öt aktív eszköz fér el. Az emeleti rack száma a Kis laborban és a Kis iskolában 02. A Két telephely pályán az emeleten a 05, Burgundiában a 02 jelű szekrényt keresd.
+
+Mindhárom pálya négy további emeleti gépet kapott (PC17–PC20). Így a Kis laborban 16, az iskolában 20, a Két telephely pályán 18 munkaállomás van. A kiválasztott PC és a szerver áthelyezéséhez előbb húzd ki a kábeleket. Az eszköz eltávolítása a hozzá tartozó vezetékeket is eltávolítja.
 
 ### Parancsok és gyorsbillentyűk
 

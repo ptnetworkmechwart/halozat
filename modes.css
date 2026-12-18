@@ -62,3 +62,48 @@
 @media(max-width:900px){#pauseGame span,header .location{display:none}#pauseGame{padding:0 6px}}
 @media(max-width:620px){header time{display:none}#hud header{gap:5px}}
 @media(max-height:460px){.gameBody,.gameBanner{padding:10px 18px}.gameActions button{min-height:38px;padding:8px 12px}#menuContext{margin:4px 0 12px}}
+
+/* Permanent-link installation bench */
+#window.wallWorkshop{width:min(1060px,96vw);height:auto;max-height:94vh}
+.wallBody{overflow:auto;min-height:0;padding:20px;background:#f8fafc}
+.wallProgress,.pinLegend,.termination>div{display:flex;align-items:center;gap:8px}
+.wallProgress{flex-wrap:wrap;margin-bottom:18px}
+.wallProgress span{flex:1;padding:8px 0;border-top:4px solid #d5deeb;font:600 14px Barlow;color:#64748b}
+.wallProgress span.done{border-color:#d59c37;color:#163453}
+.wallGrid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+.wallGrid section{display:flex;align-items:stretch;flex-direction:column;gap:10px}
+.wallGrid h2{color:#19385c;font-size:26px;margin:0}
+.wallGrid p{line-height:1.4;margin:0 0 6px}
+.wallGrid .action{justify-content:center;white-space:normal}
+.wallView{width:100%;height:auto;border-radius:8px;stroke:none;fill:currentColor;font:600 15px Mono}
+.wallView .toolTarget{cursor:pointer}
+.toolTarget:hover circle{fill:#fff0a4}
+.pinLegend{flex-wrap:wrap;margin-top:16px;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;justify-content:space-between;font-size:14px}
+.pinLegend span,.wirePick button{display:flex;align-items:center;gap:6px}
+.wallBody i{display:block;width:16px;height:16px;border:1px solid #475569;background:var(--wire,#edf2f7);border-radius:4px}
+.wallBody i.stripe{background:repeating-linear-gradient(45deg,#fff 0 4px,var(--wire) 4px 8px)}
+.wirePick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.wirePick button{padding:9px;border-radius:5px;border:1px solid #cbd5e1;background:white;font-size:15px}
+.wirePick button:hover{border-color:#163453}
+.wirePick button:disabled{opacity:.42}
+.termination{border-radius:6px;background:#132a4f;color:white;font:14px Mono;padding:9px;margin-top:10px}
+.termination>div{justify-content:space-around;gap:3px}
+.termination b{width:32px}
+.termination span{text-align:center;padding:5px;flex:1}
+.termination i{margin:4px auto 0;width:100%;max-width:38px}
+.termination .nextPin{background:#ffbf47;color:#132a4f;border-radius:4px}
+.wireTest{white-space:pre-line;font:14px/1.6 Mono;background:#dcfce7;padding:8px;color:#166534}
+.wireTest.bad{background:#fee2e2;color:#991b1b}
+.awCell .wallStart{font-size:14px;justify-content:center;margin-top:10px}
+@media(max-width:770px){.wallBody{padding:10px}.wallGrid{grid-template-columns:1fr}.wallProgress{margin:0}.termination span{padding:3px}}
+.paperViewer{padding:18px;background:#dce4ef;overflow:auto;min-height:0}
+.paperViewer .row{justify-content:center;flex-wrap:wrap}
+.paperViewer article{width:min(440px,100%);min-height:440px;margin:18px auto;padding:32px;background:#fffefa;box-shadow:0 6px 20px #132a4f30;overflow-wrap:anywhere}
+.paperViewer article small{display:block;color:#1b3a6b;border-top:4px solid;padding:14px 0}
+.paperViewer article p{white-space:pre-wrap;line-height:1.55}
+#paperHint{position:absolute;bottom:90px;left:var(--edge);max-width:60vw;color:white;background:#132a4f;padding:12px 16px;border-radius:6px;overflow-wrap:anywhere}
+
+@media (prefers-reduced-motion:no-preference){
+ .wallView .cutStroke{stroke-dasharray:1;animation:installStroke .48s ease-out both}
+ @keyframes installStroke{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}

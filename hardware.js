@@ -212,11 +212,12 @@ function build(s,rackId=1){
  for(let i=0;i<Math.max(3,n);i++){
   let id=list[i],y=ys[i]
   if(y===undefined)continue
-  if(!id)buildBlank(y,'RACK 0'+rackId+'  /  SZABAD HELY (+ ROUTER / SWITCH)')
+  if(!id)buildBlank(y,'RACK '+String(rackId).padStart(2,'0')+'  /  SZABAD HELY (+ ROUTER / SWITCH)')
   else if(id==='WR1')buildWR1(y)
   else if(id.startsWith('R'))buildRouter(id,y,!!s.devices[id]?.ports['Gi0/2'])
   else buildSwitch(id,y)
  }
+ if(rackId>2){batch(base);return}
  if(rackId===2){
   // RACK 02 (EMELET / BURGUNDIA): Wall Outlets (E1..E4) + WAN Serial Leased Line (WAN-S1/S2 ↔ Mechwart)
   device(botY,1594,botH,panelTexture(1590,botH-4,g=>{

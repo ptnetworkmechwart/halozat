@@ -1,3 +1,4 @@
+import {finishedRun} from './wall.js'
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
 import {patch,wire,laptopFor} from './physical.js'
@@ -128,6 +129,7 @@ function terminal(s,id,lt){
 }
 {
  const s=createSlot('empty')
+ s.wallRuns.F1=finishedRun()
  patch(s,'SW1:Fa0/4','WA:A1','lan')
  assert(!linkReady(s,'WA:A1')&&!linkReady(s,'SW1:Fa0/4'))
  patch(s,'WO:F1','PP:01','lan')

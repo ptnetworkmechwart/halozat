@@ -1,3 +1,4 @@
+import {finishedRun} from './wall.js'
 import assert from 'node:assert/strict'
 import {createSlot,applyCommands} from './scenarios.js'
 import {patch,client,socket,wire,consoleDevice} from './physical.js'
@@ -68,6 +69,7 @@ const config={routers:2,switches:2,hasWr:true,hasSrv:true,aps:2,pcs:12}
  cable(s,'LT1:COM','R2:CON','con')
  cable(s,'LT2:COM','SRV:CON','con')
  assert.equal(consoleDevice(s,'LT2'),'SRV')
+ s.wallRuns.E5=finishedRun()
  cable(s,'PP:01','WO:E5');s.walls[0]=true
  assert(!diagnostics(s,'PC').link)
  assert.match(lineReport(s,s.cables.at(-1)).failure,/A13/)

@@ -1,3 +1,5 @@
+import {installed} from './wall.js'
+import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
 import {present,isSchool,isSite2,isPrinter} from './physical.js'
 import {allClients,phones,printers,allEndpoints,wallOutlets,wallMeta,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
 import {network,rackSlots,serverConf,wirelessConf,wirelessPos,cabinetState,wifiConnected,diagnostics,linkReady,printerConf} from './sim.js'
@@ -38,7 +40,7 @@ function deviceSub(s,id){
   let w=wirelessConf(s).WR1,wp=wirelessPos(s).WR1
   return (w.enabled?w.ssid+' · '+w.ip:'Kikapcsolva')+(wp?' · '+roomShort(wp.room):'')
  }
- if(id==='AP1'||id==='AP2'){
+ if(accessPoints.includes(id)){
   let a=wirelessConf(s)[id],wp=wirelessPos(s)[id]
   return (a?.enabled?a.ssid:'Ki')+(wp?' · '+roomShort(wp.room):'')
  }
@@ -118,14 +120,21 @@ function switchGrid(pw){
  return {rightW,leftW,gap,cw,ch,cols}
 }
 
+function extraRows(s){
+ return Object.entries(rackSlots(s)).filter(([n,list])=>+n>2&&list.length)
+}
+export function topologyHeight(s){
+ return 1080+(present(s,'PC17')?152:0)+extraRows(s).length*208
+}
 export function drawTopology(canvas,s,net=network(s)){
  const g=canvas.getContext('2d'),W=canvas.width,H=canvas.height
  g.save()
- g.scale(W/1800,H/1080)
+ const height=topologyHeight(s)
+ g.scale(W/1800,H/height)
 
  // Clean Mechwart whiteboard canvas with subtle grid
  g.fillStyle='#f8fafc'
- g.fillRect(0,0,1800,1080)
+ g.fillRect(0,0,1800,height)
  g.fillStyle='#e2e8f0'
  for(let x=36;x<1776;x+=36)for(let y=88;y<1020;y+=36)g.fillRect(x,y,2,2)
 
@@ -145,7 +154,7 @@ export function drawTopology(canvas,s,net=network(s)){
  const cab=cabinetState(s),wp=wirelessPos(s)
  const activeUp=s.cables.filter(w=>state(s,w)==='COM'||linkReady(s,w.a)).length
  const wifiLinks=allEndpoints.map(id=>({id,wf:wifiConnected(s,id)})).filter(x=>x.wf.ok)
- const stored=['WR1','AP1','AP2','PH1','PH2'].filter(id=>cab[id]==='cabinet').map(id=>names[id]||id)
+ const stored=['WR1',...accessPoints,'PH1','PH2'].filter(id=>cab[id]==='cabinet').map(id=>names[id]||id)
  g.font='600 17px ui-monospace, SFMono-Regular, monospace'
  g.fillStyle='#e2e8f0'
  g.textAlign='right'
@@ -238,8 +247,7 @@ export function drawTopology(canvas,s,net=network(s)){
   else groundDynamic.push({id,kind})
  }
  addIfPlaced('WR1','wr')
- addIfPlaced('AP1','ap')
- addIfPlaced('AP2','ap')
+ for(const id of accessPoints)addIfPlaced(id,'ap')
  for(let ph of phones){
   let st=cab[ph]
   let wf=wifiConnected(s,ph)
@@ -333,6 +341,21 @@ export function drawTopology(canvas,s,net=network(s)){
   })
  }
 
+ let rowY=1022
+ if(present(s,'PC17')){
+  zone(20,rowY,1760,142,'EMELET · MÁSODIK GÉPSOR','#f5f3ff','#c4b5fd','#5b21b6')
+  extraUpstairs.forEach((id,i)=>pos[id]={x:240+i*440,y:rowY+85,w:312,h:84,kind:'pc'})
+  rowY+=152
+ }
+ for(const [n,list] of extraRows(s)){
+  zone(20,rowY,1760,198,rackLabel(n).toUpperCase()+(+n===5?' · EMELET':' · ADMIN'),'#eff6ff','#93c5fd','#1e40af')
+  const step=1720/list.length
+  list.forEach((id,i)=>{
+   const router=id.startsWith('R')
+   pos[id]={x:40+(i+.5)*step,y:rowY+111,w:Math.min(390,step-12),h:router?106:146,kind:router?'router':'switch'}
+  })
+  rowY+=208
+ }
  // Compute exact per-port anchor coordinates so every cable starts/ends directly at its exact port chip!
  const portAnchors={}
  const regPort=(fp,x,y,w,h)=>{portAnchors[fp]={x:x+w/2,y:y+h/2,topY:y,botY:y+h,leftX:x,rightX:x+w}}
@@ -493,6 +516,13 @@ export function drawTopology(canvas,s,net=network(s)){
    let wk=it.wk,aid=it.aid,wo='WO:'+wk,wa='WA:'+aid,wpP='WP:'+wk
    let wRoom=wire(s,wo),wAdm=wire(s,wa),wRack=wire(s,wpP)
    let up=!!(wRoom&&(wAdm||wRack)&&linkReady(s,wo))
+   if(!installed(s,wk)){
+    g.fillStyle='#ffedd5';g.fillRect(x,y,n.w,n.h)
+    g.fillStyle='#9a3412';g.font='600 13px system-ui';g.textAlign='center'
+    g.fillText(wk+' ↔ '+aid,n.x,n.y-6,n.w-4)
+    g.fillText(s.wallRuns?.[wk]?'Szerelés':'Nincs kiépítve',n.x,n.y+15,n.w-5)
+    continue
+   }
    let half=!!((wRoom||wAdm||wRack)&&!up)
    let isFloor2=wk.startsWith('E')
    let bg=up?'#f0fdf4':half?'#fffbeb':'#f8fafc'
@@ -672,6 +702,7 @@ export function drawTopology(canvas,s,net=network(s)){
   }
  }
 
+ g.translate(0,height-1080)
  // Bottom legend & pending wall warning bar
  g.fillStyle='#ffffff'
  roundRect(g,20,1022,1760,44,8);g.fill()

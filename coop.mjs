@@ -1,3 +1,5 @@
+import {inHand,putSheet,releaseSheets} from './paper.js'
+import {initRuns} from './wall.js'
 import http from 'node:http'
 import {gzipSync} from 'node:zlib'
 import {createHash,randomBytes} from 'node:crypto'
@@ -115,6 +117,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
   delete state.power
+  initRuns(state)
+  releaseSheets(state)
   let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
@@ -152,6 +156,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  function commit(room,state){
   need(state.variant===room.variant)
   delete state.power
+  initRuns(state)
   room.state=state;room.history.set(++room.rev,state)
   if(room.history.size>60)room.history.delete(room.rev-60)
   room.dirtyDisk=true
@@ -200,6 +205,12 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   players.delete(key)
   let r=p.room
   r.members.delete(p)
+  if(inHand(r.state,p.name)){
+   const next=structuredClone(r.state)
+   putSheet(next,p.name)
+   commit(r,next)
+   pushStateToOthers(r,p)
+  }
   if(p.ws){let w=p.ws;p.ws=null;w.close()}
   p.stream?.end()
   log(r,p.name,reason)

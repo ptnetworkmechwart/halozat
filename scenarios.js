@@ -165,7 +165,7 @@ export const tickets=[
 ]
 export function createSlot(k){
  if(typeof k==='number')return fresh(k)
- if(k==='empty'){let s={...fresh(1),kind:'sandbox',variant:'lab'};s.devices.SW3=makeDevice('SW3');s.server.ip='';s.server.mask='';s.server.gw='';s.server.services.dns.records=[];sandboxConf(s);return s}
+ if(k==='empty'){let s={...fresh(1),kind:'sandbox',variant:'lab',wallRuns:{}};s.devices.SW3=makeDevice('SW3');s.server.ip='';s.server.mask='';s.server.gw='';s.server.services.dns.records=[];sandboxConf(s);return s}
  if(k==='school'){
   let s={...fresh(1),kind:'sandbox',variant:'school'}
   s.devices.SW3=makeDevice('SW3');s.devices.SW4=makeDevice('SW4')

@@ -1,7 +1,8 @@
+import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
 import {powered} from './physical.js'
-import {present} from './physical.js'
+import {present,rackNumbers,extraUpstairs,accessPoints} from './physical.js'
 import {same6,parse6,cfg6,run6,iface6,show6,ping6,info6,status6,web6} from './ipv6.js'
 import {clients,allClients,floor2Clients,phones,printers,allEndpoints,wallOutlets,adminForWall,wallForAdmin,isPhone,isPrinter,isSchool,isSite2,client,names,laptops,laptopFor,socket,other} from './physical.js'
 import {targets,ready,dev,portname,wire,state,peer,defaultPatch,consoleDevice,dceEnd,label} from './physical.js'
@@ -78,11 +79,11 @@ export function rackSlots(s){
   }
   s.rackSlots={1:r1,2:r2}
  }
- for(let rk of [1,2]){
+ for(let rk of Object.keys(s.rackSlots)){
   s.rackSlots[rk]=s.rackSlots[rk].filter(id=>!!s.devices[id])
  }
  for(let id of Object.keys(s.devices)){
-  if(!s.rackSlots[1].includes(id)&&!s.rackSlots[2].includes(id)){
+  if(!Object.values(s.rackSlots).some(list=>list.includes(id))){
    (id==='SW3'||id==='SW4'||id==='R2'||id==='R3'?s.rackSlots[2]:s.rackSlots[1]).push(id)
   }
  }
@@ -102,6 +103,7 @@ export function cabinetState(s){
   PH1:{x:.48,y:0,z:2.55,ry:-.35,room:0},
   PH2:{x:2.8,y:4.10,z:2.15,ry:.25,room:3}
  }
+ for(const id of accessPoints)s.cabinet[id]??='cabinet'
  return s.cabinet
 }
 export function resolveEffCables(s){
@@ -144,9 +146,10 @@ export function linkReady(s,p){
  return !!far&&far!==near&&effectivePeer(s,far)===near
 }
 export function addRackDevice(s,rackId,kind){
- let slots=rackSlots(s)[rackId]
+ if(!rackNumbers(s).includes(rackId)||!['router','switch'].includes(kind))return {ok:false,reason:'Ismeretlen rack vagy eszköz.'}
+ let slots=rackSlots(s)[rackId]??=[]
  if(slots.length>=5)return {ok:false,reason:'Ez a rack szekrény megtelt (max. 5 eszköz).'}
- let prefix=kind==='router'?'R':'SW',maxN=kind==='router'?6:8,nextId=''
+ let prefix=kind==='router'?'R':'SW',maxN=rackNumbers(s).length*5,nextId=''
  for(let i=1;i<=maxN;i++){let cand=prefix+i;if(!s.devices[cand]){nextId=cand;break}}
  if(!nextId)return {ok:false,reason:'Elérted a maximális '+(kind==='router'?'router':'switch')+' számot.'}
  s.devices[nextId]=makeDevice(nextId)
@@ -161,7 +164,7 @@ export function addRackDevice(s,rackId,kind){
 export function removeRackDevice(s,rackId,id){
  if(id==='WR1'||id==='R1'||id==='SW1')return {ok:false,reason:'Az alapeszköz ('+id+') nem szerelhető ki.'}
  if(!s.kind&&id==='SW2'&&plan(s.index).dual)return {ok:false,reason:'Az SW2 szükséges ehhez a küldetéshez.'}
- let slots=rackSlots(s)[rackId]
+ let slots=rackSlots(s)[rackId]||[]
  let idx=slots.indexOf(id)
  if(idx<0)return {ok:false,reason:'Az eszköz nincs ebben a rackben.'}
  slots.splice(idx,1)
@@ -180,6 +183,11 @@ export function wirelessConf(s){
   WR1:{enabled:true,mode:'router',ssid:'Mechwart-WiFi',sec:'wpa2',pass:'mechwart2026',channel:6,ip:'192.168.50.1',mask:'255.255.255.0',dhcp:true,start:'192.168.50.10',end:'192.168.50.100',dns:'1.1.1.1'},
   AP1:{enabled:true,ssid:'Mechwart-Foldszint',sec:'wpa2',pass:'mechwart2026',channel:1},
   AP2:{enabled:true,ssid:'Mechwart-Emelet',sec:'wpa2',pass:'mechwart2026',channel:11}
+ }
+ for(const id of accessPoints){
+  const radio=s.wireless[id]??={enabled:true,ssid:'Mechwart-'+id,sec:'wpa2',pass:'mechwart2026',channel:id==='AP3'?6:11}
+  const range=Number(String(radio.range).replace(',','.'))
+  radio.range=range>=3&&range<=12?range:10
  }
  return s.wireless
 }
@@ -221,7 +229,30 @@ export function applySandboxConfig(s,cfg){
  s.cables=s.cables.filter(w=>[w.a,w.b].every(k=>present(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))
  return sb
 }
-export function wifiNetworks(s){
+// The training maps use a distance budget in metres, with additional loss
+// at interior partitions, the reinforced floor and the separate building.
+export function wifiSignal(s,id,radio){
+ if(!id||!s.variant)return 100
+ const tx=wirelessPos(s)[radio]
+ if(!tx)return 0
+ const i=allClients.indexOf(id)
+ let rx=s.sandbox?.placed?.find(q=>q.targetId===id)
+ if(!rx&&isPhone(id))rx=s.phonePos?.[id]
+ if(!rx&&i>=0){
+  if(i<8)rx={x:(i<4?-3.6:8.4)+2.4*(i%4),z:-4.78,room:i<4?1:2}
+  else if(i<12||i>=16)rx={x:-2.2+2.65*(i%4),z:i<12?-4.78:-1.28,room:3}
+  else if(isSite2(s))rx={x:i===12?23.78:26.08,z:1.25,room:5}
+  else rx=i<14?{x:i===12?8.8:15,z:2.1,room:4}:{x:9.55,z:i===14?-4.55:3.55,room:3}
+ }
+ if(!rx)return 0
+ const floor=(tx.room===3)!==(rx.room===3)
+ const outside=(tx.room===5)!==(rx.room===5)
+ const wall=tx.room!==rx.room||isSchool(s)&&rx.room===3&&(tx.x>7.05)!==(rx.x>7.05)
+ const distance=Math.hypot(tx.x-rx.x,tx.z-rx.z)+(outside?12:floor?8:wall?2.3:0)
+ const radius=radio==='WR1'?10:wirelessConf(s)[radio]?.range||10
+ return Math.max(0,Math.round(100*(1-distance/radius)))
+}
+export function wifiNetworks(s,receiver){
  let w=wirelessConf(s),sb=s.kind==='sandbox'?sandboxConf(s):null,cab=s.cabinet
  let list=[]
  if((!sb||sb.hasWr)&&cab?.WR1!=='cabinet'){
@@ -229,17 +260,18 @@ export function wifiNetworks(s){
   let lanUp=[1,2,3,4].some(n=>!!effectivePeer(s,'WR1:LAN'+n))
   if(powered(s,'WR1')&&w.WR1.enabled)list.push({id:'WR1',name:'WR1 (Wireless Router)',ssid:w.WR1.ssid,sec:w.WR1.sec,channel:w.WR1.channel,mode:w.WR1.mode,wired:wanUp||lanUp})
  }
- for(let i=1;i<=2;i++){
+ for(let i=1;i<=accessPoints.length;i++){
   if(sb&&i>sb.aps)continue
   let id='AP'+i,ap=w[id]
-  if(cab?.[id]==='cabinet')continue
-  if(powered(s,id)&&ap?.enabled)list.push({id,name:id+' ('+(i===1?'Földszint AP':'Emelet AP')+')',ssid:ap.ssid,sec:ap.sec,channel:ap.channel,mode:'ap',wired:!!effectivePeer(s,id+':LAN')})
+  if(cab?.[id]==='cabinet'||i>2&&cab?.[id]!=='placed')continue
+  if(powered(s,id)&&ap?.enabled)list.push({id,name:id,ssid:ap.ssid,sec:ap.sec,channel:ap.channel,mode:'ap',wired:!!effectivePeer(s,id+':LAN')})
  }
- return list
+ return list.map(n=>({...n,signal:wifiSignal(s,receiver,n.id)})).filter(n=>n.signal>0).sort((a,b)=>b.signal-a.signal)
 }
 export function wifiConnected(s,id){
  let p=client(s,id),wf=p?.wifi
  if(!wf?.target||!powered(s,id)||!powered(s,wf.target)||p.wifiOff||!present(s,id)||!present(s,wf.target))return {ok:false}
+ if(!wifiSignal(s,id,wf.target))return {ok:false,reason:'Hatótávon kívül'}
  if(s.cabinet?.[wf.target]==='cabinet')return {ok:false}
  let w=wirelessConf(s),ap=w[wf.target]
  if(!ap?.enabled||wf.ssid&&wf.ssid!==ap.ssid)return {ok:false}
@@ -249,7 +281,7 @@ export function wifiConnected(s,id){
 }
 export function fresh(index){
  const {rows:[a,b,c],dual}=plan(index)
- let s={index,clients:{PC2:{},PC3:{},PC4:{},PC5:{},PC6:{},PC7:{},PC8:{},PC9:{},PC10:{},PC11:{},PC12:{},PC13:{},PC14:{},PC15:{},PC16:{},PH1:{},PH2:{}},walls:Array(16).fill(false),verified:{},verifiedLocal:{},verifiedDns:{},server:defaultServer(index),cables:[],autoMDIX:true,answers:['','',''],pc:{ip:'',mask:'',gw:''},devices:{},ping:false,ssh:[],done:false}
+ let s={index,clients:{PC2:{},PC3:{},PC4:{},PC5:{},PC6:{},PC7:{},PC8:{},PC9:{},PC10:{},PC11:{},PC12:{},PC13:{},PC14:{},PC15:{},PC16:{},...Object.fromEntries(extraUpstairs.map(id=>[id,{}])),PH1:{},PH2:{}},walls:Array(allClients.length).fill(false),verified:{},verifiedLocal:{},verifiedDns:{},server:defaultServer(index),cables:[],autoMDIX:true,answers:['','',''],pc:{ip:'',mask:'',gw:''},devices:{},ping:false,ssh:[],done:false}
  wirelessConf(s)
  for(let id of dual?['SW1','SW2','R1','SW3']:['SW1','R1','SW3']){
  s.devices[id]=makeDevice(id)
@@ -755,6 +787,7 @@ export function printJob(s,fromId,targetAddr,title='Tesztoldal',body=''){
  if(prt.paper<=0)return {ok:false,reason:'Elfogyott a papír a(z) '+names[hit]+' nyomtatóból!'}
  let now=new Date().toTimeString().slice(0,5)
  let job={id:Date.now(),time:now,from:names[fromId]||fromId,fromIp:client(s,fromId).ip||'',title:(title||'Tesztoldal').trim(),body:(body||'').trim()||'Nyomtatási tesztoldal sikeresen megérkezett a hálózaton keresztül.',pages:1,viaDns}
+ issueSheet(s,hit,job)
  prt.jobs.unshift(job);prt.jobs=prt.jobs.slice(0,25)
  prt.paper=Math.max(0,prt.paper-1)
  prt.lastPrint=Date.now()

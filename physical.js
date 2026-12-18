@@ -1,4 +1,10 @@
-export const clients=['PC','PC2','PC3','PC4'],extraClients=['PC5','PC6','PC7','PC8'],floor2Clients=['PC9','PC10','PC11','PC12'],schoolClients=['PC13','PC14','PC15','PC16'],allClients=[...clients,...extraClients,...floor2Clients,...schoolClients],phones=['PH1','PH2'],printers=['PRT1','PRT2'],allEndpoints=[...allClients,...phones,...printers],laptops=['LT1','LT2','LT3','LT4']
+export const accessPoints=['AP1','AP2','AP3','AP4']
+import {initRuns,installed,runKey} from './wall.js'
+export const extraUpstairs=['PC17','PC18','PC19','PC20']
+export const adminRacks=[1,3,4,10,11]
+export const rackNumbers=s=>[...adminRacks,2,...(isSite2(s)?[5]:[])]
+export const rackLabel=n=>'Rack '+String(n).padStart(2,'0')
+export const clients=['PC','PC2','PC3','PC4'],extraClients=['PC5','PC6','PC7','PC8'],floor2Clients=['PC9','PC10','PC11','PC12'],schoolClients=['PC13','PC14','PC15','PC16'],allClients=[...clients,...extraClients,...floor2Clients,...schoolClients,...extraUpstairs],phones=['PH1','PH2'],printers=['PRT1','PRT2'],allEndpoints=[...allClients,...phones,...printers],laptops=['LT1','LT2','LT3','LT4']
 export const wallOutlets=['F1','F2','F3','F4','F5','F6','F7','F8','E1','E2','E3','E4','E5','E6','E7','E8']
 export const adminWallPorts=Array.from({length:16},(_,i)=>'A'+(i+1))
 export const wallMeta={
@@ -10,7 +16,7 @@ export const wallMeta={
  F6:{code:'F6',admin:'A6',room:'Gépterem 1 · délkeleti fal',rack:1,apMount:''},
  F7:{code:'F7',admin:'A7',room:'Gépterem 2 · délnyugati fal',rack:1,apMount:''},
  F8:{code:'F8',admin:'A8',room:'Gépterem 2 · délkeleti fal',rack:1,apMount:''},
- E1:{code:'E1',admin:'A9',room:'Emelet · nyugati fal',rack:2,apMount:''},
+ E1:{code:'E1',admin:'A9',room:'Emelet · nyugati fal',rack:2,apMount:'AP TARTÓ · E1'},
  E2:{code:'E2',admin:'A10',room:'Emelet · déli fal',rack:2,apMount:'AP TARTÓ · E2'},
  E3:{code:'E3',admin:'A11',room:'Emelet · keleti fal',rack:2,apMount:'AP TARTÓ · E3'},
  E4:{code:'E4',admin:'A12',room:'Emelet · délkeleti fal',rack:2,apMount:''},
@@ -21,12 +27,15 @@ export const wallMeta={
 }
 export const adminForWall=k=>wallMeta[k]?.admin||''
 export const wallForAdmin=a=>wallOutlets.find(k=>wallMeta[k].admin===a)||''
-export const isUpstairsPC=id=>floor2Clients.includes(id)||id==='PC15'||id==='PC16'
+export const isUpstairsPC=id=>extraUpstairs.includes(id)||floor2Clients.includes(id)||id==='PC15'||id==='PC16'
 export const isSchool=s=>s?.variant==='school'
 export const isSite2=s=>s?.variant==='site2'
 export const isPhone=id=>phones.includes(id)
 export const isPrinter=id=>printers.includes(id)
 export const names={LT1:'LT-01',LT2:'LT-02',LT3:'LT-03',LT4:'LT-04',PP:'PP',ISP:'ISP',PC:'PC-01',PC2:'PC-02',PC3:'PC-03',PC4:'PC-04',PC5:'PC-05',PC6:'PC-06',PC7:'PC-07',PC8:'PC-08',PC9:'PC-09',PC10:'PC-10',PC11:'PC-11',PC12:'PC-12',PC13:'TITK-01',PC14:'IGAZG-01',PC15:'TANAR-01',PC16:'TANAR-02',PH1:'TEL-01',PH2:'TEL-02',PRT1:'PRT-01',PRT2:'PRT-02',SRV:'SRV-01',SW1:'SW1',SW2:'SW2',SW3:'SW3',SW4:'SW4',SW5:'SW5',SW6:'SW6',SW7:'SW7',SW8:'SW8',R1:'R1',R2:'R2',R3:'R3',R4:'R4',R5:'R5',R6:'R6',WR1:'WR1',AP1:'AP1',AP2:'AP2',RISER:'GERINC',WAN:'WAN-SERIAL',WO:'FALI',WP:'FALI',WA:'ADMIN'}
+for(let id of accessPoints)names[id]=id
+for(let id of extraUpstairs)names[id]='PC-'+id.slice(2)
+for(let i=1;i<=35;i++)for(let prefix of ['SW','R'])names[prefix+i]=prefix+i
 export const types={
  lan:{name:'Egyenes',color:'#388eff',note:'Cat 6 · T568B ↔ T568B'},
  cross:{name:'Kereszt',color:'#ffa229',note:'Cat 6 · T568A ↔ T568B'},
@@ -66,6 +75,7 @@ export function other(w,p){return w.a===p?w.b:w.a}
 export function peer(s,p){let w=wire(s,p);return w?other(w,p):''}
 export function patch(s,a,b,type,previous){
  if(!types[type]||a===b||dev(a)===dev(b)&&s.kind!=='sandbox')return 'Két különböző eszköz aljzatát válaszd.'
+ if([a,b].some(p=>!installed(s,runKey(p))))return 'Előbb építsd ki a fali szakaszt a terem vagy az admin aljzatánál!'
  if(wire(s,a)||wire(s,b))return 'Foglalt port. Előbb húzd ki a csatlakozót.'
  if(type==='con'){
  if(!([a,b].some(p=>portname(p)==='COM')&&[a,b].some(p=>portname(p)==='CON')))return 'A konzolkábel a laptop COM és egy CON aljzat közé való.'
@@ -106,6 +116,8 @@ export function compatible(s,w){
 export function present(s,id){
  if(!id)return false
  if(/^R\d+$|^SW\d+$/.test(id))return !!s.devices[id]
+ if(accessPoints.indexOf(id)>=2&&s.cabinet?.[id]!=='placed')return false
+ if(extraUpstairs.includes(id))return s.kind==='sandbox'&&!!s.variant
  if(id==='PRT2')return isSite2(s)
  if(isSite2(s)&&['PC15','PC16'].includes(id))return false
  if(schoolClients.includes(id)&&!isSchool(s)&&!isSite2(s))return false
@@ -118,6 +130,7 @@ export function present(s,id){
 }
 export function state(s,w){
  if(!w)return 'EMPTY'
+ if([w.a,w.b].some(k=>!installed(s,runKey(k))))return 'WALL'
  if([w.a,w.b].some(k=>!present(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'DOWN'
  if([w.a,w.b].some(k=>!powered(s,dev(k)==='PP'?allClients[+portname(k)-1]:dev(k))))return 'POWER'
  if(w.via?.length&&w.metres<w.required)return 'SHORT'
@@ -142,11 +155,12 @@ export function defaultPatch(s){
 export function migrate(s){
  // Older saves can contain tripped breakers or devices left switched off.
  delete s.power
+ initRuns(s)
  if(isSite2(s)&&s.sandbox?.pcs>14)s.sandbox.pcs=14
- if(s.walls){while(s.walls.length<16)s.walls.push(false);for(let id of [...extraClients,...floor2Clients,...schoolClients,...phones,...printers]){s.clients??={};s.clients[id]??={}}for(let d of Object.values(s.devices||{})){if(d.id?.startsWith('R')){d.ports['Se0/0/0']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''};d.ports['Se0/0/1']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''}}}return}
+ if(s.walls){while(s.walls.length<allClients.length)s.walls.push(false);for(let id of [...extraClients,...floor2Clients,...schoolClients,...extraUpstairs,...phones,...printers]){s.clients??={};s.clients[id]??={}}for(let d of Object.values(s.devices||{})){if(d.id?.startsWith('R')){d.ports['Se0/0/0']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''};d.ports['Se0/0/1']??={up:false,mode:'dynamic auto',access:1,native:1,allow:'all',ip:'',mask:'',tag:0,untag:false,nat:'',desc:''}}}return}
  s.done=false;s.autoMDIX??=true
  s.clients={PC2:{},PC3:{},PC4:{},PC5:{},PC6:{},PC7:{},PC8:{},PC9:{},PC10:{},PC11:{},PC12:{},PC13:{},PC14:{},PC15:{},PC16:{},PH1:{},PH2:{},PRT1:{},PRT2:{}}
- s.walls=Array(16).fill(false)
+ s.walls=Array(allClients.length).fill(false)
  s.verified={};s.pc.dns='1.1.1.1'
  const map={'PC:LAN':'PP:01','PC2:LAN':'PP:02','PC:COM':'LT1:COM'}
  s.cables??=[]
@@ -157,7 +171,7 @@ export function migrate(s){
 }
 
 export function circuit(s,id){
- return s.power?.plug?.[id]??((s.rackSlots?.[2]||[]).includes(id)||isUpstairsPC(id)||id==='AP2'||id==='PRT2'||id==='LT4'?2:1)
+ return s.power?.plug?.[id]??((s.rackSlots?.[2]||[]).includes(id)||(s.rackSlots?.[5]||[]).includes(id)||isUpstairsPC(id)||s.wirelessPos?.[id]?.room===3||id==='AP2'&&!s.wirelessPos?.AP2||id==='PRT2'||id==='LT4'?2:1)
 }
 export function powered(s,id){
  let c=circuit(s,id)
@@ -166,7 +180,7 @@ export function powered(s,id){
 export function watts(id){return id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
 export function circuitCap(s){return isSchool(s)||isSite2(s)?3600:2300}
 export function loads(s){
- let list=[...Object.keys(s.devices),'SRV',...allClients,...laptops,'WR1','AP1','AP2'].filter(id=>present(s,id))
+ let list=[...Object.keys(s.devices),'SRV',...allClients,...laptops,'WR1',...accessPoints].filter(id=>present(s,id))
  let load=[0,0,0],cap=circuitCap(s)
  for(let id of list)if(!s.power?.off?.[id])load[circuit(s,id)]+=watts(id)
  for(let i of [1,2])if(load[i]>cap){s.power??={};(s.power.breaker??={})[i]='trip'}
