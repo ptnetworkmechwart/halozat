@@ -3,6 +3,13 @@ const assert=require('node:assert/strict'),fs=require('fs'),url=page.url()
 const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['app.js'],write:false,plugins:[{
  name:'lab-ui-test',
  setup(b){b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
+ const aimWall=buildWall.aim
+ buildWall.aim=(key,r,room)=>{
+  const aim=aimWall(key,r,room)
+  window.wallRun=r
+  window.targetInfo=aim
+  return aim
+ }
  window.testLab={probe:()=>({pos:position(),placeKind,ghostPos}),position,restore,stations,available,placement,animCables,liveTrail,hand,renderer,move,collide,deskPages,handPage,prtSheets}
  return {position,pose,`)}))}
 }]})
@@ -83,21 +90,89 @@ for(const [id,x,z,yaw] of [['AP3',12,-2.03,Math.PI],['AP4',21.32,1.88,-Math.PI/2
  await key('Escape')
 }
 await load('empty')
-await aim('WO:F2')
-const work=op=>click('[data-work="'+op+'"]')
-await work('mark');await work('back')
-assert.equal((await flush()).wallRuns.F2.step,1)
-await aim('WO:F2')
-for(const step of ['drill0','drill1','chase0','chase1','chase2','tube','pull'])await work(step)
-await shot('wall-install')
-for(const pin of '0123456701234576')await work(pin)
-await work('test')
-assert(await page.locator('.wireTest.bad').isVisible())
-await work('redo1')
-for(const pin of '01234567')await work(pin)
-await work('test');await work('finish');await shot('wall-success')
-await work('back');await key('Escape')
+await page.evaluate(()=>testLab.restore({x:-4.49,z:-2.40,y:0,yaw:Math.PI/2,pitch:-.68}))
+await page.waitForSelector('.mark:visible[data-target="WO:F2"]',{timeout:2600})
+await key('e')
+await page.waitForSelector('#wallJob:visible',{timeout:3400})
+await key('r');await page.mouse.wheel(0,90)
+await page.waitForFunction(()=>wallRun.offset<0&&wallRun.level<1.82,null,{timeout:3500})
+await key('r')
+assert(await page.locator('#overlay').isHidden())
+await page.evaluate(()=>{
+ window.follow=false
+ function aimAtRing(){
+  if(window.follow&&window.targetInfo){
+   const {position,restore}=testLab,p=position()
+   // Aim the test camera at the next physical work point.
+   const {path}=targetInfo,r=wallRun
+   const reverse=[2,4,7,8,11].includes(r.step)
+   const target=[0,5,9,10].includes(r.step)?path.jack.clone():path.point(path.length*(reverse?1-r.progress:r.progress))
+   target.z=.097
+   const t=path.toWorld(target),dx=t.x-p.x,dz=t.z-p.z
+   restore({...p,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(t.y-1.57-p.y,Math.hypot(dx,dz))})
+  }
+  requestAnimationFrame(aimAtRing)
+ }
+ aimAtRing()
+})
+const follow=v=>page.evaluate(v=>window.follow=v,v)
+const hold=async(step,condition='done')=>{
+ await page.waitForFunction(()=>targetInfo.valid,null,{timeout:4200})
+ await page.mouse.down()
+ try{
+  await page.waitForFunction(({step,condition})=>condition==='part'?wallRun.progress>.36:wallRun.step!==step||wallRun.fault,{step,condition},{timeout:13000})
+  if(step===1&&condition==='part')await shot('cutting')
+ }finally{await page.mouse.up()}
+}
+await follow(true)
+await hold(0)
+await follow(false)
+await page.mouse.down();await page.waitForTimeout(600);await page.mouse.up()
+assert(await page.evaluate(()=>wallRun.step===1&&wallRun.progress<.22))
+await follow(true)
+await hold(1,'part');await shot('chisel')
+await follow(false);await key('q')
+const partial=(await flush()).wallRuns.F2
+assert(partial.step===1&&partial.progress>.3)
+await page.evaluate(()=>testLab.restore({x:-4.49,z:-2.4,y:0,yaw:Math.PI/2,pitch:-.68}))
+await page.waitForSelector('.mark:visible[data-target="WO:F2"]',{timeout:2600})
+await key('e');await follow(true)
+await hold(1);await hold(2);await hold(3,'part');await shot('cable')
+await hold(3);await hold(4)
+const pins=async order=>{
+ for(const k of order){
+  await page.waitForFunction(()=>targetInfo.valid,null,{timeout:3200})
+  await key(k);await page.mouse.click(700,400)
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+ }
+}
+await shot('pins')
+await pins('72518346')
+await follow(false)
+assert.equal(await page.evaluate(()=>wallRun.step),6)
+await page.waitForTimeout(250);await page.mouse.down();await page.waitForTimeout(300);await page.mouse.up()
+assert.equal(await page.evaluate(()=>wallRun.progress),0)
+await page.evaluate(()=>testLab.restore({x:4.19,z:.65,y:0,yaw:0,pitch:0}))
+// Resume by aiming directly at A2 in the room, without opening the panel window.
+await key('q')
+await page.evaluate(()=>testLab.restore({x:4.26,z:.65,y:0,yaw:0,pitch:-.17}))
+await page.waitForFunction(()=>document.querySelector('.mark')?.innerText.includes('A2'),null,{timeout:3500})
+await key('e')
+await page.waitForSelector('#wallJob:visible',{timeout:3500})
+assert(await page.locator('#overlay').isHidden())
+await follow(true)
+for(let step of [6,7,8])await hold(step)
+await pins('72518364')
+await hold(10)
+assert(await page.evaluate(()=>wallRun.fault))
+await page.waitForFunction(()=>document.querySelector('#wallJob').innerText.includes('újrakötése'),null,{timeout:3500})
+await shot('tester')
+await key('r')
+await pins('72518346')
+await hold(10);await hold(11)
+await follow(false)
 assert.equal((await flush()).wallRuns.F2.step,12)
+assert(await page.locator('#wallJob').isHidden())
 await aim('ADMIN_F');assert(await page.locator('[data-riser="WA:A2"]').isVisible())
 await key('Escape')
 await aim('PRT1')

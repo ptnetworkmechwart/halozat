@@ -46,18 +46,19 @@ A WR1 alapvető hatótávolsága a játékban 10 méter. A falak és a födémek
 
 Az **M** megnyitja a külön nagy felbontásban kirajzolt topológiát. Kis grafikán is használhatod a **Nagyítás +** gombot, majd görgethetsz a részletekhez.
 
-### Fali szerelés a Kis laborban (béta)
+### 3D fali szerelés a Kis laborban (béta)
 
-A Kis laborban a falba épített vezeték és a két külső patchkábel külön része a kapcsolatnak. Egy korábbi mentésben már használatba vett aljzatpárok bekötve maradnak. A többi pályán a falban lévő összeköttetések készen állnak.
+A **Kis laborban** a helyszínen készíted el a fali kapcsolatot. A másik két pályán és a régi mentésekben már használt aljzatoknál a vezeték készen áll.
 
-1. Menj például a terem **F2** aljzatához, és nyomj **E**-t. A falmetszet az **A2** adminoldali végpontot is mutatja.
-2. Jelöld ki a nyomvonalat, vágd ki a két szerelvénydoboz helyét, majd vésd ki sorban a három jelölt szakaszt.
-3. Rögzítsd a dobozokat és a védőcsövet. Húzd be a Cat 6 kábelt.
-4. A színkulcs szerint kösd be külön-külön mindkét aljzat nyolc érintkezőjét. Mindkét oldalon a **T568B** sorrendet használd.
-5. Futtasd a kábeltesztet. Hibánál válaszd ki az újrakötendő oldalt, és a javítás után mérj újra. A sikeres mérés után szereld fel a fedlapokat.
-6. Egyenes kábellel kösd össze a PC-t az **F2** porttal, majd az adminszobában az **A2** portot egy szabad switchporttal. Az **M** térképén ellenőrizd az útvonalat.
+1. Menj például az **F2** aljzathoz, nézz rá és nyomj **E**-t. A munka közben is használhatod a **WASD** gombokat. A nyomvonal irányát az **R** gombbal, a magasságát az egérgörgővel válaszd ki még a fúrás előtt.
+2. Célozd meg a sárga gyűrűt. Ha zöldre vált, tartsd nyomva a bal egérgombot vagy az **E**-t a doboz helyének kifúrásához. Az egyes lépések között engedd fel a gombot.
+3. Vésés közben tartsd nyomva a gombot és mozgasd az egeret a gyűrűvel együtt felfelé, majd oldalra. Ha túlszaladtál, térj vissza a jelzéshez. Fektesd a védőcsövet a kötődoboztól az aljzatig, vezesd végig a Cat 6 kábelt visszafelé, majd simítsd el a vakolatot.
+4. Az aljzatra célozva válassz eret a **görgővel** vagy az **1–8** billentyűkkel. A bal egérgombbal vagy az **E**-vel üsd be a kiválasztott eret. A súgó a T568B színsorrendet mutatja. Az **R** kioldja az utolsó eret.
+5. Menj át a szerverterembe az **A2** aljzathoz. A két kötődobozt a falban előre lefektetett cső köti össze. A panel felett vésd ki a leágazást, szereld be a védőcsövet és húzd le a kábelt a panelig.
+6. Kösd be a második aljzatot. Tartsd a tesztert a porton. Hiba esetén az **R** gombbal kezdheted újra a hibás vég bekötését. Sikeres mérés után simítsd vissza a vakolatot.
+7. Egyenes kábellel kösd össze a PC-t az **F2** porttal, az adminszobában pedig az **A2** portot egy szabad switchporttal. Az **M** térképén ellenőrizd a kapcsolatot.
 
-A **Folytatás később** gombbal félbehagyhatod a munkát. A játék megőrzi az addig bekötött ereket is.
+A **Q** félreteszi a szerszámot, a félkész horony és a bekötött erek megmaradnak. A folytatáshoz nézz közvetlenül a terem aljzatára vagy az adminpanelen a hozzá tartozó portra, majd nyomj **E**-t.
 
 ### Nyomtatott lapok
 

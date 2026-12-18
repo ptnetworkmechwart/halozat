@@ -1,80 +1,135 @@
-import {work,newRun,wireMap,standard} from './wall.js'
+import {newRun,installed,stroke,punch,repair,wireMap,punching,tracing,standard} from './wall.js'
 import {wallMeta} from './physical.js'
-
 const colors=['fehér–narancs','narancs','fehér–zöld','kék','fehér–kék','zöld','fehér–barna','barna']
-const paint=['#ea7514','#ea7514','#169457','#2768d4','#2768d4','#169457','#85432b','#85432b']
-const swatch=i=>`<i style="--wire:${paint[i]}" class="${colors[i].startsWith('fehér')?'stripe':''}"></i>`
-const steps=[
- ['Nyomvonal kijelölése','Jelöld ki a két végpontot összekötő függőleges és vízszintes szakaszokat. A szimulátorban a kijelölt sáv szabad.','mark','Nyomvonal megjelölése'],
- ['Szerelvénydoboz a teremben','Kattints a bal oldali jelölésre. A körkivágó elkészíti a doboz helyét.','drill0','Teremoldali kivágás'],
- ['Szerelvénydoboz az adminban','Készítsd el az adminoldali doboz helyét a jobb oldalon.','drill1','Adminoldali kivágás'],
- ['Horonyvésés · felvezetés','A falnézetben vésd ki a bal oldali függőleges szakaszt.','chase0','Bal szakasz kivésése'],
- ['Horonyvésés · összekötés','Folytasd a kijelölt felső sávban. Az emeleti útvonal a felszállón is átvezet.','chase1','Felső szakasz kivésése'],
- ['Horonyvésés · levezetés','Vésd ki az utolsó szakaszt a jobb oldali dobozig.','chase2','Jobb szakasz kivésése'],
- ['Dobozok és védőcső','Rögzítsd a két dobozt és a csövet a horonyban. A sarkokban ív vezeti a kábelt.','tube','Dobozok és cső rögzítése'],
- ['Kábelbehúzás','Húzz be egy folytonos, tömör rézerű Cat 6 U/UTP kábelt. Mindkét végén maradjon szerelési tartalék.','pull','Cat 6 kábel behúzása'],
- ['Teremoldali aljzat','Válaszd ki sorban a nyolc eret. A beütőszerszám az aktuális érintkezőbe rögzíti a kiválasztott eret.'],
- ['Adminoldali aljzat','A másik végén is a B jelölést kövesd. A számozás az érintkezők sorrendjét mutatja.'],
- ['Értérkép mérése','Csatlakoztasd a főegységet és a távoli egységet. Ellenőrizd a nyolc ér folytonosságát és a színkódot.','test','Kábelteszt indítása'],
- ['Szerelés befejezése','A nyolc ér sorrendje helyes. Rögzítsd az aljzatokat, zárd vissza a falat és tedd fel a fedlapokat.','finish','Fedlapok és fal helyreállítása'],
- ['A fali szakasz elkészült','Kösd a gépet a terem aljzatához, az adminoldali aljzatot pedig egy switchporthoz. Az M térképen ellenőrizheted a kapcsolatot.']
+const paint=['#f4841c','#f4841c','#2ec479','#328deb','#328deb','#2ec479','#b57857','#b57857']
+const order=[3,1,5,6,2,7,0,4]
+const stages=[
+ ['Dobozhely fúrása','Célozz az aljzatra. R irányváltás · görgő magasság'],
+ ['Horonyvésés','Vésd ki a nyomvonalat alulról a kötődobozig.'],
+ ['Védőcső','Fektesd a csövet a kötődoboztól az aljzatig.'],
+ ['Cat 6 kábel','Vezesd végig a kábelt felfelé, a kötődobozig.'],
+ ['Faljavítás','Simítsd vissza a vakolatot az aljzat felé.'],
+ ['T568B bekötés',''],
+ ['Admin · horonyvésés','Vésd ki a falat a panel felett a behúzódobozig.'],
+ ['Admin · védőcső','Rögzítsd a csövet a panel felé haladva.'],
+ ['Kábelbehúzás','Húzd át a kábelt a közös csőből a panelig.'],
+ ['Admin · T568B',''],
+ ['Kábelteszt','Tartsd a tesztert a kijelölt adminporton.'],
+ ['Faljavítás és fedlap','Simítsd el a hornyot a panel felé haladva.']
 ]
-function cutaway(run,key,admin){
- const n=run.step,y=key[0]==='E'?126:184
- const lines=[`M90 ${y} V88 Q90 66 112 66`,'M112 66 H508','M508 66 Q530 66 530 88 V184']
- const route=lines.join(' ')
- const path=(d,c,w,attrs='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${attrs}/>`
- const reveal=active=>active?'pathLength="1" class="cutStroke"':''
- const target=(action,x,y)=>`<g data-work="${action}" class="toolTarget" transform="translate(${x} ${y})"><circle r="19" fill="#ffbf47" stroke="#713e0e" stroke-width="2"/><path d="M-8 0H8M0 -8V8" stroke="#2c1a08" stroke-width="3"/></g>`
- return `<svg class="wallView" viewBox="0 0 620 248">
- <defs><pattern id="brick" width="108" height="56" patternUnits="userSpaceOnUse"><rect width="108" height="56" fill="#e1e7ef"/><path d="M0 0H108M0 28H108M54 0V28M0 28V56" stroke="white" stroke-width="3"/></pattern></defs>
- <rect width="620" height="248" fill="${n===12?'#e7edf5':'url(#brick)'}"/>
- <text x="310" y="29" text-anchor="middle" fill="#364b67">${key[0]==='E'?'EMELET  /  FELSZÁLLÓ  /  ADMIN':'TEREM  /  FALMETSZET  /  ADMIN'}</text>
- ${n<12?path(route,'#72859a',2,'stroke-dasharray="6 6"')+lines.map((l,i)=>n>=4+i?path(l,'#998170',33,reveal(n===4+i))+path(l,'#53463f',24,reveal(n===4+i)):'').join(''):''}
- ${n>=7&&n<12?path(route,'#bbc7d7',17)+path(route,'#4e6378',11):''}
- ${n>=8&&n<12?path(route,'#51b7ff',6,reveal(n===8&&!run.ends[0]&&!run.ends[1])):''}
- ${[key,admin].map((label,i)=>{
-  const x=i?530:90,h=i?184:y
-  return `<g transform="translate(${x} ${h})"><circle r="26" fill="${n>=2+i?'#554740':'#fbfdff'}" stroke="#52647a" stroke-dasharray="5 3"/>
-  ${n>=7?'<rect x="-24" y="-24" width="48" height="48" rx="4" fill="#f8fafc" stroke="#8195aa" stroke-width="3"/><rect x="-13" y="-10" width="26" height="20" fill="#17283c"/>':''}
-  ${n>=9+i?'<path d="M-10 -5H10" stroke="#e9b245" stroke-width="7" stroke-dasharray="1.5 1"/>':''}
-  <text y="47" fill="#152f51" text-anchor="middle">${label}</text></g>`
- }).join('')}
- ${n>=1&&n<=5?target(steps[n][2],...[null,[90,y],[530,184],[90,(y+66)/2],[310,66],[530,125]][n]):''}
- <text x="310" y="158" fill="#1b3a6b" text-anchor="middle">${n<7?'':n<8?'VÉDŐCSŐ':n<11?'CAT 6   •   4 ÉRPÁR':'✓   8 / 8   •   T568B'}</text></svg>`
-}
-export function wallWorkshop(win,s,key,top,change,back){
- const adm=wallMeta[key].admin
- const run=s.wallRuns[key]??newRun()
- function draw(){
-  const n=run.step,[title,desc,action,cta]=steps[n]
-  const end=run.ends[n-8],terminating=n===8||n===9
-  const tested=n>=11||run.fault
-  win.className='wallWorkshop'
-  win.innerHTML=top('Fali szerelés · '+key+' ↔ '+adm+'  /  BÉTA','rack')+`<div class="wallBody">
-    <div class="wallProgress">${['Tervezés','Vésés','Csövezés','Bekötés','Mérés','Átadás'].map((t,i)=>`<span class="${n>=[0,1,6,8,10,11][i]?'done':''}">${t}</span>`).join('')}</div>
-    <div class="wallGrid"><div>${cutaway(run,key,adm)}
-    <div class="termination">${run.ends.map((side,j)=>`<div><b>${j?adm:key}</b>${[...standard].map((_,i)=>`<span class="${n===8+j&&i===side.length?'nextPin':''}">${i+1}${side[i]?swatch(+side[i]):'<i></i>'}</span>`).join('')}</div>`).join('')}</div>
-    </div><section>
-    <small>${n===12?'KÉSZ':(n+1)+' / 12'} · ${wallMeta[key].room}</small>
-    <h2>${title}</h2><p>${desc}</p>
-    ${terminating?`<b>${n===8?key:adm} · ${end.length+1}. érintkező</b><div class="wirePick">${[3,1,5,6,2,7,0,4].map(i=>`<button data-work="${i}" ${end.includes(String(i))?'disabled':''}>${swatch(i)}${colors[i]}</button>`).join('')}</div>`:''}
-    ${tested?`<div class="wireTest ${run.fault?'bad':''}">${run.fault?'Hibás T568B bekötés':'Sikeres mérés'}<br>${key}　1 2 3 4 5 6 7 8<br>${adm}　${wireMap(run).join(' ')}${run.fault?'<br>Javítsd a jelzett véget, majd mérj újra.':''}</div>`:''}
-    ${run.fault?run.ends.map((side,i)=>side!==standard?`<button class="action ghost" data-work="redo${i}">${i?adm:key} újrakötése</button>`:'').join(''):''}
-    ${action&&!run.fault?`<button class="action" data-work="${action}">${cta}</button>`:''}
-    ${terminating&&(end||n===9)?'<button class="action ghost" data-work="undo">Utolsó ér kioldása</button>':''}
-    <button class="action ${n<12?'ghost':''}" data-work="back">${n<12?'Folytatás később':'Vissza az aljzathoz'}</button>
-    </section></div>
-    <div class="pinLegend"><b>T568B</b>${colors.map((c,i)=>`<span>${swatch(i)}${i+1} · ${c}</span>`).join('')}</div>
-   </div>`
-  for(const btn of win.querySelectorAll('[data-work]'))btn.onclick=()=>{
-   const op=btn.dataset.work
-   if(op==='back')return back()
-   if(!work(run,op))return
-   s.wallRuns[key]=run
-   change(n===10?(run.tested?'Mérés rendben':'Hibás érsorrend'):title)
-   draw()
+export function installation({view,state,save,hud,record,clickSound,toast,beep}){
+ const el=document.createElement('aside')
+ el.id='wallJob';el.hidden=true
+ const overlay=document.getElementById('hud')
+ overlay.append(el)
+ el.innerHTML='<div class="jobLine"><b></b><small></small></div><strong></strong><div class="wireSet"></div><p></p><div class="wallTrack"><i></i></div><div class="jobKeys"></div>'
+ const find=q=>el.querySelector(q),heading=find('b'),status=find('small'),title=find('strong'),hint=find('p'),bar=find('i'),palette=find('.wireSet'),keys=find('.jobKeys')
+ const text=(node,str)=>{if(node.textContent!==str)node.textContent=str}
+ let key='',held=false,pendingPin=false,choice=0,lastSave=0,lastSound=0,previous='',dirty=false
+ const current=()=>state().wallRuns?.[key]
+ function release(){
+  held=false
+  if(dirty){save();dirty=false}
+ }
+ function stop(){
+  if(!key)return
+  release();pendingPin=false;view().stop();key=''
+  el.hidden=true;overlay.classList.remove('installing','onWall')
+  hud()
+ }
+ function begin(id){
+  const s=state()
+  if(installed(s,id)||!wallMeta[id])return
+  key=id;previous='';choice=0
+  s.wallRuns[id]??=newRun()
+  el.hidden=false;overlay.classList.add('installing')
+  save()
+ }
+ function choose(delta){
+  const r=current()
+  if(!r)return
+  if(!r.step&&!r.progress){
+   r.level=Math.min(1.94,Math.max(1.52,r.level-.07*delta));save()
+  }else if(punching(r.step)){
+   const end=r.ends[+(r.step===9)]
+   do{choice=(choice+8+delta)%8}while(end.includes(order[choice])&&end.length<8)
   }
  }
- draw()
+ function press(code){
+  const r=current()
+  if(!r)return
+  if(code==='KeyQ'){stop();toast('Szerelés félretéve · E az aljzatnál a folytatáshoz');return}
+  if(code==='KeyR'){
+   if(!r.step&&!r.progress)r.offset*=-1
+   else if(!repair(r))return
+   choice=0;release();save();clickSound('out')
+  }
+  if(/^Digit[1-8]$/.test(code)&&punching(r.step))choice=Number(code.at(-1))-1
+  if(code==='KeyE'||code==='Mouse'){
+   if(punching(r.step))pendingPin=true
+   else held=true
+  }
+ }
+ function tick(dt,t,room){
+  if(!key)return
+  const r=current()
+  if(!r||installed(state(),key)){stop();return}
+  const n=r.step,meta=wallMeta[key],second=n>=6,id=second?meta.admin:key
+  const hit=view().aim(key,r,room),pins=punching(n),end=r.ends[+second]
+  const valid=hit.valid&&!r.fault,dist=hit.distance
+  const aim=hit.local,angle=Math.atan2(aim.x,-aim.z)
+  const direction=Math.abs(angle)>2.35?'Fordulj meg':Math.abs(angle)>.23?(angle>0?'Jobbra →':'← Balra'):Math.abs(aim.y)>.25?(aim.y>0?'Nézz fel ↑':'Nézz le ↓'):'Előre'
+  text(heading,key+' ↔ '+meta.admin+'   /   '+(n+1)+' / 12')
+  text(status,(hit.near?'':second?'ADMIN · ':meta.room.split(' · ')[0]+' · ')+dist.toFixed(1)+' m')
+  text(title,(r.fault?'Hibás bekötés':stages[n][0])+'  ·  '+id)
+  const selected=order[choice]
+  const signature=[key,n,choice,end,r.fault].join()
+  if(signature!==previous){
+   previous=signature
+   palette.hidden=!pins&&!r.fault
+   if(pins)palette.innerHTML=order.map((c,i)=>`<span class="${choice===i?'picked':''} ${end.includes(c)?'used':''}"><i style="--c:${paint[c]}" class="${colors[c].startsWith('fehér')?'striped':''}"></i>${i+1}</span>`).join('')
+   else palette.textContent=r.fault?'1 2 3 4 5 6 7 8  →  '+wireMap(r).join(' '):''
+  }
+  const action=r.fault?'R · '+(r.ends[0]!==standard?key:meta.admin)+' újrakötése':
+   pins?'1–8 / görgő · választás　Bal gomb / E · beütés　R · vissza':
+   tracing(n)?'Bal gomb / E nyomva · kövesd a gyűrűt':'Bal gomb / E nyomva'
+  const note=r.fault?'A két végen a T568B sorrendet kell követni.':
+   !hit.near?(second?'Menj az adminpanelhez a szerverterembe.':meta.room+' · '+key)+'　'+direction:
+   pins?(end.length+1)+'. ér · '+colors[end.length]+'　Kijelölve · '+colors[selected]:
+   !n?stages[n][1]+' · '+r.level.toFixed(2)+' m':stages[n][1]
+  text(hint,note)
+  text(keys,(valid||r.fault?action:hit.near?direction+' · célozz a sárga gyűrűre':'WASD · mozgás')+'　 Q · félretesz')
+  overlay.classList.toggle('onWall',valid)
+  bar.style.width=Math.round(100*(pins?end.length/8:r.progress))+'%'
+  let working=false
+  const apply=pins?pendingPin:held
+  pendingPin=false
+  if(apply&&valid){
+   if(pins){
+    held=false
+    if(punch(r,selected)){working=true;clickSound('in');choice=0;save()}
+    else toast('Ez az ér már be van kötve.')
+   }else working=stroke(r,dt,hit.path,hit.hit)
+  }
+  hit.draw(working,t)
+  if(!working){
+   if(apply&&valid&&tracing(n))text(keys,'Mozgasd a célkeresztet a gyűrű után.　 Q · félretesz')
+   return
+  }
+  if(t-lastSound>([0,1,6].includes(n)?.092:.28)&&!pins&&n!==10){
+   clickSound([0,1,6].includes(n)?'out':'in');lastSound=t
+  }
+  if(n!==r.step||r.fault){
+   held=false;dirty=false
+   record(key+' · '+(r.fault?'Hibás bekötés':stages[n][0]));save()
+   beep(r.fault?180:750,.09,.13)
+   if(r.step===6)toast('A terem kész. Menj az adminszobába a(z) '+meta.admin+' porthoz.')
+   if(r.step===11)toast('Sikeres mérés · 1 2 3 4 5 6 7 8 · T568B')
+   if(r.step===12){stop();toast(key+' ↔ '+meta.admin+' kész · Most csatlakoztasd a PC-t és a switchet.')}
+  }else if(!pins){
+   dirty=true
+   if(t-lastSave>.26){lastSave=t;save();dirty=false}
+  }
+ }
+ return {get active(){return !!key},begin,stop,press,release,choose,tick}
 }

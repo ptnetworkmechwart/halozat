@@ -1,7 +1,8 @@
+import {route} from './wall3d.js'
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
 import {client,patch,present,rackNumbers,migrate,extraUpstairs} from './physical.js'
-import {newRun,work,installed,standard,wireMap} from './wall.js'
+import {newRun,stroke,repair as retry,punch,installed,standard,wireMap} from './wall.js'
 import {addRackDevice,removeRackDevice,rackSlots,linkReady,effectivePeer,wifiNetworks,wifiSignal,wifiConnected,wirelessPos,wirelessConf,cabinetState,printJob} from './sim.js'
 import {sheetsAt,inHand,pickSheet,putSheet} from './paper.js'
 import {floorRoute} from './cablepath.js'
@@ -26,23 +27,54 @@ for(const slot of ['empty','school','site2']){
  assert(!effectivePeer(s,'PP:20'))
  if(slot!=='empty')assert.equal(patch(s,'WO:F2','PP:01','lan'),'')
 }
-const repair={step:10,ends:['10234567',standard],fault:true}
-assert(work(repair,'redo0')&&work(repair,'0')&&work(repair,'undo'))
+const room=route({id:'F2',x:-5.69,y:.68,z:-2.4,ry:Math.PI/2,room:1},null,newRun())
+const admin=route({id:'F2'}, {x:4.36,z:-.52},newRun())
+function finish(r,path,reverse=false){
+ const step=r.step
+ for(let i=0;i<200&&r.step===step&&!r.fault;i++){
+  const p=step===0||step===10?path.jack:path.point((reverse?1-r.progress:r.progress)*path.length)
+  assert(stroke(r,.05,path,p))
+ }
+ assert(r.step!==step||r.fault)
+}
+const repair={step:10,ends:['10234567',standard],fault:true,progress:0}
+assert(retry(repair)&&punch(repair,0)&&retry(repair))
 assert.deepEqual(repair.ends,['',standard])
-for(const pin of standard)assert(work(repair,pin))
-assert(work(repair,'test')&&work(repair,'finish'))
+for(const pin of standard)assert(punch(repair,+pin))
+finish(repair,admin)
+finish(repair,admin,true)
 const s=createSlot('empty')
 assert.match(patch(s,'WO:F2','PP:01','lan'),/fali/)
 const run=s.wallRuns.F2=newRun()
-assert(!work(run,'pull'))
-for(const op of ['mark','drill0','drill1','chase0','chase1','chase2','tube','pull'])assert(work(run,op))
-for(const pin of '0123456701234576')assert(work(run,pin))
-assert(work(run,'test')&&run.fault)
+assert(!stroke(run,.1,room,null))
+finish(run,room)
+assert(!stroke(run,.1,room,room.point(room.length)))
+for(let i=0;i<100;i++)stroke(run,.1,room,room.point(0))
+assert(run.step===1&&run.progress<.1)
+finish(run,room)
+finish(run,room,true)
+finish(run,room)
+finish(run,room,true)
+for(const pin of standard)assert(punch(run,+pin))
+assert.equal(run.step,6)
+finish(run,admin)
+finish(run,admin,true)
+finish(run,admin,true)
+for(const pin of '01234576')assert(punch(run,+pin))
+finish(run,admin)
+assert(run.fault)
 assert.deepEqual(wireMap(run),[1,2,3,4,5,6,8,7])
-assert(!work(run,'finish')&&!installed(s,'F2'))
-assert(work(run,'redo1'))
-for(const pin of standard)assert(work(run,pin))
-assert(work(run,'test')&&work(run,'finish')&&installed(s,'F2'))
+assert(!stroke(run,.1,admin,admin.jack)&&!installed(s,'F2'))
+assert(retry(run))
+for(const pin of standard)assert(punch(run,+pin))
+finish(run,admin)
+finish(run,admin,true)
+assert(installed(s,'F2'))
+const legacy=structuredClone(s)
+legacy.wallRuns.F2={step:8,ends:['012','']}
+migrate(legacy)
+assert.equal(legacy.wallRuns.F2.step,5)
+assert.equal(legacy.wallRuns.F2.ends[0],'012')
 for(const [a,b] of [['WO:F2','PP:01'],['WA:A2','SW1:Fa0/1'],['PRT1:LAN','SW1:Fa0/2']])assert.equal(patch(s,a,b,'lan'),'')
 s.walls[0]=true
 assert(linkReady(s,'PP:01'))

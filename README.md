@@ -2,7 +2,7 @@
 
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát és a kilépést. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
-A **Kis labor** pályán az **E** billentyűvel nyisd meg a fali aljzatot. A béta szerelési gyakorlatban a nyomvonal kijelölésétől a T568B bekötésen át a mérésig te építed ki a kapcsolatot. A [részletes útmutatóban](LABOR.md) megtalálod az új rackek, a Wi-Fi-lefedettség és a nyomtatott lapok kezelését is.
+A **Kis labor** pályán nyomj **E**-t egy fali aljzatnál. A 3D teremben célozz a gyűrűre, és a bal egérgombot nyomva tartva vezesd a szerszámot a falon. Az **R** gombbal és a görgővel fúrás előtt módosíthatod a nyomvonalat. A **Q** félreteszi a munkát. A [részletes útmutató](LABOR.md) a másik vég bekötését és a kábeltesztet is bemutatja.
 
 A kibontott forrásmappából futtasd az `npm ci`, majd az `npm test` parancsot. Ezzel elkészül az önálló HTML-fájl, és lefutnak az automatikus tesztek. Csak az összeállításhoz használd az `npm run build` parancsot. A fájl a `dist/NetShift.html` (és helyben a forráskönyvtár melletti `outputs/NetShift.html`) útvonalra kerül. Az `npm start` (vagy `npm run coop`) indítja a szervert:
 

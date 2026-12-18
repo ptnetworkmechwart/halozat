@@ -1,6 +1,6 @@
 import {inHand,putSheet,pickSheet,sheetsAt,releaseSheets} from './paper.js'
 import {installed,betaWall} from './wall.js'
-import {wallWorkshop} from './wallUI.js'
+import {installation} from './wallUI.js'
 import {accessPoints,rackLabel} from './physical.js'
 import {renderPTServer,resetPTServerTab,renderPTWirelessRouter,renderPTAccessPoint,renderPTPrinter} from './ptui.js'
 import {gameMenu} from './gameMenu.js'
@@ -48,10 +48,12 @@ for(let st of Object.values(data.extra)){migrate(st);if(st.kind!=='sandbox'&&!st
 let s=data.extra[data.slot],info=plan(s.index),tutorial=guides(s.index),context,master,ambient,room,keys={},frame,rack=false,tab=0,mode='',terms={},term='PC',hint=-1,showCode=false,toastTimer,angle=0,carry=null,placing=null,placeRot=0
 let clock=0,number=i=>'0'+(i+1)
 let saveTimer=0,playing=!!online||maps.includes(requestedMap)
+const wallJob=installation({view:()=>room.buildWall,state:()=>s,save,hud,record,clickSound,toast,beep})
 const pauseMenu=gameMenu({
  online,description:()=>[modeName(),mode==='cable'?'Kábelezés':'',connectionInfo()].filter(Boolean).join(' · '),
  inGame:()=>playing&&!sessionEnding(),
  pause(){
+  wallJob.release()
   keys={};drag=null;wantLock=false
   releaseLook()
  },
@@ -62,6 +64,7 @@ const pauseMenu=gameMenu({
  },
  save:exportProgress,load:importProgress,graphics:()=>room?.graphics,
  async leave(){
+  wallJob.stop()
   if(online){await leaveLab();return}
   flush()
   if(location.protocol==='file:'){
@@ -124,6 +127,7 @@ async function importProgress(file){
  if(!ends.every(k=>typeof k==='string'&&/^[\w]+:[\w/]+$/.test(k))||new Set(ends).size!==ends.length)return 'A mentési fájl hibás kábelezési adatokat tartalmaz.'
  cable?.dispose(true);cable=null
  carry=null;placing=null;terms={};phoneLogs={};srvLog=''
+ wallJob.stop()
  updateObject(s,imported)
  syncCarry();syncPlaceBar()
  close(false)
@@ -133,7 +137,7 @@ async function importProgress(file){
  toast('✓ Mentés betöltve ('+s.cables.length+' kábel, '+Object.keys(s.devices).length+' eszköz)!')
 }
 window.addEventListener('pagehide',flush)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){lastRender=0;keys={};flush()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){wallJob.release();lastRender=0;keys={};flush()}})
 setInterval(()=>{if(!online&&room&&!mode&&JSON.stringify(data.view)!==JSON.stringify(room.position()))save()},1600)
 function toast(message){$('toast').hidden=false;$('toast').textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2400)}
 const serverAudioSources=[[2.48,1.1,1.42],[3.21,1.1,2.22],[3.94,1.1,3.02],[-4.83,1.1,1.73],[-4.83,1.1,2.65],[1.98,1.1,.02],[9.85,5.2,-1.2]]
@@ -419,15 +423,14 @@ function handleCarryUse(id){
 
  openPortPlug(id)
 }
-function installWall(key,source){
- open('wall')
- wallWorkshop(win,s,key,top,msg=>{record(key+' · '+msg);save();clickSound('in')},()=>{
-  if(source.startsWith('WO:')&&!installed(s,key))close()
-  else openPortPlug(source)
- })
+function installWall(key){
+ if(mode)close(true)
+ marker.hidden=true;$('toast').hidden=true
+ wallJob.begin(key)
+ wantLock=true;lookWithoutLock=true;lockLook()
 }
 function openPortPlug(id,stepState=null){
- if(id.startsWith('WO:')&&!installed(s,id.slice(3)))return installWall(id.slice(3),id)
+ if(id.startsWith('WO:')&&!installed(s,id.slice(3)))return installWall(id.slice(3))
  open('port')
  let srvCon=id==='SRV'&&(carry?.type==='con'||stepState==='serial'),isLt=laptops.includes(id),isSrv=id==='SRV',isPc=allClients.includes(id),isWr=id==='WR1',isAp=accessPoints.includes(id),isPrt=isPrinter(id),isWo=id.startsWith('WO:'),isRiser=id==='RISER_FSZ'||id==='RISER_EM',isAdminWall=id==='ADMIN_F'||id==='ADMIN_E'
  win.className=isAdminWall?'portWin adminPortWin':'portWin'
@@ -605,7 +608,7 @@ function openPortPlug(id,stepState=null){
    ${body}
    <div class="row">${actions}</div>
   </div>`
-  for(let button of win.querySelectorAll('[data-work-key]'))button.onclick=()=>installWall(button.dataset.workKey,id)
+  for(let button of win.querySelectorAll('[data-work-key]'))button.onclick=()=>installWall(button.dataset.workKey)
   for(let button of win.querySelectorAll('[data-wrport]'))button.onclick=()=>{
    wrPort=button.dataset.wrport;render()
    win.querySelector('[data-wrport="'+wrPort+'"]').focus({preventScroll:true})
@@ -742,7 +745,7 @@ function cabling(initialCarry=null,rackId=1){
  },initialCarry,rackId)
 }
 function use(expected){
- if(mode||!room)return
+ if(mode||!room||wallJob.active)return
  if(placing){confirmPlace();return}
  const q=room.target()
  if(!q||expected&&q.id!==expected)return toast('Menj közelebb, és nézz közvetlenül az eszközre.')
@@ -754,6 +757,7 @@ function use(expected){
   refresh();clickSound('in')
   return toast(bin?'A lapot kidobtad.':'A lap az asztalon van. E-vel újra felveheted.')
  }
+ if(!carry&&q.outlet&&!installed(s,q.outlet))return installWall(q.outlet)
  if(q.id.startsWith('bin'))return toast('Papírgyűjtő · A kinyomtatott lapot itt dobhatod ki.')
  if(!carry&&(isPrinter(q.id)||allClients.includes(q.id))&&sheetsAt(s,q.id).length)return readPaper(q.id)
  if(q.id.startsWith('rack'))return cabling(carry,Number(q.id.slice(4))||1)
@@ -804,7 +808,7 @@ function markers(){
   : (roomIdx===0?'SZERVERLABOR <em>FSZ</em>':roomIdx===1?'GÉPTEREM 01 <em>FSZ</em>':roomIdx===2?'GÉPTEREM 02 <em>FSZ</em>':'FENTI IRODA <em>EM 1</em>')
  }
  let m=marker,q=frame.target
- if(!q||placing){m.hidden=true;return}
+ if(!q||placing||wallJob.active){m.hidden=true;return}
  m.hidden=false;m.dataset.target=q.id
  let isBox=q.id.startsWith('box')||q.id==='cabinet',isBig=q.id.startsWith('rack')||q.id==='SRV'||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E'||isBox
  let lx=Math.max(25,Math.min(75,q.x)).toFixed(2)+'%',ly=Math.round(Math.max(Math.min(190,innerHeight*.47),Math.min(innerHeight-(carry?176:78),q.y*innerHeight/100-12)))+'px'
@@ -813,7 +817,9 @@ function markers(){
  m.classList.toggle('alt',q.id.startsWith('rack')||q.id==='board'||q.id==='ADMIN_F'||q.id==='ADMIN_E')
  m.classList.toggle('smallPin',!isBig)
  m.classList.add('hot')
+ const wallKey=q.id.startsWith('WO:')?q.id.slice(3):q.outlet
  let caption=q.name
+ if(wallKey&&!installed(s,wallKey))caption=wallKey+' ↔ '+adminForWall(wallKey)+' · '+(s.wallRuns?.[wallKey]?'Szerelés folytatása':'Fali szerelés · 3D')
  if(inHand(s,playerName))caption=q.id.startsWith('bin')?'Lap kidobása':allClients.includes(q.id)?'Lap az asztalra · '+names[q.id]:'Keress asztalt vagy papírgyűjtőt'
  else if(!carry&&sheetsAt(s,q.id).length)caption='Nyomtatott lap · '+q.name
  if(carry&&!isBox){
@@ -889,7 +895,7 @@ function draw(t){
  let dt=elapsed?Math.min(.2,Math.max(.001,elapsed/1000)):.016
  lastRender=t
  let old=frame&&[frame.pos.x,frame.pos.z]
- frame=room.update(dt,t*.001,keys)
+ frame=room.update(dt,t*.001,keys,wallJob)
  if(old&&Math.hypot(frame.pos.x-old[0],frame.pos.z-old[1])<1){step+=Math.hypot(frame.pos.x-old[0],frame.pos.z-old[1]);if(step>.82){beep(87,.145,.32);step=0}}
  if(t-lastAudioAt>100){lastAudioAt=t;updateServerAudio()}
  markers();radar(t)
@@ -938,6 +944,7 @@ document.addEventListener('pointerlockchange',()=>{
 })
 document.addEventListener('pointerlockerror',()=>{lockPending=false})
 function open(which){
+ wallJob.release()
  marker.hidden=true
  $('toast').hidden=true
  mode=which;keys={};drag=null;wantLock=false;lockPending=false
@@ -1616,6 +1623,10 @@ let drag=null,moved=false
 canvas.onmousedown=e=>{
  sound()
  if(mode||!room)return
+ if(wallJob.active&&e.button===0){
+  if(document.pointerLockElement!==canvas)lockLook()
+  wallJob.press('Mouse');return
+ }
  if(placing&&e.button===0){
   confirmPlace()
   if(document.pointerLockElement!==canvas)lockLook()
@@ -1626,7 +1637,12 @@ canvas.onmousedown=e=>{
  }
  drag=[e.clientX,e.clientY];moved=false
 }
-window.addEventListener('mouseup',()=>drag=null)
+window.addEventListener('mouseup',()=>{drag=null;wallJob.release()})
+canvas.addEventListener('wheel',e=>{
+ if(wallJob.active&&!mode&&!pauseMenu.open&&e.deltaY){
+  e.preventDefault();wallJob.choose(Math.sign(e.deltaY))
+ }
+},{passive:false})
 document.addEventListener('mousemove',e=>{
  if(pauseMenu.open||mode||!room)return
  if(document.pointerLockElement===canvas||lookWithoutLock&&wantLock&&!drag)room.look(e.movementX*.00235,e.movementY*.00235)
@@ -1643,7 +1659,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();pauseMenu.show();return
  }
  if(mode==='cable'){cable?.key(e);return}
- if(['port','box','cabinet','board','wall','paper'].includes(mode)&&e.code==='KeyQ'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+ if(['port','box','cabinet','board','paper'].includes(mode)&&e.code==='KeyQ'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
   e.preventDefault();close(true);return
  }
  if(e.key==='Escape'&&mode){e.preventDefault();if(!e.repeat)close(false);return}
@@ -1658,6 +1674,9 @@ window.addEventListener('keydown',e=>{
  sound();keys[e.code]=true
  if(wantLock&&walkLockKeys.has(e.code)&&document.pointerLockElement!==canvas)lockLook()
  if(e.repeat)return
+ if(wallJob.active&&e.code!=='KeyM'&&e.code!=='Space'){
+  wallJob.press(e.code);return
+ }
  if(e.code==='KeyR'&&placing&&!placing.startsWith('move_ap')){placeRot=(placeRot+Math.PI/2)%(Math.PI*2);room?.setPlaceGhost(placing==='move_wr'?'wr':placing==='place_ph1'?'ph1':placing==='place_ph2'?'ph2':placing,placeRot);return}
  if(e.code==='KeyQ'){dropHeld();return}
  if(e.code==='KeyE')use()
@@ -1667,8 +1686,8 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyM')openBoard()
  if(e.code==='KeyF')station()
 })
-window.addEventListener('keyup',e=>keys[e.code]=false)
-window.addEventListener('blur',()=>{keys={};drag=null;lookWithoutLock=false})
+window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyE')wallJob.release()})
+window.addEventListener('blur',()=>{wallJob.release();keys={};drag=null;lookWithoutLock=false})
 try{
  room=world(canvas)
  hud()
@@ -1692,7 +1711,7 @@ $('loading').hidden=true
 
 const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],()=>{
  let old=mode
- if(['cable','server','pc','wireless','board','port','console','wall','printer','paper'].includes(old)){
+ if(['cable','server','pc','wireless','board','port','console','printer','paper'].includes(old)){
   if(old==='cable'){const pending=cable?.pending();cable?.dispose(true);cable=null;if(pending){carry=pending;syncCarry()}}
   if(old==='console'&&consoleDevice(s,terminalFocus)===terms[terminalFocus]?.device)hud()
   else{close(false);toast('A társad módosította a labort. A nézet frissült.')}

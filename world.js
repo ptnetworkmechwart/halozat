@@ -1,3 +1,4 @@
+import {wallScene} from './wall3d.js'
 import {sheetsAt,inHand} from './paper.js'
 import {installed} from './wall.js'
 import {accessPoints,present,rackLabel} from './physical.js'
@@ -833,14 +834,14 @@ function dynBox(p,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){return obj(p,x,y,z,rx,ry,rz,new 
 // Physical Wall Outlets (Fali portok) on BOTH Ground Floor (F1..F8 <-> Admin A1..A8) and 2nd Floor (E1..E8 <-> Admin A9..A16)
 const wallOutletDefs=[
  {id:'F1',name:'F1 · FALI PORT (↔ A1)',room:0,x:5.82,y:.68,z:1.85,ry:-PI/2},
- {id:'F2',name:'F2 · FALI PORT (↔ A2)',room:1,x:-5.82,y:.68,z:-2.40,ry:PI/2},
+ {id:'F2',name:'F2 · FALI PORT (↔ A2)',room:1,x:-5.69,y:.68,z:-2.40,ry:PI/2},
  {id:'F3',name:'F3 · FALI PORT (↔ A3)',room:2,x:12.00,y:.68,z:-.82,ry:PI},
  {id:'F4',name:'F4 · FALI PORT (↔ A4)',room:1,x:-1.80,y:.68,z:-.82,ry:PI},
  {id:'F5',name:'F5 · FALI PORT (↔ A5)',room:0,x:.85,y:.68,z:5.82,ry:PI},
  {id:'F6',name:'F6 · FALI PORT (↔ A6)',room:1,x:3.20,y:.68,z:-.82,ry:PI},
  {id:'F7',name:'F7 · FALI PORT (↔ A7)',room:2,x:8.20,y:.68,z:-.82,ry:PI},
  {id:'F8',name:'F8 · FALI PORT (↔ A8)',room:2,x:15.60,y:.68,z:-.82,ry:PI},
- {id:'E1',name:'E1 · FALI PORT (↔ A9)',room:3,x:-5.82,y:FL2+.34,z:-2.20,ry:PI/2},
+ {id:'E1',name:'E1 · FALI PORT (↔ A9)',room:3,x:-5.69,y:FL2+.34,z:-2.20,ry:PI/2},
  {id:'E2',name:'E2 · FALI PORT (↔ A10)',room:3,x:3.20,y:FL2+.68,z:5.82,ry:PI},
  {id:'E3',name:'E3 · FALI PORT (↔ A11)',room:3,x:11.82,y:FL2+.68,z:2.40,ry:-PI/2},
  {id:'E4',name:'E4 · FALI PORT (↔ A12)',room:3,x:7.40,y:FL2+.68,z:5.82,ry:PI},
@@ -852,6 +853,12 @@ const wallOutletDefs=[
 const wallOutletLeds={},wallCovers={}
 for(let wo of wallOutletDefs){
  let g=obj(scene,wo.x,wo.y,wo.z,0,wo.ry)
+ // A solid service bay breaks up the glazed west facade at F2 and E1.
+ if(wo.id==='F2'||wo.id==='E1'){
+  const middle=wo.room===3?FL2:0
+  box(scene,-5.815,middle+1.68,wo.z,.208,3.35,1.58,0xdbe2ea)
+  for(const z of [-.79,.79])box(scene,-5.71,middle+1.68,wo.z+z,.046,3.35,.04,0x899eb2)
+ }
  let code=wallMeta[wo.id].code,adm=wallMeta[wo.id].admin
  box(g,0,0,0,.28,.23,.05,0xe2e8f0)
  box(g,0,.02,.03,.19,.10,.02,0xffffff)
@@ -860,8 +867,7 @@ for(let wo of wallOutletDefs){
  let led=dynBox(g,.068,.05,.042,.020,.013,.01,0x334155)
  wallOutletLeds[wo.id]=led
  const cap=dynBox(g,0,.02,.055,.194,.104,.013,0xeca532)
- const chase=dynBox(g,0,.54,.007,.063,.87,.024,0x654738)
- wallCovers[wo.id]={cap,chase}
+ wallCovers[wo.id]={cap}
  g.updateWorldMatrix(true,false)
  let jw=g.localToWorld(new V(0,.02,.06)),dw=g.localToWorld(new V(0,-wo.y+(wo.room===3?FL2:0)+.026,.14))
  anchors['WO:'+wo.id]={jack:[jw.x,jw.y,jw.z],drop:[dw.x,dw.y,dw.z]}
@@ -937,7 +943,7 @@ const apMountPoints=[
  {id:'M_F1',room:0,x:5.82,y:2.25,z:1.85,ry:-PI/2,label:'AP TARTÓ · F1'},
  {id:'M_F4',room:1,x:-1.80,y:2.25,z:-.84,ry:PI,label:'AP TARTÓ · F4'},
  {id:'M_F3',room:2,x:12.00,y:2.25,z:-.84,ry:PI,label:'AP TARTÓ · F3'},
- {id:'M_E1',room:3,x:-5.81,y:FL2+2.25,z:-2.25,ry:PI/2,label:'AP TARTÓ · E1'},
+ {id:'M_E1',room:3,x:-5.69,y:FL2+2.25,z:-2.25,ry:PI/2,label:'AP TARTÓ · E1'},
  {id:'M_E2',room:3,x:3.20,y:FL2+2.25,z:5.82,ry:PI,label:'AP TARTÓ · E2'},
  {id:'M_B',room:5,x:22.51,y:2.28,z:1.88,ry:-PI/2,label:'AP TARTÓ · BURGUNDIA'},
  {id:'M_E3',room:3,x:11.82,y:FL2+2.25,z:2.40,ry:-PI/2,label:'AP TARTÓ · E3'}
@@ -1189,7 +1195,7 @@ function updatePages(s,owner){
  }
 }
 const bins=[
- [-3.45,0,3.55,0],[-4.92,0,-2.16,1],[16.9,0,-1.7,2],
+ [-3.45,0,3.55,0],[-4.83,0,-1.34,1],[16.9,0,-1.7,2],
  [5.66,FL2,5.02,3],[25.98,.034,4.90,5]
 ]
 for(const [x,y,z,room] of bins){
@@ -1270,7 +1276,7 @@ function cableBox(x,y0,z,a,roomIdx,id,parent=scene,warm=false){
  stations.push({name:warm?'KÁBELDOBOZ (BURGUNDIA)':'KÁBELDOBOZ',id,room:roomIdx,x,y:y0+.97,z})
 }
 cableBox(-.86,0,3.25,.28,0,'box0')
-cableBox(-4.95,0,-2.25,PI/2,1,'box1')
+cableBox(-3.52,0,-1.34,PI,1,'box1')
 cableBox(16.95,0,-2.25,-PI/2,2,'box2')
 cableBox(9.4,FL2,2.2,-PI/2,3,'box3')
 cableBox(19.45,.034,5.10,PI,5,'boxB',site2Group,true)
@@ -1495,11 +1501,7 @@ function syncSandbox3D(s){
  })
  // True 3-state LEDs on Wall Outlets (F1-F8, E1-E8), Admin Wall Panels (A1-A16) & Wall Riser Plates
  for(let wo of wallOutletDefs){
-  const {cap,chase}=wallCovers[wo.id]
-  const step=s.wallRuns?.[wo.id]?.step||0
-  cap.visible=!installed(s,wo.id)
-  chase.visible=cap.visible&&step>=4
-  if(chase.visible)chase.material=mat(step>=8?0x388eff:step>=7?0x98aabc:0x654738)
+  wallCovers[wo.id].cap.visible=!installed(s,wo.id)
   let aid=adminForWall(wo.id)
   let wRoom=wire(s,'WO:'+wo.id),wAdm=wire(s,'WA:'+aid),wRack=wire(s,'WP:'+wo.id)
   let up=!!(wRoom&&(wAdm||wRack)&&linkReady(s,'WO:'+wo.id))
@@ -1811,7 +1813,7 @@ function move(dt,keys){
  pos.y=floorY+1.57
  return Math.hypot(pos.x-oldX,pos.z-oldZ)
 }
-function update(dt,time,keys){
+function update(dt,time,keys,work){
  let p=track.read(performance.now())
  if(p){
   let ox=partner.position.x,oz=partner.position.z
@@ -1924,6 +1926,12 @@ function update(dt,time,keys){
   d.left.rotation.y=ang;d.right.rotation.y=-ang
  }
  for(let i=0;i<blinks.length;i++)blinks[i].visible=Math.sin(time*(4+i%8)+4*i)>.1
+ if(work?.active){
+  const room=floorY>=FL2/2?3:pos.z>=wallZ?0:pos.x>=5.95?2:1
+  work.tick(dt,time,room)
+ }
+ const showHand=hand.visible,showPhone=phoneHand.visible,showTrail=liveTrail.visible
+ if(work?.active)hand.visible=phoneHand.visible=liveTrail.visible=false
  eachRack(unit=>unit.tick(time,graphics.fast))
  for(let [inst,simple,full] of fineDetails)inst.count=graphics.fast?simple:full
  // The solid slab hides workstations on the other floor away from the stairwell.
@@ -1933,6 +1941,7 @@ function update(dt,time,keys){
   render(camera)
   for(let g of hidden)g.visible=true
  }else render(camera)
+ hand.visible=showHand;phoneHand.visible=showPhone;liveTrail.visible=showTrail
  let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
  let subRoom=site2Mode&&floorY<2&&pos.z>5.85?9:floorY>=FL2/2?(schoolMode&&pos.x>=7.05?5:3):(site2Mode&&pos.z>=wallZ&&pos.x>=5.95?(pos.x<12.00?9:pos.x<18.35?6:pos.x<22.60?7:8):roomIdx)
  let aim=target()
@@ -1959,7 +1968,17 @@ function target(){
  if(!q)return null
  let p=new V(q.x,q.y,q.z).project(camera)
  if(p.z<=0||p.z>=1||Math.abs(p.x)>.97||Math.abs(p.y)>.97)return null
- return {name:q.name,id:q.id,x:(p.x+1)*50,y:(1-p.y)*50}
+ let outlet
+ if(q.id.startsWith('ADMIN_')&&dir.z<-.1){
+  const panel=adminWallDefs.find(a=>a.id===q.id)
+  for(const id of panel.ports){
+   const [x,y,z]=anchors['WA:'+id].jack,t=(z-camera.position.z)/dir.z
+   if(t>0&&Math.abs(camera.position.x+t*dir.x-x)<.083&&Math.abs(camera.position.y+t*dir.y-y)<.077){
+    outlet=wallForAdmin(id);break
+   }
+  }
+ }
+ return {name:q.name,id:q.id,outlet,x:(p.x+1)*50,y:(1-p.y)*50}
 }
 const lamp=light(scene,1.47,2.02,2.06,0xfffbf4,.8,2.5)
 function wiring(s,rackId=1){
@@ -1991,7 +2010,9 @@ function jump(lab){
  else{floorY=FL2;pos.set(1.5,FL2+1.57,-.9);yaw=0;pitch=-.11}
 }
 let lastScene=''
+const buildWall=wallScene({scene,camera,wallOutletDefs,adminWallDefs,mat,texture,noise,reduceMotion})
 function status(s,owner){
+ buildWall.sync(s)
  updatePages(s,owner)
  // Reopening an unchanged terminal or menu needs no network or texture rebuild.
  const signature=JSON.stringify([s.variant,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
@@ -2066,5 +2087,5 @@ function status(s,owner){
  }
 }
 graphics.init();resize()
-return {position,pose,graphics,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
+return {position,pose,buildWall,graphics,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }
