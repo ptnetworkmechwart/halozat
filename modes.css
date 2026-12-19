@@ -56,7 +56,7 @@
 .gameActions .primary{background:var(--navy);color:white;border-color:var(--navy)}
 .gameActions .primary:hover{background:#254f88}
 .gameActions kbd{margin-left:auto;color:inherit;background:transparent;border-color:currentColor;opacity:.82}
-.stripKeys{display:flex;align-items:center;justify-content:center;gap:7px;color:#475569;font-size:14px;padding-top:4px}
+.stripKeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;color:#475569;font-size:14px;padding-top:4px}
 .stripKeys kbd{margin:0 0 0 4px;padding:2px 6px}
 #confirmRestart{background:#a52a27;color:white;border-color:#a52a27}
 #confirmRestart:hover{background:#84201d}
@@ -100,3 +100,19 @@
  #wallJob strong{font-size:18px;margin:1px 0}
  #hud.installing #map{display:none}
 }
+
+.miniHead,.miniFace{background:#1b304d;color:#eef6ff;padding:12px 16px}
+.miniHead{border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#window .miniHead strong{color:#fff;font:700 22px Cond}.miniHead em{color:#ffcb59;font-style:normal}
+#miniStatus{font:13px var(--mono);color:#ffd27b}
+.miniFace{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding-top:0}
+.miniFace.uplinks{grid-template-columns:repeat(3,minmax(0,1fr));border-radius:0 0 8px 8px;margin-bottom:16px}
+.miniFace button{--rim:#c1d0e1;background:#0f2039;border:1px solid #495d76;color:var(--rim);border-radius:5px;display:grid;justify-items:center;gap:6px;padding:8px 1px;font:12px var(--mono)}
+.miniFace button.gig{--rim:#ffca55}.miniFace button.serial{--rim:#65ede2}
+.miniFace button:hover,.miniFace button:focus-visible{background:#274669;border-color:var(--rim)}
+.miniFace i{display:block;width:40px;height:32px;background:#070e17;border:3px solid var(--rim);position:relative}
+.miniFace i:before{content:'';position:absolute;inset:2px 2px 15px;background:repeating-linear-gradient(90deg,#d49a37 0 2px,transparent 2px 4px)}
+.miniFace i:after{content:'';position:absolute;inset:auto 10px -3px;height:5px;background:#070e17}
+.miniFace .used i{background:#e69633}.miniFace .linked i{background:#3bcc94;box-shadow:0 0 9px #35ce9766}
+#window .miniFace small{color:white;overflow-wrap:anywhere;letter-spacing:0;text-transform:none;font:11px var(--mono);max-width:100%}
+@media(max-width:740px){.miniFace{grid-template-columns:repeat(4,minmax(0,1fr))}}

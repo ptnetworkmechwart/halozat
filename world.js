@@ -11,7 +11,7 @@ import {nodes,edges,measure,occupancy,recalc} from './trays.js'
 import {labNow} from './labClock.js'
 import {bootSeconds,bootText} from './live.js'
 import {outletScene} from './outlets3d.js'
-import {powered,supplied} from './physical.js'
+import {powered,supplied,portable,fieldLaptop,miniPorts,miniSwitches,mobilePlace} from './physical.js'
 import {six} from './ipv6.js'
 import {clients,allClients,floor2Clients,schoolClients,isSchool,isSite2,laptops,names,consoleDevice,client,wire,state,wallMeta,adminForWall,wallForAdmin} from './physical.js'
 import {network,diagnostics,serverConf,serverDiag,wirelessConf,wirelessPos,cabinetState,sandboxConf,linkReady,effectivePeer,printerConf} from './sim.js'
@@ -1309,12 +1309,103 @@ const sandboxGroup=new T.Group(),ghostGroup=new T.Group()
 scene.add(sandboxGroup,ghostGroup)
 let placeKind='',placeRot=0,ghostPos=null,lastPlacedSig=''
 const ghostMat=new T.MeshStandardMaterial({color:0x2563eb,transparent:true,opacity:.48,depthWrite:false,roughness:.3})
+// Mobile kit is a separate set of stations. Its Ethernet, COM and mains
+// endpoints move with the stand, including across floors and campuses.
+const fieldUnits=new Map()
+function fieldUnit(id){
+ const laptop=id===fieldLaptop,g=obj(scene,0,0,0)
+ const st={name:laptop?'LT-05 · Hordozható laptop':id+' · Mini switch',id,room:-1,x:0,y:0,z:0}
+ stations.push(st)
+ const leds=[],ports={}
+ const part=(...args)=>dynBox(g,...args)
+ part(0,.757,0,.82,.046,.56,0xb7c5d6)
+ part(0,.727,.26,.81,.018,.02,navy)
+ for(const x of [-.35,.35]){
+  part(x,.38,-.045,.043,.71,.043,0x354663)
+  part(x,.028,0,.055,.056,.49,0x263954)
+ }
+ part(0,.34,-.045,.7,.038,.03,0x41516a)
+ const lamp=part(-.313,.832,.186,.018,.011,.006,0x243249)
+ if(laptop){
+  part(0,.799,0,.68,.038,.442,0x64748b)
+  const lid=obj(g,0,1.015,-.228,-.14)
+  dynBox(lid,0,0,0,.68,.413,.023,black)
+  plane(lid,0,0,.013,.644,.37,monitor(id,true))
+  plane(g,0,.82,-.056,.578,.205,texture(600,200,c=>{
+   rect(c,'#516078',0,0,600,200)
+   for(let j=0;j<6;j++)for(let i=0;i<16;i++)rect(c,i||j?'#142133':'#ce7619',i*37+4,j*33+2,33,29)
+   rect(c,'#142133',151,167,292,29)
+  }),-PI/2)
+  part(0,.819,.136,.224,.003,.121,0x35465a)
+  plane(g,.234,.821,.14,.133,.046,label('LT-05','#19345b','#f8fafc',3),-PI/2)
+  part(.339,.801,-.095,.006,.026,.057,0x0d9488)
+  ports.COM=[.343,.803,-.095]
+  lamp.position.set(-.292,.819,.181)
+ }else{
+  part(0,.846,0,.73,.13,.36,0x1c3455)
+  part(0,.913,0,.73,.008,.36,0x304c70)
+  plane(g,-.133,.919,.007,.38,.095,label('NETSHIFT   /   '+id,'#19345b','#ffca52',4),-PI/2)
+  for(let i=0;i<6;i++)part(.15+i*.029,.918,-.022,.013,.004,.176,0x16283f)
+  const panel=texture(1460,260,c=>{
+   rect(c,'#192a41',0,0,1460,260)
+   ;[...miniPorts,'CON'].forEach((port,i)=>{
+    const x=171+i*111+(i>=8?26:0)+(i===10?22:0)
+    const col=i===10?'#5eead4':i>=8?'#ffbf43':'#cbd5e1'
+    rect(c,col,x-49,94,98,96);rect(c,'#070d14',x-42,101,84,66)
+    rect(c,'#070d14',x-21,163,42,19)
+    for(let n=0;n<8;n++)rect(c,'#e1ac55',x-34+n*9,103,5,21)
+    c.textAlign='center';txt(c,col,i===10?'CON':i>=8?'G'+(i-7):String(i+1),x,234,32)
+    ports[port]=[x/2000-.365,.843,.184]
+    leds.push(part(x/2000-.365,.882,.184,.023,.009,.006,0x344055))
+   })
+   txt(c,'#dbeafe','PWR',53,94,26)
+  })
+  plane(g,0,.846,.181,.73,.13,panel)
+ }
+ if(laptop)outlets.add(id,g,-.365,.84,.034,[[-.321,.805,-.14],[-.38,.817,-.12],[-.375,.813,-.048]],-.46,1,.76)
+ else outlets.add(id,g,-.375,.95,.03,[[-.344,.849,-.176],[-.395,.921,-.181],[-.37,.952,-.082]],-.46,1,.76)
+ const unit={g,st,ports,lamp,leds}
+ fieldUnits.set(id,unit)
+ return unit
+}
+function syncField(s){
+ for(const id of [...miniSwitches,fieldLaptop]){
+  const item=mobilePlace(s,id)
+  let u=fieldUnits.get(id)
+  if(!item&&!u)continue
+  u??=fieldUnit(id)
+  const {g,st,ports,lamp,leds}=u
+  g.visible=!!item
+  for(const port in ports)delete anchors[id+':'+port]
+  if(!item){st.room=-1;continue}
+  g.position.set(item.x,item.y,item.z);g.rotation.y=item.ry
+  g.updateWorldMatrix(true,false)
+  Object.assign(st,{x:item.x,y:item.y+(id===fieldLaptop?1:.86),z:item.z,room:item.room})
+  const point=(...p)=>g.localToWorld(new V(...p)).toArray()
+  for(const [port,p] of Object.entries(ports)){
+   const x=port==='COM' ? .435 : p[0],z=port==='COM'?p[2]:.305
+   anchors[id+':'+port]={jack:point(...p),mid:point(x,.803,z),drop:point(x,.032,z)}
+  }
+  lamp.material=mat(!supplied(s,id)?0x172135:powered(s,id)?mint:amberLed)
+  leds.forEach((led,i)=>{
+   const key=id+':'+(miniPorts[i]||'CON')
+   const lit=i===10?state(s,wire(s,key))==='COM':linkReady(s,key)
+   led.material=mat(!powered(s,id)||!wire(s,key)?0x344055:lit?mint:amberLed)
+  })
+ }
+}
 function makeMiniModel(kind,m=null){
  let g=new T.Group(),useM=c=>m||mat(c)
  if(kind==='strip'){
   dynBox(g,0,.055,0,.98,.11,.21,m)
   for(let i=0;i<4;i++)cyl(g,-.155+i*.17,.12,0,.068,.018,m)
   dynBox(g,-.33,.12,0,.11,.04,.12,m)
+ }else if(kind==='mini'||kind==='notebook'){
+  dynBox(g,0,.75,0,.82,.05,.56,m)
+  for(const x of [-.35,.35])dynBox(g,x,.38,0,.045,.74,.05,m)
+  dynBox(g,0,.823,0,.71,kind==='mini' ? .125 : .04,.4,m)
+  if(kind==='notebook')dynBox(g,0,1.015,-.225,.68,.413,.024,m,-.14)
+  else for(let j=0;j<11;j++)dynBox(g,(j-5)*.056,.845,.21,.04,.04,.026,m)
  }else if(kind==='pc'){
   const part=(x,y,z,w,h,d,c)=>{
    let mesh=new T.Mesh(new T.BoxGeometry(w,h,d),useM(c));mesh.position.set(x,y,z);g.add(mesh)
@@ -1387,7 +1478,7 @@ function refreshFurniture(placed){
  for(let {g,id} of physicalGroups)add(g,id,id==='SRV'?'srv':'pc')
  add(wrGroup,'WR1','wr')
  for(let [id,g] of Object.entries(phoneGroups))add(g,id,id.toLowerCase())
- for(let it of placed)if(['router','switch'].includes(it.kind)){
+ for(let it of placed)if(['router','switch','mini','notebook'].includes(it.kind)){
   furniture.push({...footprint(it.kind,it.x,it.z,it.ry)[0],id:it.targetId,y:it.y})
  }
 }
@@ -1402,7 +1493,7 @@ function currentRoom(){
 function placement(gx,gz){
  const x=+gx.toFixed(2),z=+gz.toFixed(2),parts=footprint(placeKind,x,z,placeRot)
  const room=placementRoom(parts,floorY,site2Mode,schoolMode)
- if(placeKind==='strip'&&(room!==currentRoom()||
+ if(['strip','mini','notebook'].includes(placeKind)&&(room!==currentRoom()||
     room===3&&schoolMode&&(x>7.05)!==(pos.x>7.05)||
     room===5&&(x>22.6)!==(pos.x>22.6)))return null
  const fixed=room===3?upstairsBlocks.filter(o=>!o.rack2Only||!site2Mode):blocks
@@ -1484,6 +1575,7 @@ function syncSandbox3D(s){
   anchors['LT4:COM']={jack:p4(.265,.81,-.04),mid:p4(.30,.42,-.12),drop:[p4(.30,0,-.12)[0],FL2+.026,p4(.30,0,-.12)[2]]}
   if(lt4Station)Object.assign(lt4Station,{name:'LT-04 · EMELETI KONZOL',x:9.35,y:FL2+1.12,z:.45,room:3})
  }
+ syncField(s)
  const customAnchors={}
  const site2PcPos={PC13:{x:23.78,y:.034,z:1.25,ry:0,room:5},PC14:{x:26.08,y:.034,z:1.25,ry:0,room:5}}
  for(let {g,id,st,original,pos,rot,points,key} of physicalGroups){
@@ -1620,7 +1712,7 @@ function syncSandbox3D(s){
  lastPlacedSig=sig
  sandboxGroup.traverse(o=>{if(o.isMesh)o.geometry.dispose()});sandboxGroup.clear();dynamicStations=[]
  for(let item of placed){
-  if(item.kind==='srv'||item.kind==='pc'||!s.devices[item.targetId])continue
+  if(portable(item.targetId)||item.kind==='srv'||item.kind==='pc'||!s.devices[item.targetId])continue
   let m=makeMiniModel(item.kind)
   m.position.set(item.x,item.y,item.z);m.rotation.y=item.ry||0
   sandboxGroup.add(m)
@@ -1925,7 +2017,7 @@ function update(dt,time,keys,work){
    }
   }else{
    ghostGroup.visible=true
-   const reach=placeKind==='strip'?T.MathUtils.clamp(1.48/Math.tan(Math.max(.4,-pitch)),.65,2.4):2.8
+   const reach=placeKind==='mini'||placeKind==='notebook'?T.MathUtils.clamp(.79/Math.tan(Math.max(.3,-pitch)),.92,2.4):placeKind==='strip'?T.MathUtils.clamp(1.48/Math.tan(Math.max(.4,-pitch)),.65,2.4):2.8
    let gx=pos.x-Math.sin(yaw)*reach,gz=pos.z-Math.cos(yaw)*reach
    ghostPos=placement(gx,gz)
    placementError=ghostPos&&placeKind==='strip'&&placingId?outlets.stripError(placingId,ghostPos):''
@@ -2089,7 +2181,7 @@ function status(s,owner){
  buildWall.sync(s)
  updatePages(s,owner)
  // Reopening an unchanged terminal or menu needs no network or texture rebuild.
- const signature=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
+ const signature=JSON.stringify([s.live?.feed,s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
  if(signature===lastScene)return
  lastScene=signature
  site2Mode=isSite2(s)

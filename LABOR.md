@@ -17,7 +17,9 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 | G | A célzott eszköz vagy elosztó szabad tápkábelének felvétele |
 | Q | Kilépés a rackből a megfogott kábelvéggel. Az egérrel azonnal körülnézhetsz. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
 | L | Új négyes elosztó elővétele |
-| V | A célzott elosztó áthelyezése |
+| N | Új mini switch elhelyezése |
+| H | A hordozható laptop elővétele vagy áthelyezése |
+| V | A célzott elosztó, mini switch vagy hordozható laptop áthelyezése |
 | R | Elhelyezéskor forgatás, a lerakott elosztóra nézve ki- és bekapcsolás |
 | X | Kábel eltétele vagy üres, kihúzott elosztó elrakása |
 | Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
@@ -46,6 +48,41 @@ A falon **230 V** felirat jelöli a konnektorokat. A 101-es és 102-es gépterem
 **Páros feladat.** Mentsétek a switch konfigurációját a `write memory` paranccsal, majd változtassátok meg a nevét mentés nélkül. Az egyik játékos egy PC-n indítson folyamatos pinget egy másik elérhető gépre. A társa húzza ki a közös switch tápkábelét, majd dugja vissza. A hálózati kábelek a helyükön maradnak. Mérjétek meg, mikor tér vissza az első válasz. Miért hosszabb a kiesés a switch 40 másodperces indításánál? Ellenőrizzétek, melyik név maradt meg.
 
 A játékállás megőrzi az elosztók helyét, a kapcsolók állását, a csatlakozásokat, az indítási időket és a leoldott biztosítékokat. A régi mentés asztali konnektorait a játék fali konnektorokra és elosztókra cseréli. Egyedi elrendezésnél ellenőrizd a vezetékeket, mert ha elfogynak az aljzatok, a fennmaradó gépeket kézzel kell újrakötni. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
+
+### Mini switch és hordozható laptop
+
+Mindhárom pályán négy mini switch (SW101–SW104) és egy hordozható konzollaptop (LT-05) áll rendelkezésedre. Az eszközszekrényből vagy a teremben az **N** és a **H** gombbal veheted elő őket.
+
+1. Nézz egy szabad padlórészre. A kék előnézet jelzi, hogy elfér az állvány. Az **R** forgat, az **E** lerak, a **Q** megszakítja az elhelyezést.
+2. Mindkét eszköznél vedd fel a vezetéket a **G** gombbal, majd dugd be egy fali konnektorba vagy elosztóba az **E** gombbal. A switch 40 másodperc alatt indul el. A laptop lemerülve indul, a teljes töltés 10 másodpercig tart, az üzemidő 30 perc. A laptop a töltő kihúzása után is működik.
+3. Nyisd meg az **E** gombbal a mini switch előlapját. Kattints a türkiz **CON** portra, majd menj a laptophoz és az **E** után kattints a **COM** aljzatra. Nyisd meg a konzolt. A laptop csak a ténylegesen hozzá csatlakoztatott eszközt kezeli.
+4. A mini switch **Fa0/1** és **Fa0/2** portját kösd két PC LAN-portjához. Az üres switchport kiválasztásakor kézbe kapod a kábel másik végét. A foglalt portra üres kézzel kattintva kihúzhatod a kábelt.
+5. A **Gi0/1** uplinket vezesd az admin switch **Gi0/1** portjához. Használhatod a terem **F2** aljzatát és az adminoldali **A2** párját is. Ha a tanár kézi szerelést választott, előbb készítsd el a fali szakaszt.
+6. Az alábbi példában a két PC a 20-as VLAN-ba kerül. Add ki a parancsokat az LT-05 konzolján.
+
+```text
+enable
+configure terminal
+vlan 20
+exit
+interface range fa0/1-2
+switchport mode access
+switchport access vlan 20
+exit
+interface gi0/1
+switchport mode trunk
+switchport trunk allowed vlan 20
+end
+write memory
+show vlan brief
+show interfaces trunk
+```
+
+Az admin switchen is hozd létre a 20-as VLAN-t, és az uplinken engedélyezd ugyanazt a VLAN-t. Ha több VLAN-t használsz, mindkét oldalon egyezzen a szükséges VLAN-ok listája. Az egyes tantermi PC-k access portjait elég a mini switchen beállítani.
+
+**Ellenőrzés** – Adj a két tantermi gépnek `10.0.20.1` és `10.0.20.2` címet, egy admin switchhez csatlakozó harmadik gépnek pedig `10.0.20.3` címet. Mindhárom maszkja `255.255.255.0` legyen. A harmadik gép portja is a 20-as VLAN-hoz tartozzon. Várd meg a portok felkapcsolását, majd az első gépről pingeld a másik kettőt. Húzd ki az uplinket és ismételd meg a próbát. A második gép továbbra is elérhető marad, a harmadikhoz megszakad az út.
+
+**Áthelyezés** – A `write memory` paranccsal mentsd a switch konfigurációját, mielőtt áramtalanítod. Húzd ki az eszköz összes kábelét, nézz rá és nyomj **V**-t. A laptopot a **H** gombbal is átviheted másik terembe. A töltöttség megmarad.
 
 ### Mentés és visszatérés a főmenübe
 

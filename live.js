@@ -2,7 +2,7 @@ import {updateISP} from './provider.js'
 import {labNow} from './labClock.js'
 // Coarse, serializable deadlines. Nothing here runs on the render loop.
 // The lab opens with its existing links settled. A changed link starts afresh.
-import {isStrip,connectedSupply,circuit,plugged,supplied,loads,circuitName,phones,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
+import {isStrip,connectedSupply,circuit,plugged,supplied,loads,circuitName,batteryDevices,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
 import {effectivePeer,resolveEffCables,network,makeDevice,dhcpDetail,wifiNetworks,wirelessConf,recoverStartup} from './sim.js'
 import {frame} from './traffic.js'
 import {advanceRouting} from './routing.js'
@@ -192,7 +192,7 @@ function updatePower(s,now){
  l.trips={...p.breaker}
  for(const id of Object.keys(p.sockets))if(!list.includes(id))delete p.sockets[id]
  const active={}
- for(const id of phones){
+ for(const id of batteryDevices){
   const charging=connectedSupply(s,id)&&!p.breaker[circuit(s,id)]
   if(!!p.battery[id]?.charging!==charging){
    const level=battery(s,id,now)
@@ -276,7 +276,7 @@ export function advance(s,now=labNow(),settled=false){
 export function due(s,now=labNow()){
  const l=s.live
  if(!l)return true
- if(s.power?.sockets&&phones.some(id=>!!l.feed?.[id]!==((present(s,id)||plugged(s,id))&&battery(s,id,now)>0)))return true
+ if(s.power?.sockets&&batteryDevices.some(id=>!!l.feed?.[id]!==((present(s,id)||plugged(s,id))&&battery(s,id,now)>0)))return true
  if(l.isp?.next<=now)return true
  return Object.values(l.boot).some(t=>t<=now)||Object.values(l.ports).some(p=>p.next&&p.next<=now)||
   Object.values(l.neighbors).some(p=>p.next<=now)||Object.values(l.gateways).some(p=>p.until&&p.until<=now)||

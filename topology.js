@@ -1,5 +1,5 @@
 import {installed,runStatus} from './wall.js'
-import {accessPoints,extraUpstairs,rackLabel} from './physical.js'
+import {accessPoints,extraUpstairs,rackLabel,isMini,fieldLaptop,miniSwitches,portable,mobilePlace,battery} from './physical.js'
 import {powered,supplied,plugged,connectedSupply,stripOutage,present,isSchool,isSite2,isPrinter} from './physical.js'
 import {allClients,phones,printers,allEndpoints,wallOutlets,outletInfo,adminForWall,wallForAdmin,client,dev,portname,names,label,state,wire,peer,other,laptops,dceEnd} from './physical.js'
 import {network,rackSlots,serverConf,wirelessConf,wirelessPos,cabinetState,wifiConnected,diagnostics,linkReady,printerConf} from './sim.js'
@@ -25,7 +25,7 @@ function nodeKey(p){
 }
 
 function roomShort(room){
- return ['Szerverlabor','Gépterem 1','Gépterem 2','Emelet'][room]||'Labor'
+ return ['Szerverlabor','Gépterem 1','Gépterem 2','Emelet','Titkárság','Burgundia'][room]||'Labor'
 }
 
 function deviceSub(s,id){
@@ -114,15 +114,18 @@ function portStatus(s,fullPort){
 }
 
 // Use the very same cells for the cable anchors and the port badges.
-function switchGrid(pw){
+function switchGrid(pw,mini){
  const rightW=Math.min(72,pw*.22),leftW=pw-rightW-6
- const cols=leftW<95?6:leftW<185?8:12,rows=24/cols
+ const cols=mini?4:leftW<95?6:leftW<185?8:12,rows=mini?2:24/cols
  const gap=2,cw=(leftW-gap*(cols-1))/cols,ch=80/rows-3
  return {rightW,leftW,gap,cw,ch,cols}
 }
 
 function extraRows(s){
- return Object.entries(rackSlots(s)).filter(([n,list])=>+n>2&&list.length)
+ const rows=Object.entries(rackSlots(s)).filter(([n,list])=>+n>2&&list.length)
+ const mobile=[...miniSwitches,fieldLaptop].filter(id=>present(s,id))
+ if(mobile.length)rows.push(['mobile',mobile])
+ return rows
 }
 export function topologyHeight(s){
  return 1080+(present(s,'PC17')?152:0)+extraRows(s).length*208
@@ -159,7 +162,7 @@ export function drawTopology(canvas,s,net=network(s)){
  g.font='600 17px ui-monospace, SFMono-Regular, monospace'
  g.fillStyle='#e2e8f0'
  g.textAlign='right'
- g.fillText(s.cables.length+' kábel ('+activeUp+' aktív)  ·  '+wifiLinks.length+' Wi-Fi  ·  '+Object.keys(s.devices).length+' rack eszköz'+(stored.length?'  ·  Szekrényben: '+stored.join(', '):''),1772,42,1030)
+ g.fillText(s.cables.length+' kábel ('+activeUp+' aktív)  ·  '+wifiLinks.length+' Wi-Fi  ·  '+Object.keys(s.devices).length+' router és switch'+(stored.length?'  ·  Szekrényben: '+stored.join(', '):''),1772,42,1030)
 
  const headings=[],reserved=[]
  const zone=(x,y,w,h,title,bg,border,titleCol)=>{
@@ -264,7 +267,7 @@ export function drawTopology(canvas,s,net=network(s)){
   ...(present(s,'SRV')?[{id:'SRV',kind:'srv'}]:[]),
   ...(present(s,'PRT1')?[{id:'PRT1',kind:'printer'}]:[]),
   ...groundDynamic,
-  ...laptops.filter(id=>id!=='LT4'&&present(s,id)).map(id=>({id,kind:'laptop'}))
+  ...laptops.filter(id=>id!=='LT4'&&id!==fieldLaptop&&present(s,id)).map(id=>({id,kind:'laptop'}))
  ]
  if(present(s,'LT4'))upperDynamic.unshift({id:'LT4',kind:'laptop'})
  if(present(s,'PRT2'))upperDynamic.unshift({id:'PRT2',kind:'printer'})
@@ -349,11 +352,11 @@ export function drawTopology(canvas,s,net=network(s)){
   rowY+=152
  }
  for(const [n,list] of extraRows(s)){
-  zone(20,rowY,1760,198,rackLabel(n).toUpperCase()+(+n===5?' · EMELET':' · ADMIN'),'#eff6ff','#93c5fd','#1e40af')
+  zone(20,rowY,1760,198,n==='mobile'?'HORDOZHATÓ ESZKÖZÖK':rackLabel(n).toUpperCase()+(+n===5?' · EMELET':' · ADMIN'),'#eff6ff','#93c5fd','#1e40af')
   const step=1720/list.length
   list.forEach((id,i)=>{
    const router=id.startsWith('R')
-   pos[id]={x:40+(i+.5)*step,y:rowY+111,w:Math.min(390,step-12),h:router?106:146,kind:router?'router':'switch'}
+   pos[id]={x:40+(i+.5)*step,y:rowY+111,w:Math.min(390,step-12),h:id===fieldLaptop?96:router?106:146,kind:id===fieldLaptop?'laptop':router?'router':'switch'}
   })
   rowY+=208
  }
@@ -379,8 +382,8 @@ export function drawTopology(canvas,s,net=network(s)){
    let gap=4,cw=(pw-gap*(rPorts.length-1))/rPorts.length
    rPorts.forEach((pn,idx)=>regPort(id+':'+pn,x+8+idx*(cw+gap),py,cw,38))
   }else if(n.kind==='switch'&&s.devices[id]){
-   let {rightW,leftW,gap,cw,ch,cols}=switchGrid(pw)
-   for(let i=0;i<24;i++){
+   let {rightW,leftW,gap,cw,ch,cols}=switchGrid(pw,isMini(id))
+   for(let i=0;i<(isMini(id)?8:24);i++){
     let col=i%cols,row=Math.floor(i/cols)
     regPort(id+':Fa0/'+(i+1),x+8+col*(cw+gap),py+row*(ch+3),cw,ch)
    }
@@ -619,7 +622,11 @@ export function drawTopology(canvas,s,net=network(s)){
 
   // Subtitle (IP / VLAN / SSID / Room)
   const off=!supplied(s,id),starting=!!s.live?.boot[id]
-  let sub=off?(n.kind==='phone'?'Lemerült':plugged(s,id)?connectedSupply(s,id)?'Biztosíték leoldott':stripOutage(s,id):'Nincs tápellátás'):starting?'Indítás…':deviceSub(s,id)
+  let sub=off?(n.kind==='phone'||id===fieldLaptop?'Lemerült':plugged(s,id)?connectedSupply(s,id)?'Biztosíték leoldott':stripOutage(s,id):'Nincs tápellátás'):starting?'Indítás…':deviceSub(s,id)
+  if(portable(id)){
+   const where=roomShort(mobilePlace(s,id)?.room)
+   sub=where+' · '+sub+(id===fieldLaptop?' · '+Math.ceil(battery(s,id)*100)+'%':'')
+  }
   g.fillStyle=off?'#a43624':starting?'#935800':'#475569'
   g.font='600 11px ui-monospace, SFMono-Regular, monospace'
   let maxCh=Math.max(10,Math.floor((n.w-20)/6.7))
@@ -640,8 +647,8 @@ export function drawTopology(canvas,s,net=network(s)){
    })
   }else if(n.kind==='switch'&&s.devices[id]){
    let dv=s.devices[id]
-   let {rightW,leftW,gap,cw,ch,cols}=switchGrid(pw)
-   for(let i=0;i<24;i++){
+   let {rightW,leftW,gap,cw,ch,cols}=switchGrid(pw,isMini(id))
+   for(let i=0;i<(isMini(id)?8:24);i++){
     let col=i%cols,row=Math.floor(i/cols),pn='Fa0/'+(i+1)
     let po=dv.ports[pn],st=portStatus(s,id+':'+pn)
     let tag=po?.mode==='trunk'?'TRK':(po?.access&&po.access!==1)?'V'+po.access:''

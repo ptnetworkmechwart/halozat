@@ -4,6 +4,8 @@ Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a há
 
 A 101-es és 102-es teremben két-két fali konnektor van. Az összes PC bekötéséhez használj elosztót. Új pályán először vedd kézbe az eszköz tápkábelét a **G** gombbal. Vidd a dugót egy szabad 230 V-os aljzathoz, célozz rá, és nyomj **E**-t. A rackben a bal oldali **230 V** panelen választhatsz tápkábelt. Az **L** új négyes elosztót ad, a **V** a célzott elosztót mozgatja. Az **R** forgat, az **E** lerak, a **Q** megszakítja az elhelyezést. Az elosztó vezetékét is vidd el egy fali aljzathoz. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
 
+A [termi VLAN-gyakorlatban](LABOR.md#mini-switch-és-hordozható-laptop) a gépeket helyben kötheted a mini switchre. Az **N** mini switchet ad, a **H** a hordozható laptopot hozza elő. A **G** a tápkábel vagy a töltőkábel felvételére szolgál. A laptop feltöltés után akkumulátorról is működik.
+
 Az **M → Hálózati napló** nézetben portonként követheted a kapcsolat felépülését, az adatforgalmat és a hibákat. A [mérési feladatok](LABOR.md#élő-hálózati-mérések) bemutatják, hogyan derítsd ki, miért késik az első ping, mikor kap címet a PC, és mi történik egy router kiesésekor.
 
 A tanári oldalon a **Fali hálózat** beállítás minden pályán választható. A lobbikban menet közben is átválthatsz a diákok által kiépítendő és az előre szerelt hálózat között.
@@ -87,9 +89,8 @@ Az utolsó parancsot a switchek konzolján add ki. A minták elején az enable p
 
 - WASD mozgás, Shift futás. Egér vagy nyilak a körülnézéshez. Esc a játék menüjéhez vagy az éppen használt eszköz bezárásához. Q a kábel kiviteléhez a rackből.
 - E a kijelölt eszközhöz. A feliratokra is kattinthatsz.
-- A két termet a világító ajtó köti össze. A G gyorsan átvált a másik terembe.
-- F a munkalaphoz, M a játékmódokhoz. A célokra kattintva parancspéldák és tippek jelennek meg.
-- C a kábelezéshez, L a három laptophoz, 1–4 a négy PC-hez.
+- G a tápkábelhez, L az elosztóhoz, F a munkalaphoz, M a topológiához.
+- N a mini switchhez, H a hordozható laptophoz. V az áthelyezéshez, R a forgatáshoz, E a lerakáshoz.
 
 ## Adminterem
 

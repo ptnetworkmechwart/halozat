@@ -126,11 +126,16 @@ try{
  const cut=await a.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state)
  const source=cut.power.sockets.SW1.split('.')[0]
  cut.power.strips[source].on=false
+ const {movePortable}=await import('./sim.js')
+ for(const [id,x] of [['SW101',-2.06],['LT5',-.93]])assert.equal(movePortable(cut,id,{x,y:0,z:-2.75,ry:0,room:1}),'')
+ cut.cables.push({a:'LT5:COM',b:'SW101:CON',type:'con'})
+ cut.power.battery.LT5={at:Date.now(),level:.6,charging:false}
  await a.keyboard.press('Escape')
  await load({...progressFile,state:cut})
  await b.waitForFunction(()=>{
   const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
-  return s.power.sockets.SW1&&s.power.sockets.EXT1==='AC01'&&!s.power.strips.EXT1.on&&!s.live.feed.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
+  return s.devices.SW101&&s.sandbox.placed.some(q=>q.targetId==='LT5')&&s.power.battery.LT5.level>0&&
+   !Object.values(s.rackSlots).flat().includes('SW101')&&s.cables.some(q=>q.b==='SW101:CON')&&s.power.sockets.SW1&&s.power.sockets.EXT1==='AC01'&&!s.power.strips.EXT1.on&&!s.live.feed.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
  },null,{timeout:4200})
  console.log('PASS synchronized power strip outage, persistent physical cable')
  // 8. Teacher sees live log & both players
@@ -142,7 +147,7 @@ try{
  await a.keyboard.press('Escape');await a.click('#restartGame');await a.click('#confirmRestart')
  for(const client of [a,b])await client.waitForFunction(old=>{
   const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
-  return s.resetId===old+1&&!s.cables.length&&!Object.keys(s.power.sockets).length&&
+  return !s.devices.SW101&&!s.sandbox.placed.length&&!s.power.battery.LT5&&s.resetId===old+1&&!s.cables.length&&!Object.keys(s.power.sockets).length&&
    !Object.keys(s.power.strips||{}).length&&!s.pc.ip
  },stale.state.resetId||0,{timeout:6000})
  await wallSetting(b,stale.state.drilling)

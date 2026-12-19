@@ -7,7 +7,7 @@ import {arpTable,macTable,counters,radioQuality,frame} from './traffic.js'
 import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
-import {powered,plugged} from './physical.js'
+import {powered,plugged,isMini,miniPorts,fieldLaptop,mobilePlace,portable} from './physical.js'
 import {present,rackNumbers,extraUpstairs,accessPoints} from './physical.js'
 import {same6,parse6,cfg6,run6,iface6,show6,ping6,info6,status6,web6} from './ipv6.js'
 import {clients,allClients,floor2Clients,phones,printers,allEndpoints,wallOutlets,adminForWall,wallForAdmin,isPhone,isPrinter,isSchool,isSite2,client,names,laptops,laptopFor,socket,other} from './physical.js'
@@ -72,23 +72,41 @@ export function serverConf(s){
 }
 export function makeDevice(id){
  let isR=id.startsWith('R')
- let ports=isR?{'Gi0/0':port(false),'Gi0/1':port(false),'Gi0/2':port(false),'Se0/0/0':port(false),'Se0/0/1':port(false)}:Object.fromEntries([...Array.from({length:24},(_,i)=>'Fa0/'+(i+1)),'Gi0/1','Gi0/2','Vlan1'].map(n=>[n,port(n!=='Vlan1')]))
+ const switchPorts=isMini(id)?miniPorts:[...Array.from({length:24},(_,i)=>'Fa0/'+(i+1)),'Gi0/1','Gi0/2']
+ let ports=isR?{'Gi0/0':port(false),'Gi0/1':port(false),'Gi0/2':port(false),'Se0/0/0':port(false),'Se0/0/1':port(false)}:Object.fromEntries([...switchPorts,'Vlan1'].map(n=>[n,port(n!=='Vlan1')]))
  if(id==='R1')delete ports['Gi0/2']
  return {id,hostname:id,vlans:{1:'default'},ports,gateway:'',saved:''}
+}
+// A portable device owns its position independently of the fixed rack inventory.
+export function portableConnected(s,id){
+ return plugged(s,id)||s.cables.some(w=>[dev(w.a),dev(w.b)].includes(id))
+}
+export function movePortable(s,id,point){
+ if(!portable(id)||s.kind!=='sandbox')return 'Ismeretlen eszköz.'
+ if(portableConnected(s,id))return 'Áthelyezés előtt húzd ki az összes kábelt!'
+ const item=mobilePlace(s,id)
+ if(item)Object.assign(item,point)
+ else{
+  if(isMini(id))s.devices[id]=makeDevice(id)
+  sandboxConf(s).placed.push({...point,targetId:id,kind:id===fieldLaptop?'notebook':'mini'})
+ }
+ return ''
 }
 export function rackSlots(s){
  if(!s.rackSlots){
   let r1=['R1','SW1',...(s.devices.SW2?['SW2']:[])]
   let r2=[...(s.devices.SW3?['SW3']:[]),...(s.devices.SW4?['SW4']:[])]
   for(let id of Object.keys(s.devices)){
+   if(isMini(id))continue
    if(!r1.includes(id)&&!r2.includes(id))r2.push(id)
   }
   s.rackSlots={1:r1,2:r2}
  }
  for(let rk of Object.keys(s.rackSlots)){
-  s.rackSlots[rk]=s.rackSlots[rk].filter(id=>!!s.devices[id])
+  s.rackSlots[rk]=s.rackSlots[rk].filter(id=>!!s.devices[id]&&!isMini(id))
  }
  for(let id of Object.keys(s.devices)){
+  if(isMini(id))continue
   if(!Object.values(s.rackSlots).some(list=>list.includes(id))){
    (id==='SW3'||id==='SW4'||id==='R2'||id==='R3'?s.rackSlots[2]:s.rackSlots[1]).push(id)
   }
@@ -166,7 +184,7 @@ export function addRackDevice(s,rackId,kind){
  if(s.kind==='sandbox'){
   let sb=sandboxConf(s)
   sb.routers=Object.keys(s.devices).filter(id=>id.startsWith('R')).length
-  sb.switches=Object.keys(s.devices).filter(id=>id.startsWith('SW')).length
+  sb.switches=Object.keys(s.devices).filter(id=>id.startsWith('SW')&&!isMini(id)).length
  }
  return {ok:true,id:nextId}
 }
@@ -184,7 +202,7 @@ export function removeRackDevice(s,rackId,id){
  if(s.kind==='sandbox'){
   let sb=sandboxConf(s)
   sb.routers=Object.keys(s.devices).filter(id=>id.startsWith('R')).length
-  sb.switches=Object.keys(s.devices).filter(id=>id.startsWith('SW')).length
+  sb.switches=Object.keys(s.devices).filter(id=>id.startsWith('SW')&&!isMini(id)).length
  }
  return {ok:true}
 }
@@ -202,7 +220,7 @@ export function wirelessConf(s){
  return s.wireless
 }
 export function sandboxConf(s){
- s.sandbox??={routers:Object.keys(s.devices).filter(id=>id.startsWith('R')).length||1,switches:Object.keys(s.devices).filter(id=>id.startsWith('SW')).length||2,pcs:isSchool(s)?16:isSite2(s)?14:12,hasSrv:true,hasWr:true,hasPrt:true,aps:2,placed:[]}
+ s.sandbox??={routers:Object.keys(s.devices).filter(id=>id.startsWith('R')).length||1,switches:Object.keys(s.devices).filter(id=>id.startsWith('SW')&&!isMini(id)).length||2,pcs:isSchool(s)?16:isSite2(s)?14:12,hasSrv:true,hasWr:true,hasPrt:true,aps:2,placed:[]}
  return s.sandbox
 }
 export function applySandboxConfig(s,cfg){
@@ -220,12 +238,12 @@ export function applySandboxConfig(s,cfg){
  })
  let slots=rackSlots(s)
  for(let [prefix,want] of [['R',sb.routers],['SW',sb.switches]]){
-  let ids=Object.keys(s.devices).filter(id=>id.startsWith(prefix)).sort((a,b)=>parseInt(a.slice(prefix.length))-parseInt(b.slice(prefix.length)))
+  let ids=Object.keys(s.devices).filter(id=>id.startsWith(prefix)&&!isMini(id)).sort((a,b)=>parseInt(a.slice(prefix.length))-parseInt(b.slice(prefix.length)))
   for(let id of ids.slice(want))delete s.devices[id]
  }
  rackSlots(s)
  for(let [prefix,want] of [['R',sb.routers],['SW',sb.switches]]){
-  let count=Object.keys(s.devices).filter(id=>id.startsWith(prefix)).length
+  let count=Object.keys(s.devices).filter(id=>id.startsWith(prefix)&&!isMini(id)).length
   for(let i=1;count<want;i++){
    let id=prefix+i
    if(s.devices[id])continue

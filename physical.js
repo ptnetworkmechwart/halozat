@@ -6,7 +6,13 @@ export const extraUpstairs=['PC17','PC18','PC19','PC20']
 export const adminRacks=[1,3,4,10,11]
 export const rackNumbers=s=>[...adminRacks,2,...(isSite2(s)?[5]:[])]
 export const rackLabel=n=>'Rack '+String(n).padStart(2,'0')
-export const clients=['PC','PC2','PC3','PC4'],extraClients=['PC5','PC6','PC7','PC8'],floor2Clients=['PC9','PC10','PC11','PC12'],schoolClients=['PC13','PC14','PC15','PC16'],allClients=[...clients,...extraClients,...floor2Clients,...schoolClients,...extraUpstairs],phones=['PH1','PH2'],printers=['PRT1','PRT2'],allEndpoints=[...allClients,...phones,...printers],laptops=['LT1','LT2','LT3','LT4']
+export const clients=['PC','PC2','PC3','PC4'],extraClients=['PC5','PC6','PC7','PC8'],floor2Clients=['PC9','PC10','PC11','PC12'],schoolClients=['PC13','PC14','PC15','PC16'],allClients=[...clients,...extraClients,...floor2Clients,...schoolClients,...extraUpstairs],phones=['PH1','PH2'],printers=['PRT1','PRT2'],allEndpoints=[...allClients,...phones,...printers],laptops=['LT1','LT2','LT3','LT4','LT5']
+export const fieldLaptop='LT5',miniSwitches=['SW101','SW102','SW103','SW104']
+export const isMini=id=>miniSwitches.includes(id)
+export const portable=id=>id===fieldLaptop||isMini(id)
+export const mobilePlace=(s,id)=>s.sandbox?.placed?.find(q=>q.targetId===id)
+export const batteryDevices=[...phones,fieldLaptop]
+export const miniPorts=[...Array.from({length:8},(_,i)=>'Fa0/'+(i+1)),'Gi0/1','Gi0/2']
 export const wallOutlets=['F1','F2','F3','F4','F5','F6','F7','F8','E1','E2','E3','E4','E5','E6','E7','E8']
 export const adminWallPorts=Array.from({length:16},(_,i)=>'A'+(i+1))
 export const wallMeta={
@@ -42,6 +48,8 @@ export const isPhone=id=>phones.includes(id)
 export const isPrinter=id=>printers.includes(id)
 export const names={LT1:'LT-01',LT2:'LT-02',LT3:'LT-03',LT4:'LT-04',PP:'PP',ISP:'ISP',PC:'PC-01',PC2:'PC-02',PC3:'PC-03',PC4:'PC-04',PC5:'PC-05',PC6:'PC-06',PC7:'PC-07',PC8:'PC-08',PC9:'PC-09',PC10:'PC-10',PC11:'PC-11',PC12:'PC-12',PC13:'TITK-01',PC14:'IGAZG-01',PC15:'TANAR-01',PC16:'TANAR-02',PH1:'TEL-01',PH2:'TEL-02',PRT1:'PRT-01',PRT2:'PRT-02',SRV:'SRV-01',SW1:'SW1',SW2:'SW2',SW3:'SW3',SW4:'SW4',SW5:'SW5',SW6:'SW6',SW7:'SW7',SW8:'SW8',R1:'R1',R2:'R2',R3:'R3',R4:'R4',R5:'R5',R6:'R6',WR1:'WR1',AP1:'AP1',AP2:'AP2',RISER:'GERINC',WAN:'WAN-SERIAL',WO:'FALI',WP:'FALI',WA:'ADMIN'}
 for(let id of accessPoints)names[id]=id
+names[fieldLaptop]='LT-05'
+for(const id of miniSwitches)names[id]=id
 for(let id of extraUpstairs)names[id]='PC-'+id.slice(2)
 for(let i=1;i<=35;i++)for(let prefix of ['SW','R'])names[prefix+i]=prefix+i
 export const types={
@@ -82,6 +90,8 @@ export function wire(s,p){return s.cables.find(w=>w.a===p||w.b===p)}
 export function other(w,p){return w.a===p?w.b:w.a}
 export function peer(s,p){let w=wire(s,p);return w?other(w,p):''}
 export function patch(s,a,b,type,previous){
+ if([a,b].some(p=>isMini(dev(p))&&(!s.devices[dev(p)]||!['CON',...miniPorts].includes(portname(p)))))return 'Nincs ilyen mini switch port.'
+ if([a,b].some(p=>dev(p)===fieldLaptop&&(!present(s,fieldLaptop)||portname(p)!=='COM')))return 'A hordozható laptop COM portját használd.'
  if(!types[type]||a===b||dev(a)===dev(b)&&s.kind!=='sandbox')return 'Két különböző eszköz aljzatát válaszd.'
  if([a,b].some(p=>!installed(s,runKey(p))))return 'Előbb építsd ki a fali szakaszt a terem vagy az admin aljzatánál!'
  if(wire(s,a)||wire(s,b))return 'Foglalt port. Előbb húzd ki a csatlakozót.'
@@ -123,6 +133,7 @@ export function compatible(s,w){
 }
 export function present(s,id){
  if(!id)return false
+ if(id===fieldLaptop)return !!mobilePlace(s,id)
  if(/^R\d+$|^SW\d+$/.test(id))return !!s.devices[id]
  if(accessPoints.indexOf(id)>=2&&s.cabinet?.[id]!=='placed')return false
  if(extraUpstairs.includes(id))return s.kind==='sandbox'&&!!s.variant
@@ -262,7 +273,7 @@ export function chargePhone(s,id,on,now=labNow()){
 }
 export function supplied(s,id,now=labNow()){
  if(s.power?.sockets){
-  if(isPhone(id))return battery(s,id,now)>0
+  if(batteryDevices.includes(id))return battery(s,id,now)>0
   if(!mainsDevice(id)&&!isStrip(id))return true
   return connectedSupply(s,id)&&!s.power.breaker[circuit(s,id)]
  }
@@ -272,7 +283,7 @@ export function supplied(s,id,now=labNow()){
 export function powered(s,id){
  return !s.live?.boot[id]&&supplied(s,id)
 }
-export function watts(id){return isStrip(id)?0:id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
+export function watts(id){return isStrip(id)?0:isMini(id)?18:id==='SRV'?430:id.startsWith('PC')?165:id.startsWith('SW')?72:id.startsWith('R')?54:id.startsWith('LT')?45:id.startsWith('PRT')?35:15}
 export function circuitCap(s){return isSchool(s)||isSite2(s)?3600:2300}
 export function loads(s,trip=true){
  const list=appliances(s),load=[0,0,0,0],cap=circuitCap(s)
