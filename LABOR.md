@@ -88,7 +88,13 @@ Az admin switchen is hozd létre a 20-as VLAN-t, és az uplinken engedélyezd ug
 
 Nyomd meg az **Esc** billentyűt. A **Folytatás** gombbal vagy újabb Esc lenyomásával ugyanoda térsz vissza. A rackben megfogott kábelvég nálad marad. Közös játékban a társad közben tovább dolgozhat.
 
-Az aktuális pálya neve az Esc menüben látszik. A **Grafika** listában választhatsz az automatikus, az iskolai gépre optimalizált és a részletes megjelenítés közül. A **Betöltés fájlból** csak az aktuális pálya mentését fogadja el. Közös laborban a betöltés a társad játékát is frissíti.
+Az aktuális pálya neve az Esc menüben látszik. A **Betöltés fájlból** csak az aktuális pálya mentését fogadja el. Közös laborban a betöltés a társad játékát is frissíti.
+
+Az **Esc → Grafika** menüben játék közben is válthatsz. A böngésző megjegyzi a választást.
+
+- Az **Automatikus** mód a képkockasebességhez igazítja a képminőséget.
+- Az **Iskolai gép** mód kisebb felbontásban rajzolja ki a termet. Az **M** gombbal megnyitott topológia éles marad.
+- A **Részletes** mód erősebb grafikus kártyához készült. Az ablakon át látszik az udvar, a napfény árnyékokat vet, a padló pedig finoman tükrözi a környezetet. Ezt a módot külön kell kiválasztanod.
 
 Az **Esc → Újrakezdés → Pálya újrakezdése** az aktuális pályát állítja vissza. A játék kihúzza a kábeleket, kikapcsolja az eszközöket, eltávolítja az elosztókat, és törli a saját eszközbeállításokat és szereléseket. A kezdőhelyre kerülsz. Az automatikus mentés felülíródik, ezért ha később folytatnád a munkát, előbb válaszd a **Mentés fájlba** gombot. A többi pálya mentése, a hang és a grafika megmarad. Közös játékban az újrakezdés mindkét játékosra érvényes, a tanár fali hálózati beállítása megmarad.
 

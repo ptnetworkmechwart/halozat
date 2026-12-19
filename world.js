@@ -17,6 +17,7 @@ import {clients,allClients,floor2Clients,schoolClients,isSchool,isSite2,laptops,
 import {network,diagnostics,serverConf,serverDiag,wirelessConf,wirelessPos,cabinetState,sandboxConf,linkReady,effectivePeer,printerConf} from './sim.js'
 import {hardware} from './hardware.js'
 import {drawTopology} from './topology.js'
+import {detailScene} from './detail.js'
 import {film} from './film.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
@@ -102,7 +103,7 @@ lampTop.shadow.camera.near=.6;lampTop.shadow.camera.far=8
 light(scene,-1.7,3.1,1.6,0xfffdf8,2.6,7.5)
 light(scene,2.1,3.1,1.8,0xf4f8ff,2.4,7.5)
 light(scene,0,3.1,4.6,0xfffaf2,2.0,6.5)
-// Clean school lab tiled linoleum floor (single-pass satin MeshStandardMaterial — ~2x faster GPU frame time than Reflector!)
+// Clean school lab tiled linoleum floor
 let tile=texture(512,512,(g,w,h)=>{
  rect(g,'#cdd4dc',0,0,w,h);noise(g,w,h,12)
  for(let i=0;i<500;i++)rect(g,'#94a3b822',rand()*w,rand()*h,rand()*14,2)
@@ -112,6 +113,7 @@ let tile=texture(512,512,(g,w,h)=>{
 let floorTile=tile.clone();floorTile.needsUpdate=true;floorTile.repeat.set(32,16)
 let floor=new T.Mesh(new T.PlaneGeometry(24,12),new T.MeshStandardMaterial({map:floorTile,roughness:.36,metalness:.08}))
 floor.rotation.x=-PI/2;floor.position.x=6;floor.receiveShadow=true;scene.add(floor)
+let woodFloor
 let city=texture(4096,1024,(g,w,h)=>{
  grad(g,w,h,'#6ea5dc','#9fc7ea','#d6e8f7','#eef4f9')
  // Soft daytime clouds
@@ -367,7 +369,7 @@ box(scene,.64,3.30,wallZ,2.16,1.28,.24,wallLight)
 box(scene,.64-1.03,1.325,wallZ,.12,2.65,.26,0x334155)
 box(scene,.64+1.03,1.325,wallZ,.12,2.65,.26,0x334155)
 box(scene,.64,2.66,wallZ,2.18,.10,.26,0x334155)
-// Smooth automatic double swing doors for both interior doorways (zero wall signs, smooth walk-through)
+// Smooth automatic double swing doors for both interior doorways
 const doors=[]
 const glassMat=new T.MeshStandardMaterial({color:0xb8d4eb,transparent:true,opacity:.32,roughness:.15,metalness:.1})
 const doorLeafMat=new T.MeshStandardMaterial({color:0xd8dee6,roughness:.5,metalness:.08})
@@ -404,7 +406,7 @@ for(let i=0;i<9;i++)box(door,(i%3-1)*.04,-.015-Math.floor(i/3)*.035,.04,.027,.02
 light(scene,.67,2.85,-.14,0xfffdf8,2.0,5)
 light(scene,2.43,3.1,-3.9,0xfffbf2,3.4,7.5)
 light(scene,-2.6,3.1,-3.94,0xf5f9ff,3.4,7.5)
-const stations=[...annexStations],monitors=[],animCables=new Map(),anchors={},pcGroups=[]
+const stations=[...annexStations],monitors=[],animCables=new Map(),anchors={},pcGroups=[],chairs=[]
 const powerLeds=[]
 function monitor(id,lt=false){
  let tex=texture(768,440,()=>{})
@@ -458,6 +460,7 @@ function buildPC(i,x,y0,z,roomIdx,hasWall=false){
  let mouse=obj(g,.447,.86,.265,0,0,0,new T.Mesh(new T.SphereGeometry(.052,18,16),mat(black)));mouse.scale.set(.76,.71,1.38)
  box(g,-.758,.845,-.21,.334,.036,.373,navy,0,-.17)
  let chair=obj(g,-.298,0,1.02,0,.27)
+ chairs.push(chair)
 
  shadow(chair,0,.004,0,1.27,1.19)
  for(let j=0;j<5;j++){let u=obj(chair,0,0,0,0,2*PI*j/5);box(u,0,.092,.146,.055,.048,.29,steel);cyl(u,0,.047,.271,.039,.043,black,0,PI/2)}
@@ -662,6 +665,7 @@ let site2Obstacle=(x,z,w,d)=>{site2Blocks.push({x,z,w,d})}
  // Structural subfloor + textured oak surface (y = 0.034, completely east of global floor x = 18.0!)
  box(site2Group,22.85,.015,2.685,8.90,.030,6.53,0x8c6239)
  let flB=new T.Mesh(new T.PlaneGeometry(8.76,6.40),new T.MeshStandardMaterial({map:woodTex,roughness:.58,metalness:.04}))
+ woodFloor=flB.material
  flB.rotation.x=-PI/2;flB.position.set(22.85,.034,2.685);site2Group.add(flB)
  // Solid ceiling + timber beams + warm LED panels (non-overlapping Y layers!)
  box(site2Group,22.85,3.96,2.685,9.02,.16,6.68,0xf3ece1)
@@ -1365,6 +1369,7 @@ function fieldUnit(id){
  if(laptop)outlets.add(id,g,-.365,.84,.034,[[-.321,.805,-.14],[-.38,.817,-.12],[-.375,.813,-.048]],-.46,1,.76)
  else outlets.add(id,g,-.375,.95,.03,[[-.344,.849,-.176],[-.395,.921,-.181],[-.37,.952,-.082]],-.46,1,.76)
  const unit={g,st,ports,lamp,leds}
+ graphics.register(g)
  fieldUnits.set(id,unit)
  return unit
 }
@@ -1375,6 +1380,9 @@ function syncField(s){
   if(!item&&!u)continue
   u??=fieldUnit(id)
   const {g,st,ports,lamp,leds}=u
+  if(graphics.mode==='detail'&&(g.visible!==!!item||item&&(
+   g.position.x!==item.x||g.position.y!==item.y||g.position.z!==item.z||g.rotation.y!==item.ry
+  )))renderer.shadowMap.needsUpdate=true
   g.visible=!!item
   for(const port in ports)delete anchors[id+':'+port]
   if(!item){st.room=-1;continue}
@@ -2079,6 +2087,9 @@ function update(dt,time,keys,work){
   }
   d.open+=(want-d.open)*(reduceMotion.matches?1:1-Math.exp(-10*dt))
   let ang=d.open*1.48*d.dir
+  if(graphics.mode==='detail'&&Math.abs((d.shadowAngle??0)-ang)>.025){
+   renderer.shadowMap.needsUpdate=true;d.shadowAngle=ang
+  }
   d.left.rotation.y=ang;d.right.rotation.y=-ang
  }
  for(let i=0;i<blinks.length;i++)blinks[i].visible=!!blinks[i].userData.on&&Math.sin(time*(4+i%8)+4*i)>.1
@@ -2184,6 +2195,7 @@ function status(s,owner){
  const signature=JSON.stringify([s.live?.feed,s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
  if(signature===lastScene)return
  lastScene=signature
+ if(graphics.mode==='detail'&&(site2Mode!==isSite2(s)||schoolMode!==isSchool(s)))renderer.shadowMap.needsUpdate=true
  site2Mode=isSite2(s)
  deviceRack.clear()
  for(let [n,ids] of Object.entries(s.rackSlots||{})){
@@ -2262,6 +2274,6 @@ function status(s,owner){
  tex.needsUpdate=true
  }
 }
-graphics.init();resize()
+graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs}));resize()
 return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

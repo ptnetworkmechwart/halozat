@@ -18,7 +18,7 @@ export function gameMenu({online,description,pause,resume,save,load,restart,grap
   select.parentElement.hidden=!gfx
   if(!gfx)return
   select.value=gfx.mode
-  $('graphicStatus').textContent=[gfx.fast?'Gyors':'Részletes',gfx.fps?gfx.fps+' FPS':''].filter(Boolean).join(' · ')
+  $('graphicStatus').textContent=[gfx.fast?'Gyors':gfx.mode==='detail'?'Részletes':'Normál',gfx.fps?gfx.fps+' FPS':''].filter(Boolean).join(' · ')
  }
  select.onchange=()=>{graphics().select(select.value);updateGraphics();select.blur()}
  function show(confirm=false){

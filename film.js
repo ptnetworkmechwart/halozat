@@ -28,16 +28,16 @@ export function qualityController(software=false){
 export function film(canvas,scene){
  let mode='auto'
  try{const value=localStorage.getItem(storageKey);if(profiles.includes(value))mode=value}catch{}
- // MSAA is a context creation option. Let browsers flag software rendering
- // before creating a multisampled drawing buffer.
+ // The detailed path already multisamples its off-screen target. Avoid
+ // allocating another full-size multisampled buffer for the final quad.
  const options={powerPreference:'high-performance',alpha:true}
- const wantAA=mode==='detail'||mode==='auto'&&navigator.hardwareConcurrency>4
- const context=wantAA&&canvas.getContext('webgl2',{...options,antialias:true,failIfMajorPerformanceCaveat:mode==='auto'})
+ const wantAA=mode==='auto'&&navigator.hardwareConcurrency>4
+ const context=wantAA&&canvas.getContext('webgl2',{...options,antialias:true,failIfMajorPerformanceCaveat:true})
  const renderer=new WebGLRenderer({canvas,...options,context:context||null,antialias:false})
  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!(debug&&/swiftshader|llvmpipe|software renderer|basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))
  const quality=qualityController(software)
- let rack=false,fast=false
+ let rack=false,fast=false,advanced,buildDetail,active=false
  const shapes=[],surfaces=[],lambert=new Map()
  function collectDetails(o){
   const geo=o.geometry,p=geo?.parameters
@@ -69,6 +69,7 @@ export function film(canvas,scene){
   }
  }
  function apply(){
+  if(active){advanced.enable(false);active=false}
   fast=quality.level>0
   renderer.shadowMap.enabled=!fast
   renderer.shadowMap.needsUpdate=!fast
@@ -79,6 +80,10 @@ export function film(canvas,scene){
   for(let [mesh,full,simple] of shapes)mesh.geometry=fast?simple:full
   for(let [mesh,full,simple] of surfaces){
    if(mesh.material===full||mesh.material===simple)mesh.material=fast?simple:full
+  }
+  if(mode==='detail'){
+   advanced??=buildDetail()
+   advanced.enable(true);active=true
   }
   document.body.classList.toggle('fastGraphics',fast)
   resize()
@@ -93,8 +98,11 @@ export function film(canvas,scene){
  }
  function render(camera,closeup=false){
   if(rack!==closeup){rack=closeup;resize()}
-  renderer.render(scene,camera)
+  if(active)advanced.render(camera,closeup)
+  else renderer.render(scene,camera)
  }
- function init(){scene.traverse(collectDetails);quality.reset(mode);apply()}
- return {renderer,render,init,resize,select,measure,get mode(){return mode},get fast(){return fast},get fps(){return quality.fps}}
+ function init(factory){buildDetail=factory;scene.traverse(collectDetails);quality.reset(mode);apply()}
+ // Mobile devices can be created after the player changes quality.
+ function register(group){advanced?.register(group,active)}
+ return {renderer,render,init,register,resize,select,measure,get mode(){return mode},get fast(){return fast},get fps(){return quality.fps}}
 }
