@@ -1,4 +1,5 @@
 #cabinet{position:fixed;inset:0;user-select:none;--head:72px;--base:96px;--gutter:clamp(16px,2.1vw,34px);background:#e2e8f033}
+.detailGraphics #cabinet{background:transparent}
 .patching #vignette{opacity:.2}
 #rackhead,#tray{position:absolute;left:0;right:0;display:flex;align-items:center;padding:0 var(--gutter);gap:18px}
 #rackhead{top:0;height:var(--head);background:var(--navy);color:#ffffff;border-bottom:3px solid #c98a1d}

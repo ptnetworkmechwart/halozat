@@ -85,6 +85,7 @@ export function film(canvas,scene){
    advanced??=buildDetail()
    advanced.enable(true);active=true
   }
+  document.body.classList.toggle('detailGraphics',active)
   document.body.classList.toggle('fastGraphics',fast)
   resize()
  }

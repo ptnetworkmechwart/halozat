@@ -70,7 +70,7 @@ const finish=common+`
  void main(){
   vec3 lit=texture2D(beauty,vUv).rgb;
   float ao=gather(-positionAt(vUv).z);
-  lit*=mix(1.,ao,strength);
+  lit*=mix(1.,ao,strength*.5);
   lit+=strength*(.058*glare(2.)+.075*glare(4.)+.06*glare(6.));
   vec2 d=vUv-.5;
   lit*=1.045-.41*dot(d,d)*strength;

@@ -2,7 +2,7 @@
 
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát, az újrakezdést és a kilépést. Az **Újrakezdés** megerősítés után felülírja az aktuális pálya automatikus mentését. Közös játékban mindkét játékos a kezdőhelyre kerül, a kábelek és az eszközbeállítások törlődnek. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
-Az **Esc → Grafika → Részletes** beállítás bekapcsolja az ablakon beeső napfényt, a padló tükröződését, a részletes anyagokat és a térbeli iskolaudvart. A megjelenítés több grafikus teljesítményt igényel. Ha akadozik a mozgás, válaszd az **Iskolai gép** módot. Minden látványelem működik offline is.
+Az **Esc → Grafika → Részletes** beállítás bekapcsolja az ablakon beeső napfényt, a padló tükröződését, a részletes anyagokat és a térbeli iskolaudvart. A rackeken számozott síneket és működő ventilátorokat látsz. A routerek és switchek aljzatait az egérgörgővel közelről is megvizsgálhatod. A részletes megjelenítés nagyobb terhelést jelent a grafikus kártyának. Ha akadozik a mozgás, válaszd az **Iskolai gép** módot. Minden látványelem működik offline is.
 
 A 101-es és 102-es teremben két-két fali konnektor van. Az összes PC bekötéséhez használj elosztót. Új pályán először vedd kézbe az eszköz tápkábelét a **G** gombbal. Vidd a dugót egy szabad 230 V-os aljzathoz, célozz rá, és nyomj **E**-t. A rackben a bal oldali **230 V** panelen választhatsz tápkábelt. Az **L** új négyes elosztót ad, a **V** a célzott elosztót mozgatja. Az **R** forgat, az **E** lerak, a **Q** megszakítja az elhelyezést. Az elosztó vezetékét is vidd el egy fali aljzathoz. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
 
@@ -136,6 +136,7 @@ A build a forrásmappa melletti outputs mappába írja a NetShift.html fájlt. A
 A böngészős próbák helyben telepített Google Chrome-ot használnak.
 
     node preview.cjs playDetail.cjs
+    node preview.cjs playRack.cjs
     node preview.cjs modes.cjs
     node preview.cjs journey.cjs
     node preview.cjs roomtest.cjs

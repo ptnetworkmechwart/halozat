@@ -1,3 +1,5 @@
+import {assembly,bolt,ear,cartridge,channel,socketModel} from './rackParts.js'
+import {switchPlate,routerPlate,blankPlate,patchPlate,ductPlate} from './faceplate.js'
 import {CableTube} from './cablepath.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -5,12 +7,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {supplied,powered,state,types,wire,wallMeta} from './physical.js'
 import {rackSlots,linkReady} from './sim.js'
 const V=T.Vector3,pi=Math.PI,S=.000424
-export function hardware(host,texture,noise,bloom){
+export function hardware(host,texture,noise,bloom,isDetailed=()=>false){
 const root=new T.Group()
 host.add(root);root.position.set(0,1.53,.575);root.scale.setScalar(S)
 let base=new T.Group(),overview=new T.Group(),dynamic=new T.Group(),preview=new T.Group(),loose=new T.Group()
 root.add(base,overview,dynamic,preview,loose)
+for(const group of root.children)group.userData.rackParts=true
 overview.visible=false
+const trim=assembly(base)
+let detailed=false,lastState,lastRack,carried
 let indicators=[],sockets={},cache=new Map(),lights=[],leds,lastBuild='',signature='',ghostKey='',curRackH=1370
 const std=(color,metalness=.17,roughness=.38)=>new T.MeshStandardMaterial({color,metalness,roughness})
 function mat(c){if(c.isMaterial)return c
@@ -23,12 +28,25 @@ function mesh(p,geometry,m,x,y,z,rx=0,ry=0,rz=0){
 function box(p,x,y,z,w,h,d,m,r=0){return mesh(p,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),m,x,y,z)}
 function circle(p,x,y,z,r,depth,m,r2=r){return mesh(p,new T.CylinderGeometry(r,r2,depth,24),m,x,y,z,pi/2)}
 function panelTexture(w,h,draw){
- let tex=texture(w*2,h*2,g=>{g.scale(2,2);draw(g);noise(g,w*2,h*2,15)})
+ let tex=texture(w*2,h*2,g=>{g.scale(2,2);draw(g);noise(g,w*2,h*2,detailed?10:15)})
+ if(detailed){
+  tex.anisotropy=8
+  const m=new T.MeshStandardMaterial({map:tex,metalness:.32,roughness:.36,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.36})
+  // Fine brushing catches light differently as the rack camera pivots.
+  m.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float grain=fract(43758.*sin(floor(vMapUv.y*420.)*.714))-.5;
+    roughnessFactor+=grain*.09;
+   `)
+  }
+  return m
+ }
  return new T.MeshStandardMaterial({map:tex,metalness:.18,roughness:.43,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.13})
 }
 function face(p,x,y,z,w,h,m){return mesh(p,new T.PlaneGeometry(w,h),m,x,y,z)}
 function release(p){
- p.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isSprite){o.material.dispose()}if(o.isMesh){o.geometry.dispose()
+ p.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.machined)return;if(o.isSprite){o.material.dispose()}if(o.isMesh){o.geometry.dispose()
  if(o.material.map&&o.material.map!==bloom){o.material.map.dispose();o.material.dispose()}}})
  p.clear()
 }
@@ -71,12 +89,16 @@ function logo(g,x,y){
  text(g,x+42,y+41,'CISCO',26,'#dfeef2')
 }
 function screw(x,y){
+ if(detailed){trim.place(bolt,x,y,9,1,0,Math.sin(x*y));return}
  circle(base,x,y,9,13,9,black);circle(base,x,y,15,10,5,brushed)
  let a=Math.sin(x*y)
  for(let i=0;i<2;i++)box(base,x,y,18,14,2.4,1.6,dark).rotation.z=a+i*pi/2
 }
 const black='#090e15'
 function port(id,x,y,consolePort=false,wanSerial=false){
+ const p=sockets[id]={id,x,y,lamp:lights.length,consolePort,wanSerial}
+ lights.push([x-23,y+23],[x+23,y+23])
+ if(detailed){trim.place(socketModel(p),x,y,0);return}
  let edge=consolePort?'#25afc3':wanSerial?'#dc2626':brushed
  box(base,x,y,5,70,55,9,rubber)
  box(base,x,y,11,66,51,13,edge)
@@ -90,13 +112,11 @@ function port(id,x,y,consolePort=false,wanSerial=false){
  box(base,x,y+23,21,64,3,6,rim)
  box(base,x-23,y+23,24,16,7,3,black)
  box(base,x+23,y+23,24,16,7,3,black)
- let lamp=lights.length
- lights.push([x-23,y+23],[x+23,y+23])
- sockets[id]={id,x,y,lamp,consolePort,wanSerial}
 }
 // A rack has dozens of ports. Draw all its LEDs together and only upload
 // instance colours when a link or activity light actually changes.
 function buildLights(){
+ trim.commit()
  leds=new T.InstancedMesh(new T.BoxGeometry(13,4.7,2),mat('!ffffff'),lights.length)
  let transform=new T.Matrix4()
  for(let [i,[x,y]] of lights.entries()){
@@ -107,6 +127,7 @@ function buildLights(){
  // In the room view a port is only a few pixels wide. Keep the labels,
  // LEDs and cables, but skip individual pins and screw threads.
  release(overview);overview.visible=false
+ if(detailed)return
  box(overview,0,0,-94,1610,curRackH,161,rubber)
  for(let p of Object.values(sockets))box(overview,p.x,p.y,10,64,46,16,black)
  batch(overview)
@@ -118,6 +139,12 @@ function setLight(index,colour){
 function device(y,w,h,m,x=0){
  box(base,x,y,-50,w,h,100,dark,8)
  face(base,x,y,3.5,w-6,h-6,m)
+ if(detailed){
+  for(const s of [-1,1]){
+   if(h>=230)trim.place(ear,x+s*771,y,0)
+   box(base,x,y+s*(h/2-3),4,w-98,4,5,s===1?brushed:rubber)
+  }
+ }
  for(let j of [-1,1])for(let i of [-1,1])screw(x+j*(w/2-24),y+i*(h/2-30))
 }
 function lightbar(id,x,y,color){
@@ -127,6 +154,7 @@ function lightbar(id,x,y,color){
 }
 function buildSwitch(id,y){
  device(y,1594,234,panelTexture(1590,230,g=>{
+  if(detailed)return switchPlate(g,id)
   paint(g,1590,230,'#697d91','#3a4b60','#1e2b3c')
   decal(g,50,67,id,'SWITCH')
   text(g,268,58,'CON',22,'#60edfb')
@@ -140,13 +168,15 @@ function buildSwitch(id,y){
   text(g,1397,74,'Gi0/1',24);text(g,1492,74,'Gi0/2',24)
   text(g,1445,191,'UPLINK',19,'#b3d2e7')
  }))
+ if(detailed)for(let k=0;k<3;k++)trim.place(channel,-308+328*k,y-9,0)
  port(id+':CON',-527,y-9,true)
  for(let j=0;j<24;j++)port(id+':Fa0/'+(j+1),370+78*Math.floor(j/2)+Math.floor(j/8)*16-795,y+(j%2?-40:22))
  port(id+':Gi0/1',602,y-9);port(id+':Gi0/2',697,y-9)
  lightbar(id,-669,y+77,'22c55e')
 }
-function buildBlank(y,caption){
+function buildBlank(y,caption,rackId){
  device(y,1594,234,panelTexture(1590,230,g=>{
+  if(detailed)return blankPlate(g,rackId)
   paint(g,1590,230,'#455366','#1b2b39','#101923')
   for(let x=84;x<1580;x+=300)vents(g,x,34,214,177)
   rect(g,'#0e1821',540,66,510,102);rect(g,'#72899e',552,72,486,3)
@@ -154,7 +184,12 @@ function buildBlank(y,caption){
  }))
 }
 function buildRouter(id,y,hasG2=false){
+ if(detailed){
+  trim.place(cartridge,-118,y,0)
+  for(const s of [-1,1])for(const t of [-1,1])trim.place(bolt,-118+s*119,y+t*82,6,.55,0,s*.4)
+ }
  device(y,1594,234,panelTexture(1590,230,g=>{
+  if(detailed)return routerPlate(g,id,hasG2)
   paint(g,1590,230,'#69899c','#385968','#203846')
   decal(g,54,67,id,'ROUTER')
   logo(g,261,88);vents(g,386,32,148,174)
@@ -179,6 +214,7 @@ function buildRouter(id,y,hasG2=false){
  lightbar(id,666,y+62,'22c55e');lightbar(id,666,y+25,'38bdf8')
 }
 function buildWR1(y){
+ const id='WR1'
  device(y,1594,234,panelTexture(1590,230,g=>{
   paint(g,1590,230,'#52657a','#2d3d4f','#192532')
   decal(g,50,67,'WR1','WIRELESS')
@@ -204,6 +240,7 @@ function build(s,rackId=1){
   for(let y of [605,309,14,-281,-593]){
    box(base,0,y,-7,1598,52,59,dark,6)
    face(base,0,y,26,1590,48,panelTexture(1590,48,g=>{
+    if(detailed)return ductPlate(g)
     paint(g,1590,48,'#384a5c','#23303e','#121b27')
     for(let x=22;x<1580;x+=39){rect(g,'#ffffff1c',x,12,25,29);rect(g,'#05080f',x,10,25,29)}
    }))
@@ -213,10 +250,24 @@ function build(s,rackId=1){
  for(let i=0;i<Math.max(3,n);i++){
   let id=list[i],y=ys[i]
   if(y===undefined)continue
-  if(!id)buildBlank(y,'RACK '+String(rackId).padStart(2,'0')+'  /  SZABAD HELY (+ ROUTER / SWITCH)')
+  if(!id)buildBlank(y,'RACK '+String(rackId).padStart(2,'0')+'  /  SZABAD HELY (+ ROUTER / SWITCH)',rackId)
   else if(id==='WR1')buildWR1(y)
   else if(id.startsWith('R'))buildRouter(id,y,!!s.devices[id]?.ports['Gi0/2'])
   else buildSwitch(id,y)
+ }
+ if(detailed&&rackId<=2){
+  const upper=rackId===2,room=upper?'E':'F'
+  const ports=(upper?[185,375,565,755]:[150,335,520,705]).map((x,i)=>{
+   const key=room+(i+1)
+   return {id:'WP:'+key,x,label:wallMeta[key].code}
+  })
+  if(!upper)ports.push({id:'ISP:LAN',x:965,label:'ISP',isp:true})
+  for(const [i,x] of (upper?[1115,1375]:[1235,1455]).entries()){
+   ports.push({id:'WAN:'+(upper?'B':'A')+(i+1),x,label:'WAN-S'+(i+1),serial:true})
+  }
+  device(botY,1594,botH,panelTexture(1590,botH-4,c=>patchPlate(c,rackId,botH-4,ports)))
+  for(const p of ports)port(p.id,p.x-795,botY+2,false,p.serial)
+  batch(base);return
  }
  if(rackId>2){batch(base);return}
  if(rackId===2){
@@ -255,6 +306,28 @@ function build(s,rackId=1){
 const cables={lan:std('#136af3',.08,.32),cross:std('#ff9315',.05,.32),con:std('#20d4cd',.09,.29),ser:std('#dc2626',.08,.32)}
 function boot(group,x,y,z,type){
  const c=cables[type]
+ if(detailed&&type==='ser'){
+  box(group,x,y,z+22,72,37,42,brushed,3)
+  box(group,x,y,z+51,76,38,53,c,5)
+  for(const s of [-1,1]){
+   circle(group,x+42*s,y,z+34,6,54,brushed)
+   circle(group,x+42*s,y,z+68,9,31,dark)
+   for(let i=0;i<5;i++)circle(group,x+42*s,y,z+58+i*5,10,2,rim)
+  }
+  circle(group,x,y,z+88,13,31,c,19)
+  return
+ }
+ if(detailed){
+  // Plug shoulder, latch and ribbed strain relief.
+  box(group,x,y,z+21,49,32,34,'#c3d4dc',2)
+  for(const s of [-1,1])box(group,x+23*s,y,z+19,3,28,21,brushed)
+  box(group,x,y-18,z+29,14,4,43,rim,.8).rotation.x=.15
+  box(group,x,y-17,z+50,21,6,30,c,2)
+  box(group,x,y,z+48,47,35,39,c,4)
+  for(let i=0;i<5;i++)circle(group,x,y,z+68+i*8,18-i*1.35,5,c)
+  circle(group,x,y,z+83,11,38,c,16)
+  return
+ }
  box(group,x,y,z+22,47,34,41,'#8a9ba8',3)
  for(let j=0;j<8;j++)box(group,x-16+j*4.6,y+17,z+15,2,2,30,gold)
  box(group,x,y,z+49,46,37,42,c,6)
@@ -263,7 +336,7 @@ function boot(group,x,y,z,type){
  for(let j=0;j<4;j++)circle(group,x,y,z+73+8*j,20-1.6*j,4,c)
  box(group,x,y-15,z+21,13,5,44,'#c3d6e0').rotation.x=.17
 }
-let contact=new T.MeshBasicMaterial({color:0x01050c,opacity:.4,transparent:true,depthWrite:false})
+const contact=new T.MeshBasicMaterial({color:0x01050c,opacity:.4,transparent:true,depthWrite:false})
 function cable(group,a,b,type,n,ghost=false){
  let c=cables[type],start=new V(a.x,a.y,116),end=new V(b.x,b.y,116)
  let wide=Math.abs(a.x-b.x),depth=161+(n%5)*23
@@ -272,11 +345,26 @@ function cable(group,a,b,type,n,ghost=false){
  let low=Math.min(a.y,b.y)-drop
  let pts=[start,new V(a.x,a.y-7,depth-20),new V(x1,a.y-68,depth+21),new V(mid+(wide<145?115:0),low,depth+38),new V(x2,b.y-68,depth+21),new V(b.x,b.y-7,depth-20),end]
  if(Math.abs(a.y-b.y)>130){
- let high=a.y>b.y?0:1,top=high?b:a,bot=high?a:b
+ const [top,bot]=a.y>b.y?[a,b]:[b,a]
  let side=top.x<bot.x?1:-1
  let lift=new V(top.x+side*Math.min(140,wide*.16+34),top.y-140,depth+27)
  let dip=new V(bot.x-side*(wide*.28+76),bot.y-drop*.63,depth+26)
  pts=[new V(top.x,top.y,116),new V(top.x,top.y-8,depth-15),lift,new V(mid,(top.y+bot.y)*.5-48,depth+55),dip,new V(bot.x,bot.y-55,depth+17),new V(bot.x,bot.y-6,depth-14),new V(bot.x,bot.y,116)]
+ // Once both ends are seated, take longer patch leads across the
+ // nearest horizontal duct and down the side of the cabinet. Keep the
+ // pointer preview direct and preserve the plug positions at both ends.
+ if(detailed&&!ghost&&top.y-bot.y>430){
+  const dir=mid>=0?1:-1,rail=dir*(833+(n%3)*26)
+  const z=154+Math.floor(n/3)%4*24
+  const exit=top.y-(curRackH>1370?109:137)
+  const entry=bot.y+(curRackH>1370?82:125)
+  const tx=top.x+dir*Math.min(106,Math.abs(rail-top.x)*.31)
+  const bx=bot.x+dir*Math.min(97,Math.abs(rail-bot.x)*.32)
+  pts=[new V(top.x,top.y,116),new V(top.x,top.y-9,171),new V(tx,exit+17,205),
+   new V((rail+tx)/2,exit-4,z+15),new V(rail-dir*56,exit,z),new V(rail,exit-57,z),
+   new V(rail,entry+55,z),new V(rail-dir*58,entry,z),new V((rail+bx)/2,entry-8,z+22),
+   new V(bx,entry-12,204),new V(bot.x,bot.y+10,170),new V(bot.x,bot.y,116)]
+ }
  }
  if(ghost){
   // Only the path and the two transforms change during a drag.
@@ -294,7 +382,7 @@ function cable(group,a,b,type,n,ghost=false){
   return
  }
  let path=new T.CatmullRomCurve3(pts)
- mesh(group,new T.TubeGeometry(path,78,10.8,16,false),c,0,0,0)
+ mesh(group,new T.TubeGeometry(path,detailed?112:78,10.8,16,false),c,0,0,0)
  {
  let shadePath=new T.CatmullRomCurve3(pts.map(t=>new V(t.x+10,t.y-23,34)))
  mesh(group,new T.TubeGeometry(shadePath,52,14,6,false),contact,0,0,0)
@@ -316,6 +404,7 @@ function outlet(id){
 }
 let heldKey=''
 function hold(c){
+ carried=c
  let key=c?.from&&sockets[c.from]?c.from+'|'+c.type+'|'+sockets[c.from].lane:''
  if(key===heldKey)return
  heldKey=key;release(loose)
@@ -329,8 +418,18 @@ function directCable(group,p,type,n){
  boot(group,p.x,p.y,16,type)
 }
 function sync(s,rackId=1){
- let bKey=[rackId,(rackSlots(s)[rackId]||[]).join(','),Object.keys(s.devices).sort().join(',')].join('|')
- if(lastBuild!==bKey){lastBuild=bKey;build(s,rackId);buildLights();signature='';preview.visible=false;ghostKey=''}
+ lastState=s;lastRack=rackId
+ const previous=carried
+ detailed=isDetailed()
+ contact.opacity=detailed ? .13 : .4
+ // An expansion elsewhere should not re-create this cabinet's textures.
+ const slots=rackSlots(s)[rackId]||[]
+ const bKey=[detailed,rackId,...slots.map(id=>id+(s.devices[id]?.ports?.['Gi0/2']?'+':''))].join('|')
+ const rebuild=lastBuild!==bKey
+ if(rebuild){
+  lastBuild=bKey;build(s,rackId);buildLights();signature=''
+  preview.visible=false;ghostKey='';delete preview.userData.type
+ }
  for(const lamp of indicators)setLight(lamp.index,!supplied(s,lamp.id)?'#172a27':powered(s,lamp.id)?lamp.color:'!ffb627')
  let str=rackId+'|'+s.cables.filter(w=>sockets[w.a]||sockets[w.b]).map(w=>[w.a,w.b,w.type].join('/')).join('|')
  if(str!==signature){
@@ -360,6 +459,7 @@ function sync(s,rackId=1){
  })
  batch(dynamic)
  }
+ if(rebuild&&previous)hold(previous)
  for(let p of Object.values(sockets)){
   if(p.id.startsWith('WAN:')){
    let k=p.id.slice(4),otherWan='WAN:'+(k.startsWith('A')?'B'+k.slice(1):'A'+k.slice(1))
@@ -382,6 +482,7 @@ function sync(s,rackId=1){
  }
 }
 function tick(time,simple=false){
+ if(lastState&&isDetailed()!==detailed)sync(lastState,lastRack)
  if(overview.visible!==simple){
   overview.visible=simple
   for(let m of base.children)m.visible=!simple||m===leds||!!m.material.map

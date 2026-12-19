@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {optics} from './optics.js'
+import {cabinets,desktopSwitch} from './rackCabinet.js'
 import {interior} from './interior.js'
 import {campus} from './campus.js'
 
@@ -130,7 +131,7 @@ function finishMaterial(original,kind,grain,lens){
  return m
 }
 
-export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs}){
+export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf}){
  const grain=makeGrain(),outdoors=campus(texture,grain)
  const windows=[],floors=[],swaps=[],surfaces=new Map(),lights=[]
  const lens=optics(renderer,scene,floors)
@@ -143,7 +144,7 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
   environment=pmrem.fromScene(room,.02,.1,100,{size:128}).texture
   pmrem.dispose();room.dispose()
  }
- const panels=new Set(),mobileShadows=[]
+ const panels=new Set(),mobileShadows=[],minis=[]
  const falloff=texture(256,256,(c,w,h)=>{
   const image=c.createImageData(w,h)
   for(let i=0;i<w*h;i++){
@@ -154,7 +155,7 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
   }
   c.putImageData(image,0,0)
  })
- const footShadow=new T.MeshBasicMaterial({map:falloff,transparent:true,opacity:.66,depthWrite:false})
+ const footShadow=new T.MeshBasicMaterial({map:falloff,transparent:true,opacity:.32,depthWrite:false})
  function glazing(opacity){
   const m=new T.MeshStandardMaterial({color:0xb1d1e9,transparent:true,opacity,metalness:.15,roughness:.23,depthWrite:false})
   m.onBeforeCompile=shader=>{
@@ -203,6 +204,12 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
  function register(root,on=false){
   for(const m of monitors)panels.add(m.tex)
   root.traverse(o=>{
+   if(o.userData.switchFront){
+    desktopSwitch(o)
+    minis.push(o);o.visible=on
+    return
+   }
+   if(o.parent?.userData.rackParts||o.userData.machined)return
    if(o.isPointLight||o.isHemisphereLight||o===lampTop)lights.push([o,o.intensity,o.color.clone()])
    if(!o.isMesh||!o.material)return
    const m=o.material
@@ -221,9 +228,10 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
   })
  }
  register(scene)
+ const cabinetsVisible=cabinets({rackHousings,texture,wrGroup,wrShelf})
  const decorate=interior({windows,doors,pcGroups,chairs,texture,footShadow})
  scene.add(outdoors)
- const sun=new T.DirectionalLight(0xffe1b5,5.9)
+ const sun=new T.DirectionalLight(0xffe6c6,1.52)
  sun.target.position.set(9,3,0)
  sun.position.copy(sun.target.position).add(new T.Vector3(-1.15,.59,-1).multiplyScalar(23))
  sun.castShadow=true
@@ -231,22 +239,25 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
  sun.shadow.mapSize.set(size,size)
  Object.assign(sun.shadow.camera,{left:-20,right:20,top:13,bottom:-13,near:1,far:68})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.bias=-.00015;sun.shadow.normalBias=.018
+ sun.shadow.intensity=.98;sun.shadow.bias=-.00015;sun.shadow.normalBias=.018
  scene.add(sun,sun.target)
  function enable(on){
+  lampTop.shadow.intensity=on ? .38 : 1
+  cabinetsVisible(on)
+  for(const g of minis)g.visible=on
   decorate(on)
   for(const o of mobileShadows)o.castShadow=o.receiveShadow=on
   outdoors.visible=sun.visible=on
   scene.environment=on?environment:null
   scene.environmentIntensity=on ? .142 : 1
   scene.fog.density=on ? .017 : .014
-  key.intensity=on ? .33 : 1.18
+  key.intensity=on ? .36 : 1.18
   for(const [o,m,next] of swaps)if(o.material===(on?m:next))o.material=on?next:m
   for(const [light,i,c] of lights){
    light.color.copy(c);light.intensity=i
    if(!on)continue
    if(light.isHemisphereLight){
-    light.intensity=environment ? .82 : 1.04;light.color.set(0xd5e4ff)
+    light.intensity=environment ? .97 : 1.14;light.color.set(0xd5e4ff)
    }else if(light.position.y<3&&light.isPointLight)light.intensity=i*.28
    else light.intensity=i*1.13
   }

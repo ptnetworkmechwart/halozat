@@ -280,12 +280,14 @@ let face=texture(1024,214,(g,w,h)=>{
 })
 let barcode=texture(256,96,g=>{rect(g,'#e2e8f0',0,0,256,96);for(let i=12;i<244;i+=4)rect(g,'#1e293b',i,6,rand()*4,47);txt(g,'#0f172a','DEB • MECHWART',10,85,26,'monospace')})
 const outlets=outletScene(scene,label('230 V','#152d52','#ffca52',3.3,.77))
-const annexRacks=new Map(),annexStations=[]
+const annexRacks=new Map(),annexStations=[],rackHousings=[]
+const detailed=()=>graphics.mode==='detail'
 let hw,hw2,upstairsHw,activeHw,r2Group,marks=[],blocks=[],blinks=[]
 function obstacle(x,z,w,d,a=0){blocks.push({x,z,w,d,a})}
 let cableColors=[0x0878e8,0x1e9bbc,0xffb019,0x075ccb,0xe75012]
 function rack(x,z,a,id,active=false){
  let p=obj(scene,x,0,z,0,a);obstacle(x,z,.85,1.08,a)
+ rackHousings.push({parent:p,id:+id})
  outlets.rack(p,+id)
  shadow(p,0,.002,0,1.75,2.1)
  box(p,0,1.24,0,.824,2.39,.97,black)
@@ -313,7 +315,7 @@ function rack(x,z,a,id,active=false){
  box(p,.274,y,.511,.014,.013,.012,c)
  }
  if(id==='01'){
- hw=hardware(p,texture,noise,bloom);activeHw=hw
+ hw=hardware(p,texture,noise,bloom,detailed);activeHw=hw
  for(let s of [-1,1]){
  for(let j=0;j<4;j++){
  let q=s*.38
@@ -325,7 +327,7 @@ function rack(x,z,a,id,active=false){
  box(p,0,1.53+j*.435,.53,.675,.19,.043,dark)
  plane(p,0,1.53+j*.435,.558,.647,.16,vent)
  for(let i=0;i<3;i++)box(p,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,0x172135)
- plane(p,.201,1.53+j*.435,.584,.13,.048,barcode)
+ plane(p,.201,1.53+j*.435,.584,.13,.048,barcode).userData.legacyRack=true
  }
  }else if(active){
   const n=Number(id)
@@ -531,8 +533,9 @@ for(let i=4;i<8;i++)buildPC(i,8.40+2.40*(i-4),0,-4.78,2,false)
  light(f2,4,3.2,3.5,0xfffbf2,2.8,9)
  // Upstairs Rack 02 (contains SW3 + EM 01-04 patch panel + vertical riser conduit to Rack 01!)
  r2Group=obj(scene,9.85,FL2,-1.2,0,-PI/2);r2Group.userData.mobile=new Map()
+ rackHousings.push({parent:r2Group,id:2,upper:true})
  outlets.rack(r2Group,'upper')
- upstairsHw=hardware(r2Group,texture,noise,bloom)
+ upstairsHw=hardware(r2Group,texture,noise,bloom,detailed)
  shadow(r2Group,0,.002,0,1.6,1.8)
  box(r2Group,0,1.24,0,.84,2.42,.98,black)
  for(let s of [-1,1])box(r2Group,s*.41,1.25,0,.04,2.46,1.04,steel)
@@ -734,8 +737,9 @@ let site2Obstacle=(x,z,w,d)=>{site2Blocks.push({x,z,w,d})}
   plane(rb,0,1.53+j*.435,.558,.647,.16,vent)
   for(let i=0;i<3;i++)box(rb,-.257+i*.036,1.53+j*.435,.573,.018,.012,.013,0x172135)
  }
+ rackHousings.push({parent:rb,id:2,branch:true})
  outlets.rack(rb,2)
- hw2=hardware(rb,texture,noise,bloom)
+ hw2=hardware(rb,texture,noise,bloom,detailed)
 
  // Burgundia furniture obstacles (LT-04, PRT-02, boxB)
  site2Obstacle(21.55,.55,1.06,.66) // LT-04 console desk
@@ -1365,6 +1369,7 @@ function fieldUnit(id){
    txt(c,'#dbeafe','PWR',53,94,26)
   })
   plane(g,0,.846,.181,.73,.13,panel)
+  const front=new T.Group();front.userData.switchFront=true;g.add(front)
  }
  if(laptop)outlets.add(id,g,-.365,.84,.034,[[-.321,.805,-.14],[-.38,.817,-.12],[-.375,.813,-.048]],-.46,1,.76)
  else outlets.add(id,g,-.375,.95,.03,[[-.344,.849,-.176],[-.395,.921,-.181],[-.37,.952,-.082]],-.46,1,.76)
@@ -1521,7 +1526,7 @@ function cabinet(n){
  if(n===2)return site2Mode?hw2:upstairsHw
  if(n===5)return upstairsHw
  const slot=annexRacks.get(n)
- return slot.unit??=hardware(slot.base,texture,noise,bloom)
+ return slot.unit??=hardware(slot.base,texture,noise,bloom,detailed)
 }
 function eachRack(fn){
  fn(hw,1);fn(upstairsHw,site2Mode?5:2)
@@ -2099,6 +2104,7 @@ function update(dt,time,keys,work){
  }
  const showHand=hand.visible,showPhone=phoneHand.visible,showTrail=liveTrail.visible
  if(work?.active)hand.visible=phoneHand.visible=liveTrail.visible=false
+ if(detailed())for(const h of rackHousings)h.spin(time,h.active&&!reduceMotion.matches)
  eachRack(unit=>unit.tick(time,graphics.fast))
  for(let [inst,simple,full] of fineDetails)inst.count=graphics.fast?simple:full
  // The solid slab hides workstations on the other floor away from the stairwell.
@@ -2165,7 +2171,7 @@ function wiring(s,rackId=1){
 function closeup(rect,z,ax,ay,x,y,t,preview){
  let cur=activeHw||hw
  let focus=cur.view(rect,z,ax,ay,x,y)
- cur.ghost(...preview);cur.tick(t);cur.loose.visible=false
+ cur.tick(t);cur.ghost(...preview);cur.loose.visible=false
  floor.visible=false;let prevHand=hand.visible,prevTrail=liveTrail.visible,prevPhone=phoneHand.visible;hand.visible=false;liveTrail.visible=false;phoneHand.visible=false
  render(focus,true)
  cur.loose.visible=true;floor.visible=true;hand.visible=prevHand;liveTrail.visible=prevTrail;phoneHand.visible=prevPhone
@@ -2207,6 +2213,10 @@ function status(s,owner){
  stripFootprints=Object.entries(s.power?.strips||{}).map(([id,q])=>({id,...footprint('strip',q.x,q.z,q.ry)[0],y:q.y}))
  outlets.sync(s,stations)
  for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
+ for(const h of rackHousings){
+  const slot=h.upper&&site2Mode?5:h.id
+  h.active=s.rackSlots[slot]?.some(id=>supplied(s,id))
+ }
  for(const b of blinks)b.userData.on=s.rackSlots[b.userData.rack]?.some(id=>powered(s,id))
  // Refresh live 2D Topology Whiteboard whenever cables, devices, IPs, or Wi-Fi change
  let topoKey=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
@@ -2274,6 +2284,6 @@ function status(s,owner){
  tex.needsUpdate=true
  }
 }
-graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs}));resize()
+graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf:cabShelf.WR1}));resize()
 return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

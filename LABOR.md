@@ -96,6 +96,8 @@ Az **Esc → Grafika** menüben játék közben is válthatsz. A böngésző meg
 - Az **Iskolai gép** mód kisebb felbontásban rajzolja ki a termet. Az **M** gombbal megnyitott topológia éles marad.
 - A **Részletes** mód erősebb grafikus kártyához készült. Az ablakon át látszik az udvar, a napfény árnyékokat vet, a padló pedig finoman tükrözi a környezetet. Ezt a módot külön kell kiválasztanod.
 
+A szekrények közelnézetében görgővel nagyíthatsz, a jobb egérgombot lenyomva tartva elfordíthatod a nézetet. A részletes módban a router soros WAN-aljzatán két sor érintkező és két oldalsó rögzítőcsavar látszik. Az Ethernet-aljzatban nyolc érintkezőt, a konzolport körül türkiz keretet találsz. A szekrény ventilátorai akkor indulnak el, ha legalább egy beépített eszköz áramot kap.
+
 Az **Esc → Újrakezdés → Pálya újrakezdése** az aktuális pályát állítja vissza. A játék kihúzza a kábeleket, kikapcsolja az eszközöket, eltávolítja az elosztókat, és törli a saját eszközbeállításokat és szereléseket. A kezdőhelyre kerülsz. Az automatikus mentés felülíródik, ezért ha később folytatnád a munkát, előbb válaszd a **Mentés fájlba** gombot. A többi pálya mentése, a hang és a grafika megmarad. Közös játékban az újrakezdés mindkét játékosra érvényes, a tanár fali hálózati beállítása megmarad.
 
 A **Kilépés a főmenübe** gomb és az Esc menüben lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
