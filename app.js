@@ -1,3 +1,4 @@
+import {maxStrips} from './mains.js'
 import {powerHint,changePlug} from './powerUI.js'
 import {monitor} from './monitor.js'
 import {labNow} from './labClock.js'
@@ -20,7 +21,7 @@ import {status6,dns6,web6,server6,linklocal,global6,canon} from './ipv6.js'
 import {radioSettings,valid,ipok,serverConf,serverDiag,serverCmd,dhcpDetail,httpRequest,wirelessConf,wirelessPos,cabinetState,wifiNetworks,wifiConnected,sandboxConf,makeDevice,rackSlots,linkReady,effectivePeer,printerConf,printJob} from './sim.js'
 import {drawTopology,topologyHeight} from './topology.js'
 import {clients,extraClients,floor2Clients,schoolClients,allClients,phones,printers,wallMeta,adminForWall,wallForAdmin,isUpstairsPC,isSchool,isSite2,isPhone,isPrinter,client,names,laptops,laptopFor,targets,socket,wire,patch,peer} from './physical.js'
-import {logNat,diagnostics,pcCmd,dhcp,publicIP,site,ipPlan} from './sim.js'
+import {logNat,diagnostics,pcCmd,dhcp,site,ipPlan} from './sim.js'
 import {wanGuide,dhcpGuide} from './guides.js'
 import {cableUI} from './cableui.js'
 import {migrate,state,label,consoleDevice,types} from './physical.js'
@@ -135,6 +136,11 @@ async function importProgress(file){
  imported.variant??='lab'
  if(imported.variant!==(s.variant??'lab'))return 'Ez a mentés másik pályához tartozik. A főmenüben válaszd ki a hozzá tartozó pályát.'
  imported.kind='sandbox'
+ if(online){
+  imported.drilling=s.drilling
+  imported.wallRuns??={}
+  imported.riserVersion=1
+ }
  releaseSheets(imported)
  prepareLab(imported)
  if(!validPower(imported))return 'Hibás vagy többszörösen foglalt konnektor a mentésben.'
@@ -322,13 +328,13 @@ function openCabinet(){
   }else if(act==='usePh'){
    phoneWin(id)
   }else if(act==='placeDev'){
-   if(plugged(s,id)||occupant(s,id))return toast('Áthelyezés előtt húzd ki a tápkábeleket a konnektorból!')
+   if(plugged(s,id))return toast('Áthelyezés előtt húzd ki a tápkábeleket a konnektorból!')
    const kind=id==='WR1'?'wr':id.toLowerCase()
    placing='move_'+kind;placeRot=wirelessPos(s)[id]?.ry||0
    close(true);room?.setPlaceGhost(kind,placeRot);syncPlaceBar()
    toast('Vidd a(z) '+id+' eszközt bármelyik szobába és kattints / nyomd meg az E-t a lerakáshoz!')
   }else if(act==='store'){
-   if(plugged(s,id)||occupant(s,id))return toast('Előbb húzd ki a tápkábeleket a konnektorból!')
+   if(plugged(s,id))return toast('Előbb húzd ki a tápkábeleket a konnektorból!')
    cab[id]='cabinet'
    // Disconnect physical cables if returning wireless equipment to cabinet
    if(id==='WR1'||accessPoints.includes(id)){
@@ -404,7 +410,7 @@ function confirmPlace(){
   const strips=s.power.strips??={}
   let n=1
   while(strips['EXT'+n])n++
-  if(n>12)return toast('Mind a 12 elosztó használatban van.')
+  if(n>maxStrips)return toast('Mind a '+maxStrips+' elosztó használatban van.')
   strips['EXT'+n]={...gp,on:true}
   placing=null;syncPlaceBar();refresh();clickSound('in')
   toast('Elosztó '+n+' · G a tápkábel felvételéhez, R a kapcsolóhoz.')
@@ -500,7 +506,7 @@ function syncCarry(){
  if(carry.type==='mains'){
   const id=carry.source
   bar.hidden=false;bar.style.setProperty('--wire','#f5a928')
-  bar.innerHTML=`<i class="dot"></i><div><strong>${esc(powerName(id))} · Tápkábel · <b id="cordLength"></b> / ${cordLength(id)} m</strong><span>Nézz egy szabad ${isStrip(id)?'fix konnektorra':'konnektorra vagy elosztóra'} · E bedugás</span></div><button id="dropCarry">Elengedés · Q</button>`
+  bar.innerHTML=`<i class="dot"></i><div><strong>${esc(powerName(id))} · Tápkábel · <b id="cordLength"></b> / ${cordLength(id)} m</strong><span>Nézz egy szabad ${isStrip(id)?'fali konnektorra':'fali konnektorra vagy elosztóra'} · E bedugás</span></div><button id="dropCarry">Elengedés · Q</button>`
   $('dropCarry').onclick=dropHeld
   return
  }
@@ -989,7 +995,7 @@ function markers(){
   if(carry?.type==='mains'){
    const src=carry.source,owner=occupant(s,q.id)
    caption=q.power!=='socket'?'Keress szabad 230 V-os aljzatot':owner?'Foglalt · '+powerName(owner):
-    isStrip(src)&&q.strip?'Fix konnektor szükséges':room.outlets.canReach(src,q.id)||outletName(q.id)+' · Bedugás'
+    isStrip(src)&&q.strip?'Fali konnektor szükséges':room.outlets.canReach(src,q.id)||outletName(q.id)+' · Bedugás'
   }else if(!carry&&q.power){
    const key=q.id,taken=occupant(s,key)
    if(q.power==='socket')caption=outletName(key)+(taken?' · '+powerName(taken)+' kihúzása':
@@ -1246,8 +1252,17 @@ end`
  return `<h1>Laboráttekintés</h1>
  <p>${data.slot==='wired'?'Kezdetben az iroda a 30-as, az SRV-01 szerver a 40-es, a Gépterem 2 az 50-es, a felügyelet a 90-es natív VLAN-ban van. Az eszközök eléréséhez sétálj oda hozzájuk a 3D laborban (E), a földszinti 2D Topológia táblán pedig élőben látod a kötéseket!':'Építs saját hálózatot switchekkel, routerekkel és az SRV-01 szerverrel. A Rack 01 és Rack 02 szekrényekbe tetszőleges routert és switchet szerelhetsz be, a Kábeldobozból pedig közvetlenül bekábelezheted a gépeket!'}</p>
  <div class="row"><button class="action ghost" data-do="tab" data-n="1">VLSM-tervező</button><button class="action ghost" data-do="tab" data-n="2">Topológia (2D)</button><button class="action ghost" data-do="close">Vissza a terembe</button></div>
- <div class="box"><small>ISP · R1 Gi0/1</small><pre>198.51.100.2/30          → 198.51.100.1
-2001:db8:ffff::2/64      → 2001:db8:ffff::1</pre><p>Külső tesztoldalak: <code>www.netshift.test</code>, <code>v6.netshift.test</code>. Helyi szerveroldal: <code>http://mechwart.hu</code> (ha az SRV-01 DNS és HTTP aktív).</p></div>
+ <div class="box"><small>ISP · IPv4 DHCP</small>
+ <p>Kösd az ISP LAN portját bármelyik router szabad GigabitEthernet portjára. A példában a külső port Gi0/1.</p>
+ <pre>interface Gi0/1
+ ip address dhcp
+ no shutdown
+exit
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+end
+show dhcp lease</pre>
+ <p>A kliens átjárója a router belső címe. DNS-nek használhatod az 1.1.1.1 címet. A játék DHCP-s gyakorlata automatikus szolgáltatói címfordítást ad, amíg nem állítasz be kézi NAT-ot.</p>
+ <p>Próbáld ki a <code>facebook.com</code> és a <code>cisco.com</code> szimulált oldalakat. IPv6-hoz az R1 Gi0/1 címe <code>2001:db8:ffff::2/64</code>, az átjáró <code>2001:db8:ffff::1</code>.</p></div>
  <h3>Parancsminták</h3><p>A példák a bekötött labor címzését követik. Saját tervnél módosítsd a címeket és a portokat.</p>
  ${[...tutorial.slice(2,6).flatMap(g=>g[1].map(([id,c])=>[id+' · '+c.split('\n')[2],c])),['R1 · DHCP Relay (ip helper-address → SRV-01)',helperSample],['R1 · NAT',wanGuide(1)],['R1 · DHCPv4 (helyi)',dhcpGuide(1)],['R1 · IPv6 WAN és szerver',common6],...steps6.slice(0,3).map(([name,,c])=>['R1 · '+name,c])].map(([n,c])=>`<details><summary>${esc(n)}</summary><pre>${esc(c)}</pre></details>`).join('')}`
 }
@@ -1343,7 +1358,7 @@ function changeTab(i){
  <h3>01 &nbsp; Adminterem</h3><p>Vegyél ki kábelt a Kábeldobozból, és kösd be fizikailag a PC-ket, az SRV-01-et, a laptopok COM portjait és a Rack 01/02 eszközeit. Minden laptop a saját soros konzolját vezérli.</p>
  <div class="row">${next(1,'VLSM')} <button data-do="close" class="action ghost">Vissza a terembe</button></div>
  <h3>02 &nbsp; Hálózati terv</h3><p>A VLSM-tervezőben oszd ki a hálózatokat. Az átjáró mindenhol az első használható cím. SW1 és SW2 a felügyeleti hálózat második és harmadik címét kapja. A szerver címe ${b.host}. A PC 01–04 az irodai VLAN-ba kerül, a szerver a ${b.vid}-esbe.</p>
- <h3>03 &nbsp; Internet</h3><p>R1 Gi0/1 &nbsp; <code>198.51.100.2/30</code> · átjáró <code>198.51.100.1</code>. Állíts be alapértelmezett útvonalat, NAT overloadot és igény szerint DHCP-t. A hálózat és az internet helyi szimuláció. A webteszt után nézd meg az R1-en a címfordításokat a <code>show ip nat translations</code> paranccsal.</p>
+ <h3>03 &nbsp; Internet</h3><p>A DHCP-gyakorlathoz kösd az ISP-t egy szabad routerportra, és használd az <code>ip address dhcp</code>, a <code>no shutdown</code> és az <code>ip route 0.0.0.0 0.0.0.0 198.51.100.1</code> parancsot. A kézi NAT-gyakorlat mintája az R1 Gi0/1 &nbsp; <code>198.51.100.2/30</code> · átjáró <code>198.51.100.1</code>. Állíts be alapértelmezett útvonalat, NAT overloadot és igény szerint DHCP-t. A hálózat és az internet helyi szimuláció. A webteszt után nézd meg az R1-en a címfordításokat a <code>show ip nat translations</code> paranccsal.</p>
  <details><summary>R1 · WAN és címfordítás</summary><pre>${wanGuide(s.index)}</pre></details><details><summary>R1 · DHCP az irodai gépekhez</summary><pre>${dhcpGuide(s.index)}</pre></details>
  <h3>04 &nbsp; Gépterem</h3><p>Sétálj át a gépterembe, kösd be a gépek LAN kábeleit, majd a Windows asztalon a Parancssorból (<code>ipconfig /renew</code>, <code>ping</code>, <code>ssh admin@&lt;IP&gt;</code>) és a Webböngészőből ellenőrizd a hálózatot!</p></div>`
  if(i===1){
@@ -1563,7 +1578,7 @@ function desktop(id,tab='home',message=''){
  }
  if(tab==='browser'){
  let srv=serverConf(s),defaultUrl=s.kind==='srv'?'http://mechwart.hu':'https://'+site
- w.innerHTML='<form id="url"><input aria-label="Webcím" value="'+defaultUrl+'"><button class="action">Megnyitás →</button></form><div class="bookmarks"><span>Könyvjelzők:</span><button type="button" data-go="http://mechwart.hu">mechwart.hu</button>'+(srv.ip?'<button type="button" data-go="http://'+esc(srv.ip)+'">SRV-01 ('+esc(srv.ip)+')</button>':'')+'<button type="button" data-go="https://'+site+'">'+site+'</button><button type="button" data-go="https://v6.netshift.test">v6.netshift.test</button></div><div class="content" id="web"><div class="tag">Szimulált böngésző</div><h1>Hálózati és belső webteszt</h1><p>Nyisd meg a helyi szerver oldalát (<code>http://mechwart.hu</code> vagy az SRV-01 IP-címe), illetve a külső <code>www.netshift.test</code> és <code>v6.netshift.test</code> tesztoldalakat.</p></div>'
+ w.innerHTML='<form id="url"><input aria-label="Webcím" value="'+defaultUrl+'"><button class="action">Megnyitás →</button></form><div class="bookmarks"><span>Könyvjelzők:</span><button type="button" data-go="http://mechwart.hu">mechwart.hu</button>'+(srv.ip?'<button type="button" data-go="http://'+esc(srv.ip)+'">SRV-01 ('+esc(srv.ip)+')</button>':'')+'<button type="button" data-go="https://'+site+'">'+site+'</button><button type="button" data-go="https://facebook.com">facebook.com</button><button type="button" data-go="https://cisco.com">cisco.com</button><button type="button" data-go="https://v6.netshift.test">v6.netshift.test</button></div><div class="content" id="web"><div class="tag">Szimulált böngésző</div><h1>Hálózati és belső webteszt</h1><p>Nyisd meg a helyi szerver oldalát (<code>http://mechwart.hu</code> vagy az SRV-01 IP-címe), illetve a külső <code>www.netshift.test</code> és <code>v6.netshift.test</code> tesztoldalakat.</p></div>'
  w.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{$('url').querySelector('input').value=b.dataset.go;$('url').requestSubmit()})
  $('url').onsubmit=e=>{
  e.preventDefault()
@@ -1581,8 +1596,8 @@ function desktop(id,tab='home',message=''){
   refresh();beep(970);return
  }
  if(res.ok&&res.kind==='external'){
-  $('web').innerHTML='<div class="tag">Külső tesztoldal</div><h1>A weboldal betöltődött</h1><p>'+names[id]+' elérte a szimulált külső webszervert.</p><div class="box"><pre>HTTP/1.1 200 OK\n'+esc(p.ip)+'   →   198.51.100.2   →   '+publicIP+(res.dnsServer?'\nDNS: '+esc(res.dnsServer):'')+'</pre></div><p>'+(res.known?'A névfeloldás és a címfordítás is működik.':'A DNS ellenőrzéséhez nyisd meg a www.netshift.test címet is.')+'</p>'
-  if(res.known){refresh();beep(970)}
+  $('web').innerHTML='<div class="webPage"><div class="webBanner"><strong>'+esc(res.page.title)+'</strong><span>'+res.protocol+' · 200 OK · Szimulált oldal</span></div><div class="webBody"><h1>'+esc(res.host)+'</h1><p>'+esc(res.page.description)+' · A weboldal betöltődött.</p><div class="box"><pre>'+esc(names[id])+'    '+esc(p.ip)+'\nÁtjáró   '+esc(p.gw)+'\nWAN      '+esc(res.router+' '+res.port)+' · 198.51.100.2/30\nISP      198.51.100.1\nCél      '+esc(res.ip)+(res.dnsServer?'\nDNS      '+esc(res.dnsServer):'')+'</pre></div><p>A kapcsolatot a NetShift helyben szimulálja.</p></div></div>'
+  refresh();beep(970)
   return
  }
  $('web').innerHTML='<div class="tag">Hálózati hiba'+(res.code?' · '+res.code:'')+'</div><h1>Ez az oldal nem érhető el</h1><p>'+esc(res.reason||'A webhely nem érhető el. Ellenőrizd a kapcsolatot a Parancssorban (ping / nslookup).')+'</p><br><div class="row"><button data-do="deskTab" data-n="cmd" class="action">Parancssor megnyitása</button></div>'
@@ -1716,7 +1731,7 @@ function phoneWin(id,screen='home',note=''){
     $('iosWeb').innerHTML=`<div class="iosCard"><div style="background:#1b3a6b;color:#fff;padding:12px 14px;border-radius:12px 12px 0 0"><strong style="color:#fff">${esc(res.page.title)}</strong><div style="font-size:11px;opacity:.88;margin-top:2px">HTTP 200 OK · ${esc(res.ip)}</div></div><div style="padding:14px"><h3 style="margin:0 0 8px">${esc(res.page.heading)}</h3><p style="font-size:13px;line-height:1.5;color:#334155">${esc(res.page.body).replaceAll('\n','<br>')}</p></div></div>`
     refresh();beep(970)
    }else if(res.ok&&res.kind==='external'){
-    $('iosWeb').innerHTML=`<div class="iosCard"><div style="padding:14px"><h3 style="color:#15803d">✓ Oldal betöltődött</h3><p style="font-size:13px;color:#334155;margin-top:6px">HTTP/1.1 200 OK · ${esc(res.host)} (${esc(res.ip)})</p><p style="font-size:12px;color:#64748b;margin-top:6px">Kliens: ${names[id]} (${esc(p.ip)}) · Wi-Fi: ${esc(wf.ssid)}</p></div></div>`
+    $('iosWeb').innerHTML=`<div class="iosCard"><div style="padding:14px"><h3 style="color:#15803d">✓ ${esc(res.page.title)} · Szimulált oldal</h3><p style="font-size:13px;color:#334155;margin-top:6px">HTTP/1.1 200 OK · ${esc(res.host)} (${esc(res.ip)})</p><p style="font-size:12px;color:#64748b;margin-top:6px">Kliens: ${names[id]} (${esc(p.ip)}) · Wi-Fi: ${esc(wf.ssid)}</p></div></div>`
     refresh();beep(970)
    }else{
     $('iosWeb').innerHTML=`<div class="iosCard"><div style="padding:14px"><h3 style="color:#b91c1c">A Safari nem tudja megnyitni az oldalt</h3><p style="font-size:13px;color:#475569;margin-top:6px">${esc(res.reason||'Nincs internetkapcsolat.')}</p></div></div>`
@@ -1943,6 +1958,11 @@ try{
 $('loading').hidden=true
 
 const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],(passive,previous)=>{
+ if(previous.drilling!==s.drilling){
+  if(wallJob.active)wallJob.stop()
+  if(mode==='port')close(false)
+  toast(s.drilling?'Tanári beállítás · A fali kábeleket neked kell kiépítened.':'Tanári beállítás · A fali portok használatra készek.')
+ }
  const device=win.querySelector('#bootPhase')?.dataset.boot||({console:terminalFocus,pc:chosen,server:'SRV',wireless:win.dataset.radio,printer:win.dataset.printer,phone:win.dataset.phone})[mode]
  const lost=device&&!supplied(s,device)
  const serialLost=mode==='console'&&consoleDevice(previous,terminalFocus)!==consoleDevice(s,terminalFocus)

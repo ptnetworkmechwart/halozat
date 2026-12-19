@@ -1,5 +1,5 @@
 // The buried run is independent of the two patch cords.
-export const betaWall=s=>s.variant==='lab'&&s.kind==='sandbox'
+export const betaWall=s=>s.kind==='sandbox'&&(s.drilling??(s.variant==='lab'))
 export const standard='01234567'
 export const newRun=()=>({layout:4,step:0,ends:['',''],progress:0})
 export const finishedRun=()=>({...newRun(),step:12,ends:[standard,standard],tested:true})
@@ -40,6 +40,7 @@ export function installed(s,key){
  return run?.step===12&&run.tested===true&&run.ends?.[0]===standard&&run.ends?.[1]===standard
 }
 export function runStatus(s,key){
+ if(!betaWall(s))return 'Kiépítve'
  const run=s.wallRuns?.[key]
  if(!run)return 'Nincs kiépítve'
  if(run.fault)return 'Érhiba'

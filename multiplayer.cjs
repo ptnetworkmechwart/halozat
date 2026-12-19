@@ -14,6 +14,7 @@ try{
  await t.goto(base+'/tanar')
  await t.fill('#secret',teacher);await t.click('#tLoginBtn')
  await t.waitForSelector('#newCode')
+ await t.selectOption('#newDrilling','ready')
  await t.fill('#newCode','LAB-17')
  await t.fill('#newLabel','11.B · 1. pár')
  await t.click('.createBox button:not(.ghost)')
@@ -42,6 +43,20 @@ try{
  }
  let a=await open('Imre'),b=await open('Dóra')
 
+ const wallSetting=(p,required)=>p.waitForFunction(flag=>JSON.parse(sessionStorage.getItem('netshift.room')).state.drilling===flag,required,{timeout:6000})
+ for(const p of [a,b])await wallSetting(p,false)
+ await a.keyboard.press('b')
+ assert(await a.locator('#wallJob').isHidden())
+ t.on('dialog',async dialog=>dialog.accept())
+ const walls=()=>t.locator('[data-wall-mode="LAB-17"]').click()
+ await walls()
+ for(const p of [a,b])await wallSetting(p,true)
+ await a.keyboard.press('b')
+ await a.waitForSelector('#wallJob:visible',{timeout:4400})
+ await walls()
+ for(const p of [a,b])await wallSetting(p,false)
+ await a.waitForSelector('#wallJob',{state:'hidden',timeout:4400})
+ console.log('PASS live teacher wall toggle and cancelling an active 3D installation')
  // 4. A 3rd student MUST be blocked (max 2 players!)
  let third=await browser.newPage({viewport:{width:1280,height:860}})
  await third.goto(base+'/')
@@ -90,6 +105,7 @@ try{
  progressFile.state.pc.discover={step:0,attempt:1,next:Date.now()+650}
  progressFile.state.pc.dhcp=true
  progressFile.state.power={off:{SW1:true}}
+ progressFile.state.drilling=true
  let t0=Date.now()
  await load(progressFile)
  await b.waitForFunction(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.pc.ip==='10.1.1.20',null,{timeout:4000})
@@ -97,6 +113,7 @@ try{
  assert(syncMs<1500,'Sync was too slow: '+syncMs+'ms')
  assert(await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state.power.sockets.SW1))
 
+ await wallSetting(b,false)
  // The server advances links and DHCP even when a student is paused.
  for(const p of [a,b])await p.waitForFunction(()=>{
   const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
@@ -107,14 +124,13 @@ try{
  console.log('PASS synchronized port deadlines and DHCP retries in both sessions')
  // The cables stay attached when one partner cuts power to a switch.
  const cut=await a.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')).state)
- cut.power.strips={EXT1:{x:1,y:0,z:3,ry:0,room:0,on:false}}
- cut.power.sockets.SW1='EXT1.1'
- cut.power.sockets.EXT1='SW1'
+ const source=cut.power.sockets.SW1.split('.')[0]
+ cut.power.strips[source].on=false
  await a.keyboard.press('Escape')
  await load({...progressFile,state:cut})
  await b.waitForFunction(()=>{
   const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
-  return s.power.sockets.SW1==='EXT1.1'&&s.power.sockets.EXT1==='SW1'&&!s.power.strips.EXT1.on&&!s.live.feed.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
+  return s.power.sockets.SW1&&s.power.sockets.EXT1==='AC01'&&!s.power.strips.EXT1.on&&!s.live.feed.SW1&&!s.live.ports['SW1:Fa0/1']&&s.power.sockets.PC&&s.cables.some(w=>w.a==='SW1:Fa0/1')
  },null,{timeout:4200})
  console.log('PASS synchronized power strip outage, persistent physical cable')
  // 8. Teacher sees live log & both players
@@ -165,6 +181,26 @@ try{
  assert.equal(progress.state.kind,'sandbox')
  assert.equal(progress.state.variant,'school')
  await context.close()
+ await t.selectOption('#newVariant','school')
+ await t.selectOption('#newDrilling','manual')
+ await t.click('#batchLobbyBtn')
+ await t.waitForSelector('article[data-code="ISK-05"]')
+ const batch=(await (await fetch(base+'/lobbies')).json()).filter(r=>r.variant==='school')
+ assert.equal(batch.length,5)
+ assert(batch.every(q=>q.drilling))
+ const post=async(path,data)=>{const r=await fetch(base+'/teacher/lobby/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:teacher,...data})});assert(r.ok);return r.json()}
+ await post('reset',{code:'ISK-01'})
+ const reset=await post('export',{code:'ISK-01'})
+ assert(reset.state.drilling&&reset.state.wallRuns)
+ const second=await import('./coop.mjs')
+ const restarted=second.makeServer(dir)
+ await new Promise(resolve=>restarted.server.listen(0,'127.0.0.1',resolve))
+ try{
+  const list=await (await fetch('http://127.0.0.1:'+restarted.server.address().port+'/lobbies')).json()
+  assert(list.find(q=>q.code==='ISK-01').drilling)
+  assert.equal(list.find(q=>q.code==='LAB-17').drilling,false)
+ }finally{restarted.server.close()}
+ console.log('PASS batch drilling choice, reset, export and server restart')
  assert.equal(issues.length,0)
  console.log('PASS teacher lobbies, max-2 cap, WebSocket instant sync ('+syncMs+'ms), file progress export and clean exit')
 }finally{await browser.close();server.close();require('node:fs').rmSync(dir,{recursive:true})}

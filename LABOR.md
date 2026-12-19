@@ -11,7 +11,7 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 | WASD, egér | Mozgás és körülnézés |
 | E | Kijelölt eszköz használata, kábelvég csatlakoztatása vagy eszköz lerakása |
 | M | Topológia és kábelvizsgáló |
-| B | A Kis laborban egy szabad fali aljzat elhelyezése vagy áthelyezése fúrás előtt |
+| B | Kézi szerelésnél egy szabad hálózati aljzat elhelyezése vagy áthelyezése fúrás előtt |
 | F | Munkalap |
 | T | Kézben tartott telefon |
 | G | A célzott eszköz vagy elosztó szabad tápkábelének felvétele |
@@ -22,6 +22,8 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 
 ### Tápellátás és áramkimaradás
 
+A falon **230 V** felirat jelöli a konnektorokat. A 101-es és 102-es gépteremben két-két aljzat jut négy-négy PC-re. A négy gép egyidejű használatához tegyél le elosztót. Az F és E betűvel jelölt hálózati portokba UTP-kábel kerül.
+
 Új pályán a PC-k, laptopok, szerverek, nyomtatók, routerek, switchek, AP-k és a vezeték nélküli router kihúzott dugóval indulnak. A hálózati kábelt áram nélkül is csatlakoztathatod. A kapcsolat csak az eszközök indítása után épül fel.
 
 1. Nézz az eszközre és nyomj **G**-t, vagy nézz a szabad dugóra és nyomj **E**-t. A kikapcsolt, kihúzott gépnél az **E** is felveszi a vezetéket. A rackben a bal oldali **230 V** panelen válaszd ki az eszközt. A telefonhoz az eszközszekrényben válaszd a **Töltőkábel felvétele** gombot.
@@ -31,16 +33,16 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 **Négyes elosztó**
 
 - A kábeldobozban válaszd a négyes elosztót. Nézz egy üres padlórészre, az **R** gombbal forgasd, majd az **E** gombbal tedd le.
-- Nézz az elosztóra, nyomj **G**-t, és a narancssárga, 7 méteres tápkábelt vidd egy fix konnektorhoz. Az **E** bedugja. A játékban az elosztók egymásba nem csatlakoztathatók.
+- Nézz az elosztóra, nyomj **G**-t, és a narancssárga, 7 méteres tápkábelt vidd egy fali konnektorhoz. Az **E** bedugja. A játékban az elosztók egymásba nem csatlakoztathatók.
 - A gépek vezetékeit egyesével vidd el a négy aljzathoz. A kapcsoló az **R** gombbal működik. Próbáld ki, melyik eszköz áll le, ha kihúzod az elosztót. Az összes vezeték kihúzása után az **X** elrakja az elosztót.
 
 **Telefon.** A játékban a teljes töltés 10 másodpercig tart, az akkumulátor 30 percig működik. Kézbevételkor a töltő lecsatlakozik. A telefon a **T** gombbal nyitható meg. A **Q** visszateszi a szekrénybe.
 
-**Áramkörök.** A földszint és az emelet külön áramkör. A kéttelephelyes pályán Burgundiának is van saját áramköre. A játék áramkörönként a Kis laborban 2300 W, a többi pályán 3600 W felett oldja le a biztosítékot. Az **M → Hálózati napló** mutatja a csatlakoztatott eszközök összesített névleges terhelését. Húzz ki annyi fogyasztót, hogy a terhelés a határ alá kerüljön. A helyi rack elosztóján kattints a **Visszakapcsolás** gombra, vagy üres kézzel nézz egy szabad fix aljzatra, és nyomj **E**-t. A bedugva maradt eszközök újraindulnak.
+**Áramkörök.** A földszint és az emelet külön áramkör. A kéttelephelyes pályán Burgundiának is van saját áramköre. A játék áramkörönként a Kis laborban 2300 W, a többi pályán 3600 W felett oldja le a biztosítékot. Az **M → Hálózati napló** mutatja a csatlakoztatott eszközök összesített névleges terhelését. Húzz ki annyi fogyasztót, hogy a terhelés a határ alá kerüljön. A helyi rack elosztóján kattints a **Visszakapcsolás** gombra, vagy üres kézzel nézz egy szabad fali konnektorra, és nyomj **E**-t. A bedugva maradt eszközök újraindulnak.
 
 **Páros feladat.** Mentsétek a switch konfigurációját a `write memory` paranccsal, majd változtassátok meg a nevét mentés nélkül. Az egyik játékos egy PC-n indítson folyamatos pinget egy másik elérhető gépre. A társa húzza ki a közös switch tápkábelét, majd dugja vissza. A hálózati kábelek a helyükön maradnak. Mérjétek meg, mikor tér vissza az első válasz. Miért hosszabb a kiesés a switch 40 másodperces indításánál? Ellenőrizzétek, melyik név maradt meg.
 
-A játékállás megőrzi az elosztók helyét, a kapcsolók állását, a csatlakozásokat, az indítási időket és a leoldott biztosítékokat. A korábbi verzióból betöltött, már működő vagy bekábelezett labor meglévő eszközeit a játék csatlakoztatva veszi át. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
+A játékállás megőrzi az elosztók helyét, a kapcsolók állását, a csatlakozásokat, az indítási időket és a leoldott biztosítékokat. A régi mentés asztali konnektorait a játék fali konnektorokra és elosztókra cseréli. Egyedi elrendezésnél ellenőrizd a vezetékeket, mert ha elfogynak az aljzatok, a fennmaradó gépeket kézzel kell újrakötni. A kábelezés passzív elemeihez külön tápellátás nem szükséges.
 
 ### Mentés és visszatérés a főmenübe
 
@@ -71,9 +73,9 @@ A WR1 alapvető hatótávolsága a játékban 10 méter. A falak és a födémek
 
 Az **M** megnyitja a külön nagy felbontásban kirajzolt topológiát. Kis grafikán is használhatod a **Nagyítás +** gombot, majd görgethetsz a részletekhez.
 
-### 3D fali szerelés a Kis laborban (béta)
+### 3D fali szerelés (béta)
 
-A Kis laborban a terem aljzatától az adminpanelig te építed ki a teljes vezetéket. A kék vonal a kistérképen a tervezett útvonalat mutatja, a sárga pont az aktuális munkapontot. A vezeték csak a szerelés és az ellenőrzés végén használható.
+Kézi szerelés esetén a terem aljzatától az adminpanelig te építed ki a teljes vezetéket. A kék vonal a kistérképen a tervezett útvonalat mutatja, a sárga pont az aktuális munkapontot. A vezeték csak a szerelés és az ellenőrzés végén használható.
 
 1. **Válassz helyet.** Menj egy szabad, tömör falhoz és nyomj **B**-t. A görgővel válthatsz az adott szint szabad aljzatai között. A földszinten az F1–F8, az emeleten az E1–E8 aljzatok közül választhatsz. A párosított adminport száma a képernyőn látszik. Az egérrel állítsd be a helyet és a magasságot. A zöld előnézetet **E**-vel vagy bal kattintással rögzítsd. Az aljzat a fúrás megkezdéséig áthelyezhető. Ha megfelel az eredeti hely, nézz az aljzatra, és nyomj **E**-t.
 2. **Fúrj és véss.** A célkereszttel kövesd a gyűrűt. Amikor zöldre vált, tartsd nyomva a bal egérgombot vagy az **E**-t. Lépésváltáskor engedd fel és nyomd le újra a gombot. A fal mentén a **WASD** gombokkal haladj. Ha a gyűrű lemaradt, térj vissza hozzá. A játék méterben mutatja a haladást.
@@ -87,7 +89,7 @@ A **Q** félreteszi a munkát. A folytatáshoz nézz a terem aljzatára vagy az 
 
 ### G1 és G2 a két szint között
 
-A **Kis laborban** a lépcsőházon át két független gerincet építhetsz. Mindkét szinten az aranyszínű kereten találod a két rögzített helyet. A **G1** balra, a **G2** jobbra van. Bármelyik szintről indulhatsz.
+Kézi szereléskor a lépcsőházon át két független gerincet építhetsz. Mindkét szinten az aranyszínű kereten találod a két rögzített helyet. A **G1** balra, a **G2** jobbra van. Bármelyik szintről indulhatsz.
 
 1. Üres kézzel célozz az egyik sárga jelölésre, majd nyomj **E**-t. Tartsd nyomva a bal egérgombot vagy az **E**-t az első dobozhely kivéséséhez.
 2. Vésd végig a hornyot a jelölés mentén a másik szintig. Ott külön vésd ki az azonos számú port helyét is.
@@ -95,7 +97,7 @@ A **Kis laborban** a lépcsőházon át két független gerincet építhetsz. Mi
 4. A kezdőponton, majd a másik szinten kösd be a nyolc eret T568B szerint. Mérj, javítsd az esetleges hibát, és szereld fel a fedlapot.
 5. Mindkét szinten csatlakoztasd a helyi switchet a kész gerinc azonos számú portjához. A keret közepére célozva az **E** megmutatja a nyomvonal hosszát és a két vég állapotát. Az **M** térképén külön ellenőrizheted a két ágat.
 
-A **Q** félreteszi a munkát. A folytatáshoz célozz ugyanarra a portszámra bármelyik szinten. A régebbi mentésekben már kábelezett ágak működnek tovább. A Kis iskola és a Burgundia kész gerincet használ.
+A **Q** félreteszi a munkát. A folytatáshoz célozz ugyanarra a portszámra bármelyik szinten. A régebbi mentésekben már kábelezett ágak működnek tovább. Egyjátékos módban a Kis laborban kézi szereléssel, a másik két pályán kész gerinccel indulsz.
 
 ### Nyomtatott lapok
 
@@ -191,15 +193,54 @@ Az R2-n a saját IP-cím legyen 10.1.1.2 és a prioritás 90. A közös virtuál
 
 Az **ip helper-address 10.2.1.2** az alinterfészen is működik, ha ez az SRV-01 címe, a szerver mindkét irányban elérhető és van DHCP-készlete a 10.1.1.0/24 hálózathoz. A készlet átjárójának a virtuális címet add meg. Valódi tartalék útvonalhoz mindkét routeren állítsd be a szerver elérését és a relét, majd tesztelj a PC-n az **ipconfig /renew** paranccsal.
 
+## IPv4-internet az ISP-től
+
+Kösd össze a Rack 01 **ISP (WAN)** aljzatát egyenes UTP-vel bármelyik router szabad GigabitEthernet portjával. A példában a külső port Gi0/1, a belső Gi0/0. A felhasznált routeren ellenőrizd a portok számozását.
+
+```text
+enable
+configure terminal
+interface gi0/0
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+exit
+interface gi0/1
+ ip address dhcp
+ no shutdown
+exit
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+end
+show dhcp lease
+show ip interface brief
+show ip route
+```
+
+A link felépülése után várj néhány másodpercet. A külső port a **198.51.100.2/30** címet kapja. Az átjáró **198.51.100.1**. Az alapértelmezett útvonalat `ip route 0.0.0.0 0.0.0.0 dhcp` alakban is felveheted. Az ISP-kábel kihúzásakor a dinamikus cím eltűnik, újracsatlakozáskor a router újra kéri. A `write memory` a DHCP-beállítást menti.
+
+A belső hálózatra csatlakozó PC-nek állíts be `192.168.10.2` címet, `255.255.255.0` maszkot, `192.168.10.1` átjárót és `1.1.1.1` vagy `8.8.8.8` DNS-t. A PC-n próbáld ki az `nslookup cisco.com`, a `ping facebook.com` és a `curl https://cisco.com` parancsot. A böngészőben nyisd meg a két könyvjelzőt.
+
+A NetShift helyi tesztoldalakat jelenít meg. A `facebook.com`, `cisco.com`, `google.com`, `wikipedia.org`, `youtube.com`, `microsoft.com`, `github.com` és `netshift.test` címek `www.` előtaggal is működnek. A játékban a DHCP-s ISP automatikusan kezeli a címfordítást, amíg nem állítasz be kézi NAT-ot. Kézi NAT esetén az inside és az outside portot, az ACL-t és az overload interfészt is be kell állítanod.
+
+**Hibakeresés.** Töröld az alapértelmezett útvonalat. Ellenőrizd külön az ISP átjáróját és a külső IP-címet. Ezután állítsd vissza az útvonalat, töröld a PC DNS-címét és ürítsd a gyorsítótárat az `ipconfig /flushdns` paranccsal. Melyik esetben működik még az IP-címes elérés?
+
 ## Közös labor és tanári nézet
 
-A közös laborhoz a forráscsomag és Node.js is kell. A kibontott **NetShift-forras** könyvtárban futtasd az `npm ci`, majd az `npm run build` parancsot.
+A közös laborhoz a forráscsomag és Node.js is kell. A kibontott **NetShift** könyvtárban futtasd az `npm ci`, majd az `npm run build` parancsot.
 
 - Egy gépen az `npm run coop` indítja a szervert. Nyisd meg a [belépőoldalt](http://127.0.0.1:8787/). Két játékoshoz használj két külön böngészőablakot, eltérő névvel és azonos szobakóddal. A szobát a tanári oldalon kell létrehozni.
 - Két géphez az `npm run coop -- --lan` paranccsal indítsd a szervert. A második gépen a terminálban kiírt helyi hálózati címet nyisd meg. Az indítóablak maradjon nyitva. Leállításhoz nyomj Ctrl+C-t.
 - A [tanári oldalon](http://127.0.0.1:8787/tanar) az indításkor megjelenő külön kulcs szükséges. A megfigyelő nem foglal játékoshelyet. Látszik a név, az aktuális nézet, a bekötések és a konzolparancsok. A legutóbbi 100 esemény szobánként a szerver memóriájában marad az újraindításig. Valódi jelszót ne írj be.
 - A labor a szerver .netshift-rooms mappájába ment, az offline játéktól függetlenül. Ugyanazzal a kóddal folytatható. A két játékos különböző mezőkön végzett módosításai összeolvadnak. Ütközéskor a szerver korábban elfogadott állapota marad meg, és a játék figyelmeztet.
 - Kilépéshez használd a **Esc → Kilépés a főmenübe → Mentés és kilépés** gombot. Bezárt ablak után a hely 45 másodperc múlva szabadul fel. Az oldal helyi HTTP-t és szobakódot használ. Csak megbízható helyi hálózaton használd, nyilvános internetre ne tedd ki.
+
+### Tanári beállítás a fali hálózathoz
+
+A **/tanar → Új lobbi létrehozása → Fali hálózat** listában válassz a két lehetőség közül. Az öt gyors lobbi is ezt a beállítást kapja.
+
+- **Fúrás és kábelezés a diákoknak** esetén az F1–F8, E1–E8 és G1–G2 vezetékeket a diákok építik ki és tesztelik a 3D térben.
+- **Előre kiépített fali portok** esetén az aljzatpárok azonnal használhatók. A diákoknak az eszközök tápkábeleit és az UTP-kábeleket továbbra is be kell dugniuk.
+
+A lobbik kártyáján menet közben is átválthatsz. A két diák ugyanazt a beállítást kapja, a félkész munkák megmaradnak. Kézi szerelésre visszaváltva csak a már elkészített szakaszok továbbítanak adatot. A választást mentés betöltése, pálya-visszaállítás és a szerver újraindítása után is a lobbi határozza meg.
 
 A mozgás és a nézés iránya külön adatfolyamon frissül. A másik játékos mozgását rövid puffer simítja. Frissítéskor mindkét játékos lépjen ki, a gép gazdája indítsa újra a szervert, majd mindketten lépjetek be újra az eredeti szobakóddal.
 

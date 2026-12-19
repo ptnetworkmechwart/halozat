@@ -111,7 +111,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  const compressed=html&&gzipSync(html)
 
  function saveLobbiesMeta(){
-  let list=[...rooms.values()].map(r=>({code:r.code,label:r.label,variant:r.variant||'lab',locked:!!r.locked,createdAt:r.createdAt}))
+  let list=[...rooms.values()].map(r=>({code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,createdAt:r.createdAt}))
   try{writeFileSync(lobbyFile+'.tmp',JSON.stringify(list),{mode:0o600});renameSync(lobbyFile+'.tmp',lobbyFile)}catch{}
  }
  function loadRoom(meta){
@@ -119,12 +119,15 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let file=join(folder,code+'.json')
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
+  const drilling=typeof meta.drilling==='boolean'?meta.drilling:variant==='lab'
+  state.drilling=drilling
+  if(!drilling){state.wallRuns??={};state.riserVersion=1}
   cabinetState(state);rackSlots(state)
   initPower(state,!!(state.live||state.cables.length))
   initRuns(state)
   releaseSheets(state)
   enableLive(state)
-  let r={code,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
+  let r={code,drilling,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
  }
@@ -146,13 +149,13 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    .finally(()=>{room.writing=false;if(room.dirtyDisk)flushRoomDisk(room)})
  }
 
- function createLobby(rawCode,rawLabel='',rawVariant='lab'){
+ function createLobby(rawCode,rawLabel='',rawVariant='lab',drilling){
   let code=cleanCode(rawCode),variant=['school','site2'].includes(rawVariant)?rawVariant:'lab'
   need(validCode(code),'3–24 karakteres szobakód szükséges (A–Z, 0–9, -).')
   need(!rooms.has(code),'Ez a lobbi már létezik: '+code,409)
   let file=join(folder,code+'.json')
   try{if(existsSync(file))rmSync(file)}catch{}
-  let r=loadRoom({code,label:String(rawLabel||'').trim().slice(0,60),variant,locked:false,createdAt:Date.now()})
+  let r=loadRoom({code,drilling,label:String(rawLabel||'').trim().slice(0,60),variant,locked:false,createdAt:Date.now()})
   r.dirtyDisk=true;flushRoomDisk(r)
   saveLobbiesMeta()
   return r
@@ -160,10 +163,14 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
 
  function commit(room,state,tick=false){
   need(state.variant===room.variant)
-  initRuns(state)
   if(!tick){
    // combine() may share branches with the revision history.
    state=structuredClone(state)
+   // The lobby owns this switch, including on imports and stale client merges.
+   state.drilling=room.drilling
+   state.wallRuns??={}
+   state.riserVersion=1
+   initRuns(state)
    cabinetState(state);rackSlots(state);initPower(state)
    need(validPower(state),`Foglalt vagy hibás konnektor.`)
    enableLive(state);advance(state)
@@ -304,10 +311,10 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  sweepTimer.unref?.()
 
  const publicLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
+  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
  }))
  const teacherLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',locked:!!r.locked,maxPlayers:MAX_PLAYERS,
+  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,maxPlayers:MAX_PLAYERS,
   players:inRoom(r).map(info),events:r.events,devices:Object.keys(r.state.devices),cables:r.state.cables.length,rev:r.rev
  }))
 
@@ -346,12 +353,25 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
       for(let item of data.codes.slice(0,30)){
        let code=cleanCode(typeof item==='string'?item:item.code)
        let v=typeof item==='object'&&item.variant?item.variant:(data.variant||'lab')
-       if(validCode(code)&&!rooms.has(code))createLobby(code,typeof item==='object'?item.label:'',v)
+       if(validCode(code)&&!rooms.has(code))createLobby(code,typeof item==='object'?item.label:'',v,data.drilling)
       }
       return send({ok:true,lobbies:teacherLobbies()})
      }
-     let r=createLobby(data.code,data.label,data.variant)
+     let r=createLobby(data.code,data.label,data.variant,data.drilling)
      return send({ok:true,code:r.code,lobbies:teacherLobbies()})
+    }
+    if(url==='/teacher/lobby/walls'){
+     const r=rooms.get(cleanCode(data.code));need(r,'A lobbi nem található.',404)
+     need(typeof data.drilling==='boolean')
+     if(r.drilling!==data.drilling){
+      const previous=r.drilling
+      r.drilling=data.drilling
+      try{commit(r,r.state)}catch(error){r.drilling=previous;throw error}
+      saveLobbiesMeta()
+      log(r,'Tanár',r.drilling?'Fali kábelezés a diákok feladata':'Előre kiépített fali hálózat')
+      pushStateToOthers(r,null)
+     }
+     return send({ok:true,lobbies:teacherLobbies()})
     }
     if(url==='/teacher/lobby/toggle'){
      let r=rooms.get(cleanCode(data.code));need(r,'A lobbi nem található.',404)

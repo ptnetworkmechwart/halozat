@@ -1,8 +1,9 @@
+import {updateISP} from './provider.js'
 import {labNow} from './labClock.js'
 // Coarse, serializable deadlines. Nothing here runs on the render loop.
 // The lab opens with its existing links settled. A changed link starts afresh.
 import {isStrip,connectedSupply,circuit,plugged,supplied,loads,circuitName,phones,allEndpoints,isPhone,battery,dev,portname,client,allClients,accessPoints,present} from './physical.js'
-import {resolveEffCables,network,makeDevice,dhcpDetail,wifiNetworks,wirelessConf,recoverStartup} from './sim.js'
+import {effectivePeer,resolveEffCables,network,makeDevice,dhcpDetail,wifiNetworks,wirelessConf,recoverStartup} from './sim.js'
 import {frame} from './traffic.js'
 import {advanceRouting} from './routing.js'
 import {clearLease,advanceLeases} from './leases.js'
@@ -18,12 +19,13 @@ export function bootText(s,id,now=labNow()){
 export function saveStartup(d,running){
  const {startup,saved,...config}=d
  d.startup=structuredClone(config)
+ for(const p of Object.values(d.startup.ports))if(p.ispDhcp)p.ip=p.mask=''
  d.saved=running(d)
 }
 function resetVolatile(s,id,restoreConfig){
  const l=s.live,d=s.devices[id]
  if(d&&restoreConfig)s.devices[id]=d.startup?{...structuredClone(d.startup),saved:d.saved,startup:d.startup}:makeDevice(id)
- if(id==='R1')s.translations=[]
+ if(id.startsWith('R'))s.translations=(s.translations||[]).filter(q=>(q.router||'R1')!==id)
  for(const table of [l.arp,l.mac,l.dns])delete table[id]
  for(const table of [l.stats,l.err])for(const k in table)if(dev(k)===id)delete table[k]
 }
@@ -229,6 +231,7 @@ export function advance(s,now=labNow(),settled=false){
  for(const k in l.err)if(!s.devices[dev(k)]?.ports[portname(k)]?.up)delete l.err[k]
  const before=l.ports
  updateLinks(s,now,settled)
+ updateISP(s,now,effectivePeer(s,'ISP:LAN'),(id,msg)=>record(s,id,msg,now))
  roaming(s,now)
  let net=network(s)
  let changed=false
@@ -274,6 +277,7 @@ export function due(s,now=labNow()){
  const l=s.live
  if(!l)return true
  if(s.power?.sockets&&phones.some(id=>!!l.feed?.[id]!==((present(s,id)||plugged(s,id))&&battery(s,id,now)>0)))return true
+ if(l.isp?.next<=now)return true
  return Object.values(l.boot).some(t=>t<=now)||Object.values(l.ports).some(p=>p.next&&p.next<=now)||
   Object.values(l.neighbors).some(p=>p.next<=now)||Object.values(l.gateways).some(p=>p.until&&p.until<=now)||
   [s.pc,...Object.values(s.clients)].some(p=>p&&(p.wifi?.ready<=now||p.discover?.next<=now||p.retry<=now||p.expires<=now||p.renew<=now))

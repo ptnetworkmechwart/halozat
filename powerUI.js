@@ -20,8 +20,8 @@ export function changePlug(s,id,reset,notify,target){
  if(on)delete p.sockets[id]
  else{
   if(!target||occupant(s,target))return 'Válassz szabad konnektort!'
-  if(isStrip(id)&&stripOf(target))return 'Az elosztó dugóját közvetlenül egy fix konnektorba tedd!'
-  p.sockets[id]=target===id?true:target
+  if(isStrip(id)&&stripOf(target))return 'Az elosztó dugóját közvetlenül egy fali konnektorba tedd!'
+  p.sockets[id]=target
   if(!validPower(s)){delete p.sockets[id];return 'Az aljzat nem használható.'}
  }
  const line=on?c:circuit(s,id),{load,cap}=loads(s)

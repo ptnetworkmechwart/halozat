@@ -1,3 +1,4 @@
+import {wallPower,supplyArea,sameArea} from './mains.js'
 import assert from 'node:assert/strict'
 import {createSlot} from './scenarios.js'
 import {rackSlots,cabinetState,addRackDevice,removeRackDevice,cli,session,wifiNetworks,pcCmd,serverCmd} from './sim.js'
@@ -13,7 +14,24 @@ function lab(slot='empty',connected=false){
 }
 const step=(s,t)=>advance(s,start+t)
 function toggle(s,id,t,reset=false){
- changePlug(s,id,reset,()=>{},id)
+ let key
+ if(!reset&&!plugged(s,id)){
+  const area=supplyArea(s,id)
+  const wall=wallPower(s).find(q=>sameArea(s,area,q)&&!occupant(s,q.id))
+  const strips=s.power.strips??={}
+  for(const [name,q] of Object.entries(strips)){
+   if(!sameArea(s,area,q)||!plugged(s,name))continue
+   const slot=[1,2,3,4].find(i=>!occupant(s,name+'.'+i))
+   if(slot){key=name+'.'+slot;break}
+  }
+  if(!key){
+   const name='EXT'+(Object.keys(strips).length+1)
+   strips[name]={x:wall.sx,y:wall.floor,z:wall.sz,ry:0,room:wall.room,on:true}
+   assert(!changePlug(s,name,false,()=>{},wall.id))
+   key=name+'.1'
+  }
+ }
+ assert(!changePlug(s,id,reset,()=>{},key))
  step(s,t)
 }
 for(const map of ['empty','school','site2']){
@@ -105,7 +123,7 @@ console.log('PASS phone charging dock and timed battery discharge')
 
 {
  const s=lab(),p=s.power
- p.strips={EXT1:{x:1,y:0,z:3,ry:0,room:0,on:true},EXT2:{x:-2,y:0,z:3,ry:0,room:0,on:true}}
+ p.strips={EXT1:{x:1,y:0,z:-2,ry:0,room:1,on:true},EXT2:{x:-2,y:0,z:-2,ry:0,room:1,on:true}}
  const connect=(id,key)=>changePlug(s,id,false,()=>{},key)
  assert(connect('PC'))
  assert(!plugged(s,'PC'))
@@ -116,11 +134,13 @@ console.log('PASS phone charging dock and timed battery discharge')
  assert(!connect('PC2','EXT1.1'))
  assert.equal(occupant(s,'EXT1.2'),'PC')
  assert.equal(loads(s).load[1],0)
- assert(!connect('EXT1','PC'))
+ assert(connect('EXT1','PC'))
+ assert(connect('EXT1','AC21'))
+ assert(!connect('EXT1','AC11'))
  step(s,5)
  assert(s.live.boot.PC&&s.live.boot.PC2)
  assert.equal(loads(s).load[1],330)
- assert.equal(destination(s,'EXT1'),'PC')
+ assert.equal(destination(s,'EXT1'),'AC11')
  assert(validPower(s))
  p.strips.EXT1.on=false
  step(s,50)
@@ -138,3 +158,16 @@ console.log('PASS phone charging dock and timed battery discharge')
  assert(!validPower(s))
 }
 console.log('PASS explicit destination, exclusive sockets, strip supply, no chaining and saved wiring validation')
+
+for(const map of ['empty','school','site2']){
+ const s=lab(map,true),points=wallPower(s)
+ assert(validPower(s))
+ assert(appliances(s).every(id=>supplied(s,id)))
+ assert.equal(points.filter(p=>p.room===1).length,2)
+ assert.equal(points.filter(p=>p.room===2).length,2)
+ assert(Object.values(s.power.sockets).every(v=>/^(AC\d\d|EXT\d+\.[1-4])$/.test(v)))
+ const copy=structuredClone(s)
+ initPower(copy)
+ assert.deepEqual(copy.power,s.power)
+}
+console.log('PASS per-room outlet limits and legacy device socket migration on all maps')

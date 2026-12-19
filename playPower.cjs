@@ -7,11 +7,11 @@ const {outputFiles}=await require('esbuild').build({bundle:true,entryPoints:['ap
  b.onLoad({filter:/world\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('return {position,pose,',`
  window.sceneTest={position,restore,stations,available,target,outlets,placementPoint:()=>ghostPos,check(){
   const initial=position(),miss=[]
-  for(const u of outlets.units.filter(u=>u.shown)){
+  for(const u of outlets.targets.values()){
    let found=false
    const y=u.room===3?4.1:0
    for(const d of [1.12,1.33,.91,.72,.51])for(let i=0;i<32&&!found;i++){
-    const yaw=i*Math.PI/16,x=u.pos.x+d*Math.sin(yaw),z=u.pos.z+d*Math.cos(yaw)
+    const yaw=(u.ry||0)+i*Math.PI/16,x=u.pos.x+d*Math.sin(yaw),z=u.pos.z+d*Math.cos(yaw)
     const region=y?3:z>=wallZ?(site2Mode&&x>=18.2?5:schoolMode&&x>=5.95?4:0):x>=5.95?2:1
     if(region!==u.room||Math.abs(Math.atan2(u.pos.y-1.57-y,d))>1.37)continue
     restore({x,z,y,yaw,pitch:0})
@@ -44,7 +44,7 @@ async function aim(id,kind='socket'){
   const obj=kind==='device'?t.stations.find(s=>s.id===id):kind==='socket'?t.outlets.targets.get(id):t.outlets.sources.get(id)
   const pt=kind==='device'?obj:obj.pos,y=obj.room===3?4.1:0
   for(const d of [1.2,1.08,.88,.68,1.31])for(let i=0;i<32;i++){
-   const yaw=i*Math.PI/16,x=pt.x+Math.sin(yaw)*d,z=pt.z+Math.cos(yaw)*d
+   const yaw=(obj.ry||0)+i*Math.PI/16,x=pt.x+Math.sin(yaw)*d,z=pt.z+Math.cos(yaw)*d
    const pitch=Math.atan2(pt.y-1.57-y,d)
    t.restore({x,z,y,yaw,pitch})
    if(Math.hypot(t.position().x-x,t.position().z-z)<.001)return t.position()
@@ -61,35 +61,38 @@ const hand=()=>page.evaluate(()=>sceneTest.outlets.motion.held)
 await page.reload();await click('[data-do=level][data-n=empty]')
 assert.deepEqual((await saveState()).power.sockets,{})
 assert.deepEqual(await page.evaluate(()=>sceneTest.check()),[])
-await look(-2.29,-3.84,-.25,-.48,'PC2')
+await aim('AC11')
 await shot('power-off')
 await key('g')
 assert.equal(await hand(),null)
 assert.equal(await page.evaluate(()=>sceneTest.target()?.power),'socket')
 await key('e')
 assert(!(await saveState()).power.sockets.PC2)
-await look(-.72,-3.55,.41,-.22,'PC2');await key('g')
+assert.deepEqual(await page.evaluate(()=>[...sceneTest.outlets.targets.values()].filter(q=>q.room===1).map(q=>q.id)),['AC11','AC12'])
+await aim('PC2','device');await shot('desk-no-outlet')
+await key('g');await key('e')
 assert.equal(await hand(),'PC2')
 assert(!(await saveState()).power.sockets.PC2)
-await key('e')
-assert(!(await saveState()).power.sockets.PC2)
+await key('q')
+await aim('PRT1','device');await key('g')
+assert.equal(await hand(),'PRT1')
 await page.waitForTimeout(530);await shot('cord-held')
 const len=await page.evaluate(()=>sceneTest.outlets.length)
-await look(-2.29,-3.84,-.25,-.48,'PC2')
+await aim('AC11')
 assert(Math.abs(len-await page.evaluate(()=>sceneTest.outlets.length))>.02)
 await shot('cord-ready');await key('e')
 let s=await saveState()
-assert(s.power.sockets.PC2&&s.live.boot.PC2)
+assert(s.power.sockets.PRT1==='AC11'&&s.live.boot.PRT1)
 await page.waitForTimeout(550);await shot('power-in')
-await key('e');assert.equal(await hand(),'PC2')
-await key('q');assert(!(await saveState()).power.sockets.PC2)
+await key('e');assert.equal(await hand(),'PRT1')
+await key('q');assert(!(await saveState()).power.sockets.PRT1)
 console.log('PASS isolated pickup, moving cable, physical insertion, disconnection and Q')
 await look(1.99,3.12,0,0,'rack')
 await key('e');await click('[data-mains=R1]')
 assert.equal(await hand(),'R1')
 assert(!(await saveState()).power.sockets.R1)
 await page.waitForTimeout(450);await shot('rack-grip')
-await aim('R1');await shot('rack-outlets');await key('e')
+await aim('AC01');await shot('rack-outlets');await key('e')
 assert((await saveState()).live.boot.R1)
 console.log('PASS rack device to 3D outlet')
 await look(-.86,4.23,0,-.55,'box0');await key('e')
@@ -103,8 +106,8 @@ await aim('EXT1','strip');await key('g')
 assert.equal(await hand(),'EXT1')
 await page.waitForTimeout(460);await shot('strip-lead')
 await aim('EXT1.3');await key('e');assert.equal(await hand(),'EXT1')
-await look(-2.29,-3.84,-.25,-.48,'PC2');await key('e')
-assert.equal((await saveState()).power.sockets.EXT1,'PC2')
+await aim('AC11');await shot('strip-wall');await key('e')
+assert.equal((await saveState()).power.sockets.EXT1,'AC11')
 for(const [id,n] of [['PC2',1],['PC',2]]){
  await aim(id,'device');await key('g')
  assert.equal(await hand(),id)
@@ -120,7 +123,7 @@ await key('r');assert((await saveState()).live.boot.PC2)
 await page.reload();await click('[data-do=level][data-n=empty]')
 s=await saveState()
 assert.equal(s.power.sockets.PC,'EXT1.2')
-await look(-2.29,-3.84,-.25,-.48,'PC2');await key('e')
+await aim('AC11');await key('e')
 s=await saveState()
 assert(!s.power.sockets.EXT1&&!s.live.feed.PC2&&!s.live.feed.PC)
 await key('q')
@@ -142,7 +145,7 @@ console.log('PASS strip placement, occupied socket, no chaining, simultaneous ou
 await look(3.43,4.65,-Math.PI/2,-.11,'cabinet')
 await key('e');await click('[data-cab="charge"][data-id="PH1"]')
 assert.equal(await hand(),'PH1')
-await aim('PH1');await key('e')
+await aim('AC04');await key('e')
 await look(3.43,4.65,-Math.PI/2,-.11,'cabinet')
 await key('e')
 await page.waitForFunction(()=>parseInt(document.querySelector('[data-charge="PH1"]').innerText)>1,null,{timeout:3500})
@@ -158,3 +161,26 @@ for(const slot of ['school','site2']){
  assert.deepEqual(await page.evaluate(()=>sceneTest.check()),[])
 }
 console.log('PASS outlet reach on all three maps')
+
+const {createSlot}=await import('./scenarios.js')
+const {initPower}=await import('./physical.js')
+const {rackSlots,cabinetState}=await import('./sim.js')
+await page.addInitScript(()=>{
+ const seed=sessionStorage.getItem('lab-seed')
+ if(seed)localStorage.setItem('netshift.hu.v1',seed)
+})
+for(const slot of ['empty','school','site2']){
+ const lab=createSlot(slot)
+ rackSlots(lab);cabinetState(lab);initPower(lab,true)
+ await page.evaluate(({lab,slot})=>sessionStorage.setItem('lab-seed',JSON.stringify({states:[lab,lab,lab],slot,extra:{[slot]:lab}})),{lab,slot})
+ await page.reload();await click('[data-do=level][data-n='+slot+']')
+ const faults=await page.evaluate(links=>{
+  const {outlets}=sceneTest
+  return Object.entries(links).flatMap(([id,plug])=>{
+   const error=outlets.canReach(id,plug)
+   return error?[[id,plug,error]]:[]
+  })
+ },lab.power.sockets)
+ assert.deepEqual(faults,[],slot+' saved cable reach')
+}
+console.log('PASS migrated fixed outlets and cable lengths on all three maps')

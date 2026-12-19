@@ -2,13 +2,17 @@
 
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát és a kilépést. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
-Új pályán először vedd kézbe az eszköz tápkábelét a **G** gombbal. Vidd a dugót egy szabad 230 V-os aljzathoz, célozz rá, és nyomj **E**-t. A rackben a bal oldali **230 V** panelen választhatsz tápkábelt. A kábeldobozból négyes elosztót is kivehetsz. Ennek a vezetékét is vidd el egy fix aljzathoz. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
+A 101-es és 102-es teremben két-két fali konnektor van. Az összes PC bekötéséhez használj elosztót. Új pályán először vedd kézbe az eszköz tápkábelét a **G** gombbal. Vidd a dugót egy szabad 230 V-os aljzathoz, célozz rá, és nyomj **E**-t. A rackben a bal oldali **230 V** panelen választhatsz tápkábelt. A kábeldobozból négyes elosztót is kivehetsz. Ennek a vezetékét is vidd el egy fix aljzathoz. A [tápellátási gyakorlatban](LABOR.md#tápellátás-és-áramkimaradás) azt is kipróbálhatod, hogyan hat a hálózatra egy áramszünet.
 
 Az **M → Hálózati napló** nézetben portonként követheted a kapcsolat felépülését, az adatforgalmat és a hibákat. A [mérési feladatok](LABOR.md#élő-hálózati-mérések) bemutatják, hogyan derítsd ki, miért késik az első ping, mikor kap címet a PC, és mi történik egy router kiesésekor.
 
-A **Kis laborban** a **B** gombbal helyezhetsz el fali aljzatot. A görgővel válassz szabad portot, nézz a kívánt helyre, majd a zöld jelzésnél nyomj **E**-t. A bal egérgombot nyomva tartva vezesd a szerszámot a falon. A teljes nyomvonalat neked kell kivésned, becsövezned és bekábelezned az adminpanelig. A **Q** félreteszi a munkát. A [részletes útmutató](LABOR.md) a faláttörést, az emeleti útvonalat és a kábeltesztet is bemutatja.
+A tanári oldalon a **Fali hálózat** beállítás minden pályán választható. A lobbikban menet közben is átválthatsz a diákok által kiépítendő és az előre szerelt hálózat között.
 
-A Kis labor **G1** és **G2** gerincportját külön kell kiépíteni a két szint között. Célozz a sárga portjelölésre és nyomj **E**-t. Mindkét dobozhelyet és a teljes nyomvonalat te vésed ki. A [gyakorlati útmutató](LABOR.md#g1-és-g2-a-két-szint-között) leírja a bekötést és a mérést.
+Az **ISP** aljzathoz bármelyik router GigabitEthernet portját csatlakoztathatod. Az `ip address dhcp` és a `no shutdown` után add meg az alapértelmezett útvonalat. A [gyakorlatban](LABOR.md#ipv4-internet-az-isp-től) a PC-ről a szimulált facebook.com és cisco.com oldalt is elérheted.
+
+Kézi szerelésnél a **B** gombbal helyezhetsz el fali aljzatot. A görgővel válassz szabad portot, nézz a kívánt helyre, majd a zöld jelzésnél nyomj **E**-t. A bal egérgombot nyomva tartva vezesd a szerszámot a falon. A teljes nyomvonalat neked kell kivésned, becsövezned és bekábelezned az adminpanelig. A **Q** félreteszi a munkát. A [részletes útmutató](LABOR.md) a faláttörést, az emeleti útvonalat és a kábeltesztet is bemutatja.
+
+Kézi szereléskor a **G1** és **G2** gerincportot külön kell kiépíteni a két szint között. Célozz a sárga portjelölésre és nyomj **E**-t. Mindkét dobozhelyet és a teljes nyomvonalat te vésed ki. A [gyakorlati útmutató](LABOR.md#g1-és-g2-a-két-szint-között) leírja a bekötést és a mérést.
 
 A kibontott forrásmappából futtasd az `npm ci`, majd az `npm test` parancsot. Ezzel elkészül az önálló HTML-fájl, és lefutnak az automatikus tesztek. Csak az összeállításhoz használd az `npm run build` parancsot. A fájl a `dist/NetShift.html` (és helyben a forráskönyvtár melletti `outputs/NetShift.html`) útvonalra kerül. Az `npm start` (vagy `npm run coop`) indítja a szervert:
 
@@ -90,7 +94,7 @@ Az utolsó parancsot a switchek konzolján add ki. A minták elején az enable p
 ## Adminterem
 
 1. A munkalapon nézd meg az adott műszakot és a VLSM-tervet. A rackben kattints a bekötési terv egy sorára. Ez kiemeli a két portot és kiválasztja a kábelt. Kattints a két aljzatra, vagy húzd az elsőtől a másodikhoz a dugót.
-2. A patch panelen a PP 01–04 aljzatok az azonos sorszámú PC fali aljzatához vezetnek. A WALL jelzés azt jelenti, hogy a PC oldala még nincs bekötve. A szolgáltatói végpontot az R1 Gi0/1 portjához kösd.
+2. A patch panelen a PP 01–04 aljzatok az azonos sorszámú PC fali aljzatához vezetnek. A WALL jelzés azt jelenti, hogy a PC oldala még nincs bekötve. A mintafeladatban a szolgáltatói végpont az R1 Gi0/1 portjára kerül.
 3. A türkiz konzolkábel egyik végét a laptopok kihelyezett COM adapteréhez, a másikat a kiválasztott eszköz CON portjához csatlakoztasd. Az LT-01, LT-02 és LT-03 külön munkamenetben működik. Az első pályán két hálózati eszköz van, ezért egy laptop szabadon maradhat. A második és a harmadik pályán egyszerre használhatod mindhármat.
 4. A már bedugott kábelt kattintással áthelyezheted, jobb kattintással eltávolíthatod. A görgő nagyít. Üres területet húzva mozgatod, a jobb gombot lenyomva forgatod a nézetet. Az Auto-MDIX alapesetben aktív a switcheken.
 5. A laptopok konzoljain a Tab segít kiegészíteni a parancsot. A ? és az Enter súgót ad. Több parancssort egyszerre is beilleszthetsz. A konzol az Ethernet-kapcsolattól független.

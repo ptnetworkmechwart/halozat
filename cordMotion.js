@@ -40,7 +40,6 @@ function curve(u,pose,swing=new V(),stretch=1){
 export function reachError(source,target){
  if(!source||!target)return 'Az eszköz vagy a konnektor már nincs itt.'
  if(source.room!==target.room||source.zone!==target.zone)return 'Keress konnektort ugyanebben a helyiségben!'
- if(source.id===target.id)return ''
  const d=source.stem.at(-1).distanceTo(gripEnd(target.seat))
  return d>cordLength(source.id)?'Túl rövid a kábel · '+d.toFixed(1)+' m · Használj közelebbi aljzatot vagy elosztót!':''
 }

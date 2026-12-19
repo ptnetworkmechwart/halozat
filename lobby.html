@@ -45,6 +45,12 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
 .soloMaps{display:flex;flex-wrap:wrap;gap:10px;flex:auto}
 .soloBtn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:8px;background:#d59c37;color:#112540;font-weight:800;white-space:nowrap;transition:background .15s,transform .15s}
 .soloBtn:hover{background:#f4bd55;transform:translateY(-1px)}
+.createBox #newVariant{width:100%;max-width:100%}
+.wallChoice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 16px}
+.wallChoice select{width:auto;max-width:100%;margin:0;background:white;color:#163453}
+.wallChoice span{font-size:13px;color:#425d77;flex:1;min-width:190px}
+.wallState{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 14px;background:#f1f6fc;border-left:3px solid #d59c37;border-radius:4px;margin:12px 0}
+.wallState button{margin:0 0 0 auto;padding:7px 12px;width:auto;font-size:13px}
 </style>
 <header><b>NET<span>SHIFT</span></b><nav class="navLinks"><a href="/#solo">Egyjátékos mód</a><a href="/tanar" id="link">Tanári nézet →</a></nav></header>
 <main>
@@ -105,8 +111,20 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
       <option value="school">Kis iskola (7 helyiség · Titkárság, Tanári, Könyvtár)</option>
       <option value="site2">Két telephely (Mechwart ↔ Burgundia · WAN)</option>
      </select>
+    </div>
+    <div class="row">
      <input id="newCode" placeholder="Szobakód (pl. LAB-01 / ISK-01)" maxlength="24" autocomplete="off">
      <input id="newLabel" placeholder="Megnevezés (pl. 11.B · 1. pár)" maxlength="60" autocomplete="off">
+    </div>
+    <div class="wallChoice">
+     <label for="newDrilling">Fali hálózat</label>
+     <select id="newDrilling">
+      <option value="manual">Fúrás és kábelezés a diákoknak</option>
+      <option value="ready">Előre kiépített fali portok</option>
+     </select>
+     <span id="wallHelp"></span>
+    </div>
+    <div class="row">
      <button id="createLobbyBtn" type="button">+ Lobbi létrehozása</button>
      <button id="batchLobbyBtn" type="button" class="ghost">+5 gyors lobbi</button>
     </div>
@@ -150,7 +168,7 @@ async function refreshPublicLobbies(){
    btn.disabled=disabled
    let left=el(btn,'div')
    el(left,'b',r.code)
-   el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:''))
+   el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:'')+' · '+wallMode(r))
    let badgeCls=r.locked?'locked':full?'full':r.players===1?'one':'open'
    let badgeTxt=r.locked?'🔒 Zárolva':full?`${r.players}/${r.maxPlayers} Megtelt`:r.players===1?`1/${r.maxPlayers} · 1 hely`:`0/${r.maxPlayers} Szabad`
    el(btn,'span',badgeTxt,'pill '+badgeCls)
@@ -166,6 +184,18 @@ async function refreshPublicLobbies(){
 }
 
 // Teacher dashboard (create form stays static so 1.5s live refresh NEVER resets <select> or inputs!)
+const drilling=()=>$('#newDrilling').value==='manual'
+const wallMode=r=>r.drilling?'Fúrás és kábelezés':'Kiépített fali portok'
+function wallHelp(){
+ $('#wallHelp').textContent=drilling()?'A diákok vésik ki és kötik be a fali vezetékeket és a két gerincet.':'Az aljzatok azonnal használhatók. A gépeket és a switcheket a diákok csatlakoztatják.'
+}
+let selectedWalls=false
+$('#newDrilling').onchange=()=>{selectedWalls=true;wallHelp()}
+$('#newVariant').onchange=()=>{
+ if(!selectedWalls)$('#newDrilling').value=$('#newVariant').value==='lab'?'manual':'ready'
+ wallHelp()
+}
+wallHelp()
 let lastTeacherList=[]
 function renderTeacher(list){
  lastTeacherList=list
@@ -193,6 +223,18 @@ function renderTeacher(list){
 
   el(card,'p',`${r.devices.join(' · ')}   /   ${r.cables} kábel   /   ${r.rev}. verzió`)
 
+  const wall=el(card,'div',undefined,'wallState')
+  el(wall,'b',wallMode(r))
+  const change=el(wall,'button',r.drilling?'Kiépített portok használata':'Fúrás előírása')
+  change.dataset.wallMode=r.code
+  change.onclick=async()=>{
+   if(!confirm((r.drilling?'A fali portok azonnal használhatók lesznek.':'Csak a diákok által már kiépített fali szakaszok működnek majd.')+' A korábbi szerelési munka megmarad. Átváltasz a(z) '+r.code+' lobbiban?'))return
+   try{
+    change.disabled=true
+    const res=await request('/teacher/lobby/walls',{secret:teacherSecret,code:r.code,drilling:!r.drilling})
+    renderTeacher(res.lobbies)
+   }catch(e){change.disabled=false;alert(e.message)}
+  }
   let acts=el(card,'div',undefined,'actions')
   let lockBtn=el(acts,'button',r.locked?'🔓 Megnyitás':'🔒 Zárolás','ghost')
   lockBtn.onclick=async()=>{
@@ -239,7 +281,7 @@ const createOneLobby=async()=>{
  }
  $('#createErr').textContent=''
  try{
-  let res=await request('/teacher/lobby/create',{secret:teacherSecret,code,label:$('#newLabel').value.trim(),variant})
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,code,label:$('#newLabel').value.trim(),variant,drilling:drilling()})
   $('#newCode').value='';$('#newLabel').value=''
   renderTeacher(res.lobbies)
  }catch(e){$('#createErr').textContent=e.message}
@@ -256,7 +298,7 @@ $('#batchLobbyBtn').onclick=async()=>{
   n++
  }
  try{
-  let res=await request('/teacher/lobby/create',{secret:teacherSecret,codes,variant})
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,codes,variant,drilling:drilling()})
   renderTeacher(res.lobbies)
  }catch(e){$('#createErr').textContent=e.message}
 }

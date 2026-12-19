@@ -1,3 +1,4 @@
+import {updateISP,publicSite,publicServer,ispIP,ispMask,ispGateway} from './provider.js'
 import {labNow} from './labClock.js'
 import {saveStartup,bootText,advance,restart,portInfo} from './live.js'
 import {ask,clearLease} from './leases.js'
@@ -6,7 +7,7 @@ import {arpTable,macTable,counters,radioQuality,frame} from './traffic.js'
 import {issueSheet} from './paper.js'
 import {vlanSet,trunkList,canonicalShow,showFilter} from './ios.js'
 import {switching,elect,extension,portLines,reports} from './switching.js'
-import {powered,plugged,occupant} from './physical.js'
+import {powered,plugged} from './physical.js'
 import {present,rackNumbers,extraUpstairs,accessPoints} from './physical.js'
 import {same6,parse6,cfg6,run6,iface6,show6,ping6,info6,status6,web6} from './ipv6.js'
 import {clients,allClients,floor2Clients,phones,printers,allEndpoints,wallOutlets,adminForWall,wallForAdmin,isPhone,isPrinter,isSchool,isSite2,client,names,laptops,laptopFor,socket,other} from './physical.js'
@@ -172,7 +173,7 @@ export function addRackDevice(s,rackId,kind){
 export function removeRackDevice(s,rackId,id){
  if(id==='WR1'||id==='R1'||id==='SW1')return {ok:false,reason:'Az alapeszköz ('+id+') nem szerelhető ki.'}
  if(!s.kind&&id==='SW2'&&plan(s.index).dual)return {ok:false,reason:'Az SW2 szükséges ehhez a küldetéshez.'}
- if(plugged(s,id)||occupant(s,id))return {ok:false,reason:'Kiszerelés előtt húzd ki a tápkábelt!'}
+ if(plugged(s,id))return {ok:false,reason:'Kiszerelés előtt húzd ki a tápkábelt!'}
  let slots=rackSlots(s)[rackId]||[]
  let idx=slots.indexOf(id)
  if(idx<0)return {ok:false,reason:'Az eszköz nincs ebben a rackben.'}
@@ -427,7 +428,7 @@ function staticRoutes(d){
  return list
 }
 const routeOrder=(a,b)=>num(b.mask)-num(a.mask)||(a.distance||1)-(b.distance||1)
-const activeVia=(links,q)=>links.some(p=>!p.virtual&&(!q.exit||p.n===q.exit)&&(ipok(q.via)?same(p.ip,q.via,p.mask):p.n===q.via))
+const activeVia=(links,q)=>links.some(p=>!p.virtual&&(!q.exit||p.n===q.exit)&&(q.via==='dhcp'?p.ispDhcp&&p.ip===ispIP:ipok(q.via)?same(p.ip,q.via,p.mask):p.n===q.via))
 function forward(s,net,src,dst,legs){
  let {rs,linked,domain}=net
  if(src===dst||onLink(src,dst)){legs?.push([src,dst]);return []}
@@ -509,7 +510,7 @@ export function serverDiag(s,net=network(s)){
  let {rs,endpoints}=net,se=endpoints.find(e=>e.id==='SRV')
  let g=se&&rs.find(t=>t.domain===se.domain&&t.ip===srv.gw&&same(srv.ip,t.ip,srv.mask)&&same(srv.ip,t.ip,t.mask))
  let gw=!!(addr&&g)
- let wan=!!(gw&&g.id==='R1'&&hasWAN(s,net))
+ let wan=!!(gw&&g.id===wanLink(s,net)?.id)
  return {link,state:st,peer:w?peer(s,'SRV:LAN'):'',address:addr,gateway:gw,wan}
 }
 export function resolveDNS(s,id,rawHost,direct=false){
@@ -546,14 +547,14 @@ function lookupDNS(s,id,rawHost){
    if(ipok(rec.ip))return {ok:true,server:srv.ip,name:rec.host,ip:rec.ip,local:true}
    break
   }
-  if(srv.services.dns.forward&&(host===site||host==='netshift.test')&&hasWAN(s)&&serverReachableFromRouter(s,srv.ip)){
-   return {ok:true,server:srv.ip,name:site,ip:publicIP,forwarded:true}
+  if(srv.services.dns.forward&&publicSite(cur)&&serverDiag(s).wan){
+   return {ok:true,server:srv.ip,name:host,ip:publicSite(cur).ip,forwarded:true}
   }
   return {ok:false,nxdomain:true,server:srv.ip}
  }
  if(dnsServers.includes(p.dns)&&d.internet){
   logNat(s,id,'udp',p.dns,53)
-  if(host===site||host==='netshift.test')return {ok:true,server:p.dns,name:site,ip:publicIP,external:true}
+  if(publicSite(host))return {ok:true,server:p.dns,name:host,ip:publicSite(host).ip,external:true}
   return {ok:false,nxdomain:true,server:p.dns}
  }
  return {ok:false,timeout:true,server:p.dns||''}
@@ -561,7 +562,7 @@ function lookupDNS(s,id,rawHost){
 export function httpRequest(s,id,rawUrl){
  let isHttps=/^https:\/\//i.test(String(rawUrl||'').trim())
  let clean=String(rawUrl||'').trim().replace(/^https?:\/\//i,'')
- let host=clean.split('/')[0].split(':')[0].toLowerCase()
+ let host=clean.split(/[/?#]/)[0].split(':')[0].toLowerCase().replace(/\.$/,'')
  let path='/'+clean.split('/').slice(1).join('/')
  let p=client(s,id),srv=serverConf(s),d=diagnostics(s,id)
  if(s.live?.storm.includes(id))return {ok:false,reason:'Broadcast storm · HTTP timeout'}
@@ -605,23 +606,32 @@ export function httpRequest(s,id,rawUrl){
   }
   return {ok:true,kind:'local',host,path,ip,dnsServer:dnsInfo?.server||'',page}
  }
- if(ip===publicIP){
-  let known=host===site||host==='netshift.test'
+ const page=publicServer(ip)
+ if(page){
+  let known=!!publicSite(host)
   let ok=known?(d.internet&&!!dnsInfo?.ok):d.internet
   if(!ok)return {ok:false,kind:'external',host,ip,reason:d.issue||'A külső tesztoldal nem érhető el.'}
-  logNat(s,id,'tcp',publicIP,443)
-  if(known){s.verified[id]=true}
-  return {ok:true,kind:'external',known,host,ip,dnsServer:dnsInfo?.server||''}
+  logNat(s,id,'tcp',ip,isHttps?443:80)
+  if(known&&ip===publicIP){s.verified[id]=true}
+  return {ok:true,kind:'external',known,host,ip,page,router:d.wanId,port:d.wanPort,protocol:isHttps?'HTTPS':'HTTP',dnsServer:dnsInfo?.server||''}
  }
  if(d.address&&reach(s,ip,id))return {ok:false,code:'REFUSED',host,ip,dnsServer:dnsInfo?.server||'',reason:'ERR_CONNECTION_REFUSED · A(z) '+ip+' címen nem fut webszerver.'+(dnsInfo?' (DNS feloldás sikeres: '+host+' → '+ip+')':'')}
  return {ok:false,code:'UNREACHABLE',host,ip,dnsServer:dnsInfo?.server||'',reason:d.issue||'A célállomás ('+ip+') nem érhető el.'}
 }
-export function hasWAN(s,net){
- const r=s.devices.R1,p=r?.ports['Gi0/1']
- if(p?.ip!=='198.51.100.2'||p.mask!=='255.255.255.252'||effectivePeer(s,'R1:Gi0/1')!=='ISP:LAN')return false
- const links=(net||network(s)).rs.filter(q=>q.id==='R1')
+export function wanLink(s,net,requireRoute=true){
+ const key=effectivePeer(s,'ISP:LAN'),id=dev(key),n=portname(key)
+ const r=s.devices[id],p=r?.ports[n]
+ if(!r||!router(r)||p?.ip!==ispIP||p.mask!==ispMask)return null
+ const links=(net||network(s)).rs.filter(q=>q.id===id)
+ if(!links.some(q=>q.n===n))return null
  const best=staticRoutes(r).filter(q=>q.mask==='0.0.0.0'&&activeVia(links,q)).sort(routeOrder)[0]
- return !!best&&['198.51.100.1','Gi0/1'].includes(best.via)&&(!best.exit||best.exit==='Gi0/1')
+ if(requireRoute&&(!best||![ispGateway,n,'dhcp'].includes(best.via)||best.exit&&best.exit!==n))return null
+ return {id,n,r,p}
+}
+export const hasWAN=(s,net)=>!!wanLink(s,net)
+export const externalIP=ip=>!!publicServer(ip)||dnsServers.includes(ip)||ip===ispGateway
+export function routerInternet(s,id,ip,net){
+ return externalIP(ip)&&wanLink(s,net,ip!==ispGateway)?.id===id
 }
 // Keep the original single-entry format readable in saved labs.
 function accessRules(d){
@@ -653,26 +663,31 @@ function configureAcl(d,line){
  return ''
 }
 export function diagnostics(s,id,net=network(s)){
- let p=client(s,id),r=s.devices.R1,a=ipPlan(s,id)
+ let p=client(s,id),a=ipPlan(s,id)
  let wf=wifiConnected(s,id)
  let link=!!effectivePeer(s,socket(id))||wf.ok
  let address=link&&usable(s,id,net)
  let {rs,endpoints,domain,linked}=net,src=endpoints.find(t=>t.id===id)
  let g=src&&rs.find(t=>t.domain===src.domain&&t.ip===p.gw&&same(p.ip,p.gw,p.mask)&&same(p.ip,p.gw,t.mask))
  let gateway=!!(address&&g)
- const wan=hasWAN(s,net)
- let wrWanUp=!!(linked('WR1:WAN')&&effectivePeer(s,'WR1:WAN')&&rs.some(t=>t.domain===domain('WR1:WAN')&&t.id!=='WR1'))
- let wrOnline=!!(g?.id==='WR1'&&wrWanUp&&rs.some(q=>q.id==='R1'&&q.domain===domain('WR1:WAN')&&q.nat==='inside')&&wan&&r.ports['Gi0/1'].nat==='outside'&&r.overload)
- let internet=!!(gateway&&(wrOnline||(g.id==='R1'&&wan&&r?.ports['Gi0/1']?.nat==='outside'&&g.nat==='inside'&&covered(r,p.ip))))
+ const wan=wanLink(s,net),r=wan?.r
+ const wr=g?.id==='WR1'&&linked('WR1:WAN')&&effectivePeer(s,'WR1:WAN')
+ const ingress=wr?rs.find(q=>q.id===wan?.id&&q.domain===domain('WR1:WAN')):g
+ // In the DHCP exercise the ISP handles translation unless manual NAT
+ // has been selected. Explicit inside/outside rules and ACLs take precedence.
+ const managed=!!wan?.p.ispDhcp&&!r.overload&&!Object.values(r.ports).some(p=>p.nat)
+ const nat=wan?.p.nat==='outside'&&ingress?.nat==='inside'&&(r.overloadPort||'Gi0/1')===wan.n&&
+  (wr?!!r.overload:covered(r,p.ip))
+ let internet=!!(gateway&&wan&&ingress?.id===wan.id&&ingress.n!==wan.n&&(managed||nat))
  let srv=serverConf(s)
  let localDns=!!(address&&p.dns&&p.dns===srv.ip&&srv.services.dns.enabled&&reach(s,srv.ip,id)==='SRV')
  let dns=internet&&(dnsServers.includes(p.dns)||(localDns&&srv.services.dns.forward&&!!serverReachableFromRouter(s,srv.ip)))
  let stages=[[wf.ok?'Wi-Fi · '+wf.ssid:'Ethernet',link,s.walls[allClients.indexOf(id)]?'Ellenőrizd a kábelt és a switchportot.':'Csatlakoztasd a PC-t kábellel vagy Wi-Fi-n.'],
  ['IPv4',address,valid(p.ip,p.mask)?'IP-címütközés. Ellenőrizd a többi gépet.':'Adj meg címet vagy kérj DHCP-bérletet.'],
  ['Átjáró',gateway,'Ellenőrizd a VLAN-t, a maszkot és az átjáró címét.'],
- ['Internet · IP',internet,wan?'Ellenőrizd a NAT-ot és az ACL-t az R1-en.':'Ellenőrizd az ISP-kábelt, a WAN-címet és az alapértelmezett útvonalat.'],
+ ['Internet · IP',internet,wan?'Ellenőrizd az átjárót, a NAT-ot és az ACL-t ezen a routeren · '+wan.id:'Ellenőrizd az ISP-kábelt, a WAN-címet és az alapértelmezett útvonalat.'],
  ['DNS',dns||localDns,'Ellenőrizd a DNS-kiszolgáló címét (1.1.1.1 vagy SRV-01).']]
- return {link,wifi:wf.ok,address,gateway,internet,dns,localDns,stages,issue:stages.find(x=>!x[1])?.[2]||'',online:dns}
+ return {link,wifi:wf.ok,address,gateway,internet,wanId:wan?.id,wanPort:wan?.n,managed,dns,localDns,stages,issue:stages.find(x=>!x[1])?.[2]||'',online:dns}
 }
 export function dhcpDetail(s,id,preview=false){
  if(!powered(s,id))return {ok:false,reason:'Nincs tápellátás vagy még tart az indítás.'}
@@ -784,19 +799,20 @@ export function dhcpDetail(s,id,preview=false){
 }
 export function dhcp(s,id){return dhcpDetail(s,id).ok}
 export function logNat(s,id,proto,external,to){
- if(!diagnostics(s,id).internet)return
+ const d=diagnostics(s,id)
+ if(!d.internet||d.managed)return
  s.translations??=[]
  let ip=client(s,id).ip,now=Date.now()
- let existing=s.translations.find(t=>t.proto===proto&&t.ip===ip&&t.external===external&&t.to===to)
+ let existing=s.translations.find(t=>(t.router||'R1')===d.wanId&&t.proto===proto&&t.ip===ip&&t.external===external&&t.to===to)
  if(existing){existing.time=now;return}
  let port=49152+Math.floor(Math.random()*15990)
  while(s.translations.some(t=>t.port===port))port++
- s.translations.push({ip,proto,external,port,to:to||port,time:now})
+ s.translations.push({router:d.wanId,ip,proto,external,port,to:to||port,time:now})
  s.translations=s.translations.slice(-72)
 }
-function translations(s){
- if(!hasWAN(s))return []
- return (s.translations||[]).filter(t=>Date.now()-t.time<(t.proto==='tcp'?300000:60000))
+function translations(s,id){
+ if(wanLink(s)?.id!==id)return []
+ return (s.translations||[]).filter(t=>(t.router||'R1')===id&&Date.now()-t.time<(t.proto==='tcp'?300000:60000))
 }
 export function serverCmd(s,text){
  if(!powered(s,'SRV'))return 'Az eszköz nem üzemel.'
@@ -935,7 +951,7 @@ export function pcCmd(s,id,text){
   if(!res.ok)return 'Could not resolve host '+arg
   ip=res.ip
  }
- let ext=dnsServers.includes(ip)||ip===publicIP
+ let ext=externalIP(ip)
  let ok=ip==='127.0.0.1'||ip===p.ip||(ext?d.internet:d.address&&!!reach(s,ip,id))
  if(ok&&ext)logNat(s,id,'icmp',ip,1)
  let routed=!ext&&ip!==p.ip&&ip!=='127.0.0.1'&&p.mask&&!same(p.ip,ip,p.mask)&&d.gateway
@@ -979,13 +995,14 @@ function ispConfig(d,t,line,a,end){
  const bad='% Invalid network, mask or next hop / exit interface.'
  if(!ipok(addr)||!ipok(mask)||!/^1*0*$/.test(num(mask).toString(2).padStart(32,'0'))||(num(addr)&~num(mask)))return bad
  let exit='',via='',distance=1
- if(args.length&&!ipok(args[0])){
+ if(args.length&&!ipok(args[0])&&args[0]!=='dhcp'){
   let name=args.shift()
   if(/^[a-z]+$/.test(name)&&args.length)name+=args.shift()
   exit=normal(name)
   if(!d.ports[exit])return bad
  }
- if(ipok(args[0])){
+ if(args[0]==='dhcp'&&mask==='0.0.0.0')via=args.shift()
+ else if(ipok(args[0])){
   via=args.shift()
   if(!remove&&(+via.split('.')[0]===0||+via.split('.')[0]>=224))return bad
   if(!remove&&Object.values(d.ports).some(p=>p.ip===via))return '% Invalid next hop address (this router)'
@@ -1008,11 +1025,13 @@ function ispConfig(d,t,line,a,end){
  }
  const acl=configureAcl(d,line)
  if(acl!==undefined)return acl
- if(/^(no )?ip nat inside source list \d+ (interface|int) (g|gi|gig|gigabitethernet) ?0\/1 overload$/.test(line)){
+ if(/^(no )?ip nat inside source list \d+ (interface|int) (g|gi|gig|gigabitethernet) ?0\/[012] overload$/.test(line)){
   const id=String(+a[a.indexOf('list')+1])
   if(!(+id>=1&&+id<=99||+id>=1300&&+id<=1999))return '% Invalid standard ACL'
-  if(a[0]!=='no')d.overload=id
-  else if(d.overload===id)d.overload=''
+  const exit=normal(a.slice(a.indexOf('list')+3,-1).join(''))
+  if(!d.ports[exit])return '% Invalid interface'
+  if(a[0]!=='no'){d.overload=id;d.overloadPort=exit}
+  else if(d.overload===id&&(d.overloadPort||'Gi0/1')===exit){d.overload='';delete d.overloadPort}
   return ''
  }
  if(/^(no )?ip dhcp excluded-address /.test(line)){
@@ -1110,7 +1129,8 @@ export function running(d){
  out.push(...iface6(p))
  if(p.nat)out.push(' ip nat '+p.nat)
  for(let h of p.helpers||[])out.push(' ip helper-address '+h)
- if(p.ip)out.push(' ip address '+p.ip+' '+p.mask)
+ if(p.ispDhcp)out.push(' ip address dhcp')
+ else if(p.ip)out.push(' ip address '+p.ip+' '+p.mask)
  if(p.clock)out.push(' clock rate '+p.clock)
  if(!p.up)out.push(' shutdown')
  out.push('!')
@@ -1118,7 +1138,7 @@ export function running(d){
  for(let q of d.routes||[])out.push('ip route '+q.addr+' '+q.mask+' '+(q.exit?q.exit+' ':'')+q.via+(q.distance?' '+q.distance:''))
  if(d.route)out.push('ip route 0.0.0.0 0.0.0.0 '+d.route)
  for(let q of accessRules(d))out.push('access-list '+q.id+' '+q.action+' '+q.addr+' '+q.wild)
- if(d.overload)out.push('ip nat inside source list '+d.overload+' interface GigabitEthernet0/1 overload')
+ if(d.overload)out.push('ip nat inside source list '+d.overload+' interface '+full(d.overloadPort||'Gi0/1')+' overload')
  for(let pair of [...(d.excludes||[]),d.exclude].filter(Boolean))out.push('ip dhcp excluded-address '+pair.join(' '))
  for(let p of [d.pool,...Object.values(d.pools4||{})].filter(Boolean)){
  out.push('ip dhcp pool '+p.name)
@@ -1160,11 +1180,12 @@ function show(s,d,t){
  }
  if(m(t,'running-config'))return 'Building configuration...\n'+running(d)
  if(m(t,'startup-config'))return d.saved||'% Non-volatile configuration memory is not present'
+ if(router(d)&&m(t,'dhcp lease'))return ports.filter(([,p])=>p.ispDhcp).map(([n,p])=>full(n)+' · '+(p.ip?'BOUND · '+p.ip+' '+p.mask+'\nDefault gateway '+ispGateway+' · DNS 1.1.1.1':'Waiting for DHCP')).join('\n')||'No DHCP lease.'
  if(m(t,'ip interface brief'))return 'Interface              IP-Address      OK? Method Status                 Protocol\n'+ports.map(([n,p])=>{
   let w=wire(s,d.id+':'+n),st=state(s,w),isUp=up(s,d,n)
   let stTxt=!p.up?'administratively down':(isUp||st==='CLOCK')?'up':'down'
   let prTxt=isUp?'up':st==='CLOCK'?'down (no clock rate)':'down'
-  return n.padEnd(23)+(p.ip||'unassigned').padEnd(16)+'YES manual '+stTxt.padEnd(23)+prTxt
+  return n.padEnd(23)+(p.ip||'unassigned').padEnd(16)+'YES '+(p.ispDhcp?'DHCP   ':'manual ')+stTxt.padEnd(23)+prTxt
  }).join('\n')
  if(router(d)&&'controllers'.startsWith(l[0])&&l[1]){
   let n=normal(l.slice(1).join('')),p=d.ports[n]
@@ -1181,8 +1202,8 @@ function show(s,d,t){
  if(!router(d)&&(/^vl(an?)?$/.test(t)||m(t,'vlan brief')))return 'VLAN Name                   Status    Ports\n'+Object.entries(d.vlans).map(([v,name])=>v.padEnd(5)+name.padEnd(23)+'active    '+ports.filter(([n,p])=>!svi(n)&&p.mode!=='trunk'&&p.access==v).map(([n])=>n).join(', ')).join('\n')
  if(!router(d)&&m(t,'interfaces trunk'))return 'Port      Mode    Encapsulation  Status     Native vlan\n'+ports.filter(([n,p])=>p.mode==='trunk'&&up(s,d,n)).map(([n,p])=>n.padEnd(10)+'on      802.1q         trunking   '+p.native+'\n          Vlans allowed: '+p.allow).join('\n')
  if(!router(d)&&m(t,'interfaces status'))return 'Port      Status          Vlan\n'+ports.filter(([n])=>!svi(n)).map(([n,p])=>n.padEnd(10)+(s.live?.err[d.id+':'+n]?'err-disabled':up(s,d,n)?'connected':p.up?'notconnect':'disabled').padEnd(16)+(p.mode==='trunk'?'trunk':p.access)+'  '+portInfo(s,d.id+':'+n)).join('\n')
- if(router(d)&&m(t,'ip nat translations'))return 'Pro  Inside global          Inside local           Outside local          Outside global\n'+translations(s).map(q=>q.proto.padEnd(5)+('198.51.100.2:'+q.port).padEnd(23)+(q.ip+':'+q.port).padEnd(23)+(q.external+':'+q.to).padEnd(23)+q.external+':'+q.to).join('\n')
- if(router(d)&&m(t,'ip nat statistics'))return 'Total active translations: '+translations(s).length+'\nOutside interfaces: '+ports.filter(([n,p])=>p.nat==='outside').map(([n])=>n).join(', ')+'\nInside interfaces: '+ports.filter(([n,p])=>p.nat==='inside').map(([n])=>n).join(', ')
+ if(router(d)&&m(t,'ip nat translations'))return 'Pro  Inside global          Inside local           Outside local          Outside global\n'+translations(s,d.id).map(q=>q.proto.padEnd(5)+('198.51.100.2:'+q.port).padEnd(23)+(q.ip+':'+q.port).padEnd(23)+(q.external+':'+q.to).padEnd(23)+q.external+':'+q.to).join('\n')
+ if(router(d)&&m(t,'ip nat statistics'))return 'Total active translations: '+translations(s,d.id).length+'\nOutside interfaces: '+ports.filter(([n,p])=>p.nat==='outside').map(([n])=>n).join(', ')+'\nInside interfaces: '+ports.filter(([n,p])=>p.nat==='inside').map(([n])=>n).join(', ')
  if(router(d)&&m(t,'ip dhcp pool'))return [d.pool,...Object.values(d.pools4||{})].filter(Boolean).map(q=>'Pool '+q.name+'    '+(q.net||'unconfigured')+' '+(q.mask||'')+'    Gateway '+(q.gw||'—')+'    DNS '+(q.dns||'—')).join('\n')||'No DHCP pools.'
  if(router(d)&&m(t,'ip dhcp binding'))return 'IP address         Client ID\n'+allEndpoints.filter(id=>present(s,id)&&client(s,id).dhcp&&client(s,id).ip&&ports.some(([,p])=>p.ip&&p.ip===client(s,id).dhcpServer)).map(id=>client(s,id).ip.padEnd(19)+names[id]).join('\n')
  if(router(d)&&/^(ip )?access-lists?( \d+)?$/.test(t)){
@@ -1211,7 +1232,7 @@ function show(s,d,t){
   if(filter&&!ipok(filter)&&!['static','connected','ospf'].includes(filter))return '% Invalid IPv4 address'
   if(ipok(filter)&&!connected.length&&!routes.length)return '% Network not in table'
   return 'Codes: C - connected, L - local, S - static, O - OSPF, * - candidate default\n'
-   +routes.map(q=>(q.ospf?'O    ':q.mask==='0.0.0.0'?'S*   ':'S    ')+q.addr+'/'+prefix(q.mask)+' ['+(q.distance||1)+'/'+(q.cost||0)+'] '+(ipok(q.via)?'via '+q.via+(q.exit?', '+full(q.exit):''):'is directly connected, '+full(q.via))+'\n').join('')
+   +routes.map(q=>(q.ospf?'O    ':q.mask==='0.0.0.0'?'S*   ':'S    ')+q.addr+'/'+prefix(q.mask)+' ['+(q.distance||1)+'/'+(q.cost||0)+'] '+(q.via==='dhcp'?'via '+ispGateway+' (DHCP)':ipok(q.via)?'via '+q.via+(q.exit?', '+full(q.exit):''):'is directly connected, '+full(q.via))+'\n').join('')
    +connected.map(p=>'C    '+dotted(num(p.ip)&num(p.mask))+'/'+prefix(p.mask)+' is directly connected, '+full(p.n)+'\nL    '+p.ip+'/32 is directly connected, '+full(p.n)).join('\n')
  }
  if(m(t,'cdp neighbors')){
@@ -1256,7 +1277,8 @@ export function recoverStartup(s,d){
 }
 export function cli(s,t,input){
  const result=command(s,t,input)
- if(s.live&&t.id!=='PC'&&/^(?:no )?(?:sh(?:ut(?:down)?)?|speed|duplex|reload|spanning-tree|channel-group|default interface)\b/i.test(input.trim()))advance(s)
+ if(!s.live&&t.id!=='PC'&&s.devices[t.id]?.id.startsWith('R'))updateISP(s,labNow(),effectivePeer(s,'ISP:LAN'))
+ if(s.live&&t.id!=='PC'&&/^(?:no )?(?:ip add\w*\b|sh(?:ut(?:down)?)?|speed|duplex|reload|spanning-tree|channel-group|default interface)\b/i.test(input.trim()))advance(s)
  return result
 }
 function command(s,t,input){
@@ -1304,10 +1326,11 @@ function command(s,t,input){
  if(t.mode==='dhcp-config')return 'network <IPv4> <mask>   default-router <IPv4>   dns-server <IPv4>   domain-name <name>   lease days [hours [minutes]]   no   exit   end'
  if(t.mode==='config-dhcpv6')return 'address prefix <IPv6/length>   dns-server <IPv6>   domain-name <name>   lease days [hours [minutes]]   no   exit   end'
  if(!router(d)&&prefix.startsWith('sw'))return 'switchport mode access | trunk   switchport access vlan <id>   switchport trunk native vlan <id>   switchport trunk allowed vlan [add | remove | except] <list> | all | none'
- if(prefix.startsWith('ip route'))return 'ip route <network> <mask> <next-hop | interface [next-hop]> [distance 1-254]'
+ if(prefix==='ip address'&&router(d))return 'dhcp   <IPv4> <mask>'
+ if(prefix.startsWith('ip route'))return 'ip route <network> <mask> <next-hop | interface [next-hop] | dhcp> [distance 1-254]'
  if(prefix==='ping')return 'ping <IPv4> [source IP | interface] [repeat 1-100]   ping ipv6 <IPv6> [source interface] [repeat 1-100]'
 
- if(line.startsWith('sh'))return 'show logging | interfaces counters | interfaces [port] | ip arp | mac address-table | ip ospf neighbor | interfaces description | spanning-tree | etherchannel summary | lacp neighbor | pagp neighbor | standby brief | running-config | startup-config | ip interface brief | ip interface <port> | ip route | cdp neighbors | version | ip dhcp pool | ip dhcp binding | ip nat translations | ip nat statistics | access-lists | ipv6 interface brief | ipv6 route | ipv6 dhcp binding | ipv6 neighbors'+(router(d)?'':' | vlan brief | interfaces trunk | interfaces status | interfaces <port> switchport')
+ if(line.startsWith('sh'))return 'show dhcp lease | logging | interfaces counters | interfaces [port] | ip arp | mac address-table | ip ospf neighbor | interfaces description | spanning-tree | etherchannel summary | lacp neighbor | pagp neighbor | standby brief | running-config | startup-config | ip interface brief | ip interface <port> | ip route | cdp neighbors | version | ip dhcp pool | ip dhcp binding | ip nat translations | ip nat statistics | access-lists | ipv6 interface brief | ipv6 route | ipv6 dhcp binding | ipv6 neighbors'+(router(d)?'':' | vlan brief | interfaces trunk | interfaces status | interfaces <port> switchport')
  return !t.mode?'enable   show ?   ping   exit':!cfg?'configure terminal   show ?   ping   copy running-config startup-config   write memory   disable   exit':'interface   hostname   shutdown   no shutdown   ip address   do show ?   exit   end\n'+(router(d)?'encapsulation dot1Q <VLAN> [native]   ip helper-address <IP>   ip nat inside / outside   ip route   access-list   ip dhcp pool   network   default-router   dns-server   ipv6 address   ipv6 unicast-routing   ipv6 nd   ipv6 dhcp pool   ipv6 dhcp server   standby <group> ip / priority / preempt':'channel-group <id> mode active / passive / desirable / auto   spanning-tree vlan <vid> root primary   vlan   name   switchport mode access / trunk   switchport access vlan   switchport trunk native vlan   switchport trunk allowed vlan   ip default-gateway')
  }
  if(!cfg&&a[0]==='ping'&&(a[1]==='ipv6'||a[1]?.includes(':'))){
@@ -1330,9 +1353,10 @@ function command(s,t,input){
   else if(a[i]==='repeat'&&/^\d{1,3}$/.test(a[i+1])&&+a[i+1]>0&&+a[i+1]<=100)repeat=+a[i+1]
   else return invalid
  }
+ if(!ipok(ip))ip=publicSite(ip)?.ip||ip
  if(!ipok(ip))return '% Hibás IPv4-cím.'
  let path=tracePath(s,ip,t.id,source)
- const ext=t.id==='R1'&&hasWAN(s)&&[...dnsServers,publicIP,'198.51.100.1'].includes(ip)
+ const ext=routerInternet(s,t.id,ip)
  const ok=!!path||ext&&(!source||network(s).rs.some(q=>q.id===t.id&&(q.ip===source||q.n===normal(source))))
  if(a[0]!=='ping')return 'Tracing the route to '+ip+'\n'+(ok?(path?.hops||[...new Set(['198.51.100.1',ip])]).map((v,i)=>' '+(i+1)+'   '+v+'  1 ms').join('\n'):' * * *')
  return 'Sending '+repeat+', 100-byte ICMP Echos to '+ip+'\n'+(ok?'!':'.').repeat(repeat)+'\nSuccess rate is '+(ok?100:0)+' percent ('+(ok?repeat:0)+'/'+repeat+')'
@@ -1360,7 +1384,7 @@ function command(s,t,input){
   t.confirm=line==='reload'?'reload':'erase'
   return t.confirm==='reload'&&d.saved!==running(d)?'Unsaved configuration will be lost. Enter = confirm, no = cancel.':'Enter = confirm, no = cancel.'
  }
- if(router(d)&&line==='clear ip nat translation *'){s.translations=[];return ''}
+ if(router(d)&&line==='clear ip nat translation *'){s.translations=(s.translations||[]).filter(q=>(q.router||'R1')!==d.id);return ''}
  if(m('configure terminal')){t.mode='config';return 'Enter configuration commands, one per line. End with CNTL/Z.'}
  if(m('copy running-config startup-config')){t.copy=true;return ''}
  if(m('write memory')||line==='wr'||line==='write'||line==='wr m'||line==='wr mem'){saveStartup(d,running);return 'Building configuration...\n[OK]'}
@@ -1429,7 +1453,13 @@ function command(s,t,input){
  if('description'.startsWith(a[0])&&a.length>1){p.desc=raw.slice(a[0].length+1);return ''}
  if(router(d)||svi(t.iface)){
  if(sub(t.iface)&&m('no encapsulation dot1q')){p.tag=0;p.untag=false;p.ip=p.mask='';return ''}
- if(m('no ip address')||a.length===5&&match(a.slice(0,3).join(' '),'no ip address')&&a[3]===p.ip&&end===p.mask){p.ip=p.mask='';return ''}
+ if(m('ip address dhcp')){
+  if(!router(d)||!/^Gi0\/[012]$/.test(t.iface))return invalid
+  if(!p.ispDhcp){p.ip=p.mask='';p.ispDhcp=true}
+  return ''
+ }
+ if(m('no ip address dhcp')&&!p.ispDhcp)return ''
+ if(m('no ip address dhcp')||m('no ip address')||a.length===5&&match(a.slice(0,3).join(' '),'no ip address')&&a[3]===p.ip&&end===p.mask){delete p.ispDhcp;p.ip=p.mask='';return ''}
  if(sub(t.iface)&&'encapsulation'.startsWith(a[0])&&a[1]&&'dot1q'.startsWith(a[1])&&vid(a[2])&&(a.length===3||a.length===4&&'native'.startsWith(end))){
  let native=a.length===4
  if(Object.entries(d.ports).some(([n,q])=>q!==p&&n.split('.')[0]===t.iface.split('.')[0]&&(q.tag===+a[2]||native&&q.untag)))return '% Duplicate VLAN ID or native VLAN'
@@ -1438,7 +1468,7 @@ function command(s,t,input){
  if(sub(t.iface)&&!p.tag)return '% Configure encapsulation dot1Q first.'
  if(!valid(a[2],end))return '% Bad mask or host address'
  if(Object.values(d.ports).some(q=>q!==p&&q.ip&&(same(q.ip,a[2],end)||same(q.ip,a[2],q.mask))))return '% Overlapping subnet'
- p.ip=a[2];p.mask=end;return ''}
+ delete p.ispDhcp;p.ip=a[2];p.mask=end;return ''}
  }else{
  if(m('switchport mode access')||m('switchport mode trunk')){p.mode='access'.startsWith(end)?'access':'trunk';return ''}
  let base=a.slice(0,-1).join(' ')
@@ -1464,6 +1494,7 @@ export function completion(t,text){
  if(t.id!=='PC'){
   const cfg=t.mode.includes('config')
   list.push(...(cfg?['no description','default interface','do show running-config','do show interfaces description','do show ipv6 interface brief','ip dhcp pool','ip dhcp excluded-address','ip nat inside','ip nat outside','access-list','switchport trunk allowed vlan add','switchport trunk allowed vlan remove','switchport trunk allowed vlan except']:['show controllers','show interfaces','show interfaces description','show interfaces switchport','show ip dhcp binding','show ip dhcp pool','show ip nat statistics','show ip nat translations','show access-lists','traceroute']))
+  if(t.id.startsWith('R'))list.push(cfg?'ip address dhcp':'show dhcp lease')
   if(['dhcp-config','config-dhcpv6'].includes(t.mode))list.push('network','default-router','dns-server','domain-name','address prefix')
  }
  let q=text.trimStart().toLowerCase().split(/\s+/)

@@ -1,3 +1,4 @@
+import {wallPower,supplyArea,sameArea,maxStrips,migrateSockets} from './mains.js'
 export const accessPoints=['AP1','AP2','AP3','AP4']
 import {labNow} from './labClock.js'
 import {initRuns,installed,runKey} from './wall.js'
@@ -178,7 +179,7 @@ export function migrate(s){
  }
 }
 
-// Physical lab sockets are dedicated to the station or to a rack bay.
+// Fixed wall outlets and strip sockets are shared by all equipment in the room.
 // Passive patch panels, risers and the simulated ISP need no local supply.
 export const mainsDevice=id=>/^(?:PC\d*|SW\d+|R\d+|SRV|LT\d+|AP\d+|WR1|PRT\d+)$/.test(id)
 export function appliances(s){
@@ -191,10 +192,12 @@ export function initPower(s,connected=false){
   if(connected)for(const id of appliances(s))s.power.sockets[id]=true
  }
  s.power.breaker??={};s.power.battery??={}
+ if(Object.values(s.power.sockets).some(v=>v===true||typeof v==='string'&&!v.startsWith('AC')&&!v.includes('.')))
+  migrateSockets(s,new Set([...appliances(s),...phones]))
 }
 export const isStrip=id=>/^EXT[1-9]\d?$/.test(id)
 export const stripOf=key=>/^EXT[1-9]\d?\.[1-4]$/.test(key)?key.split('.')[0]:''
-export const powerName=id=>isStrip(id)?'Elosztó '+id.slice(3):names[id]||id
+export const powerName=id=>isStrip(id)?'Elosztó '+id.slice(3):/^AC\d\d$/.test(id)?'Fali aljzat '+id.slice(2):names[id]||id
 export const cordLength=id=>isStrip(id)?7:4
 // Older saves stored true for a cable in the outlet beside its own device.
 export function destination(s,id){
@@ -207,14 +210,16 @@ export function occupant(s,key){
 export function validPower(s){
  const used=new Set(),p=s.power
  if(!p?.sockets)return true
- const outlets=new Set([...appliances(s),...phones])
+ const devices=new Set([...appliances(s),...phones])
  for(const [id,q] of Object.entries(p.strips||{})){
-  if(!isStrip(id)||Number(id.slice(3))>12||typeof q?.on!=='boolean'||![q?.x,q?.y,q?.z,q?.ry].every(Number.isFinite)||![0,1,2,3,4,5].includes(q.room))return false
+  if(!isStrip(id)||Number(id.slice(3))>maxStrips||typeof q?.on!=='boolean'||![q?.x,q?.y,q?.z,q?.ry].every(Number.isFinite)||![0,1,2,3,4,5].includes(q.room))return false
  }
  for(const id of Object.keys(p.sockets)){
   const key=destination(s,id),strip=stripOf(key)
-  if(used.has(key)||!(outlets.has(id)||p.strips?.[id]))return false
-  if(strip?(!p.strips?.[strip]||isStrip(id)):!outlets.has(key))return false
+  if(used.has(key)||!(devices.has(id)||p.strips?.[id]))return false
+  if(strip&&isStrip(id))return false
+  const to=strip?p.strips?.[strip]:wallPower(s).find(q=>q.id===key)
+  if(!sameArea(s,supplyArea(s,id),to))return false
   used.add(key)
  }
  return true
@@ -235,7 +240,7 @@ export function circuit(s,id){
 export function localCircuit(s,id){
  if(s.power?.sockets){
   if(isPhone(id))return 1
-  const room=s.power.strips?.[id]?.room??s.wirelessPos?.[id]?.room??s.sandbox?.placed?.find(q=>q.targetId===id)?.room
+  const room=(id.startsWith('AC')?wallPower(s).find(q=>q.id===id)?.room:undefined)??s.power.strips?.[id]?.room??s.wirelessPos?.[id]?.room??s.sandbox?.placed?.find(q=>q.targetId===id)?.room
   if(room!=null)return room===5?3:room===3?2:1
   if(isSite2(s)&&(['PC13','PC14','PRT2','LT4'].includes(id)||s.rackSlots?.[2]?.includes(id)))return 3
  }

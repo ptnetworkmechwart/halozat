@@ -1,3 +1,4 @@
+import {wallPower} from './mains.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {punching,installed,betaWall,isRiser,aimRadius} from './wall.js'
@@ -162,7 +163,7 @@ export function wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts,mat,
   const taken=wallOutletDefs.some(p=>{
    const other=state.wallRuns?.[p.id]?.outlet||p
    return p.id!==key&&Math.hypot(o.x-other.x,o.z-other.z)<.35&&Math.abs(o.y-other.y)<.29
-  })||mounts.some(p=>Math.hypot(o.x-p.x,o.z-p.z)<.36&&Math.abs(o.y-p.y)<.34)
+  })||mounts.concat(wallPower(state)).some(p=>Math.hypot(o.x-p.x,o.z-p.z)<.36&&Math.abs(o.y-p.y)<.34)
   plate.material=mat(taken?'!ff604c':'!44edbf')
   return taken?null:o
  }

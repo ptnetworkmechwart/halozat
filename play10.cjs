@@ -89,8 +89,8 @@ for(const [id,x,z,yaw] of [['AP3',12,-2.03,Math.PI],['AP4',21.32,1.88,-Math.PI/2
  await page.waitForSelector('.mark:visible[data-target="'+id+'"]',{timeout:4400})
  await key('e')
  await page.evaluate(id=>{
-  const p=testLab.position(),q=testLab.outlets.targets.get(id).pos,dx=q.x-p.x,dz=q.z-p.z
-  testLab.restore({...p,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(q.y-p.y-1.57,Math.hypot(dx,dz))})
+  const q=testLab.outlets.targets.get(id==='AP3'?'AC22':'AC52')
+  testLab.restore({x:q.pos.x+Math.sin(q.ry)*1.06,z:q.pos.z+Math.cos(q.ry)*1.06,y:0,yaw:q.ry,pitch:Math.atan2(q.pos.y-1.57,1.06)})
  },id)
  await page.waitForFunction(()=>testLab.target()?.power==='socket',null,{timeout:3500})
  await key('e')

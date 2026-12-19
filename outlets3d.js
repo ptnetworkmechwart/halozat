@@ -1,3 +1,4 @@
+import {wallPower,powerZone} from './mains.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -5,7 +6,7 @@ import {destination,plugged,supplied,present,occupant,isSite2,isSchool,powerName
 import {cordMotion,reachError} from './cordMotion.js'
 
 // All receptacles, plugs and leads share a few instanced draws, including on low settings.
-export function outletScene(scene){
+export function outletScene(scene,sign){
  const V=T.Vector3,M=T.Matrix4,half=Math.PI/2,units=[],batches=[]
  const shell=new T.MeshStandardMaterial({vertexColors:true,roughness:.48})
  const dark=0x172433,white=0xf5f6f7
@@ -45,23 +46,22 @@ export function outletScene(scene){
   box(0,-.019,.044,.032,.059,.028,dark)
   for(let i=0;i<4;i++)box(0,-.04-i*.006,.044,.024,.004,.024,0x475465)
  })
+ const voltage=batch(new T.PlaneGeometry(.193,.058),new T.MeshBasicMaterial({map:sign}))
  const leads=new Map()
  function add(id,base,x,y,z,from,tilt=-.5,side=1,scale=1,extra={}){
   const local=new M().makeRotationX(tilt).scale(new V(scale,scale,scale)).setPosition(x,y,z)
-  const poses=[new M().makeRotationZ(side*1.08).multiply(new M().makeRotationY(-side*1.65)).setPosition(side*.13,-.018,.042),new M().makeTranslation(0,-.01,.041)]
-  if(extra.slot!=null)poses[0]=new M().makeRotationZ(-.35).multiply(new M().makeRotationY(.85)).setPosition(0,.27,.078)
-  const cords=poses.map((pose,i)=>{
-   const key=JSON.stringify([from,x,y,z,tilt,side,scale,i])
-   if(!leads.has(key)){
-    const end=local.clone().multiply(pose)
-    const p=new V(0,-.056,.044).applyMatrix4(end)
-    const q=new V(0,-.085,.044).applyMatrix4(end)
-    const path=new T.CatmullRomCurve3([...from.map(pt=>new V(...pt)),q,p])
-    leads.set(key,shape((box,disc,part)=>part(new T.TubeGeometry(path,24,.008,6,false),0,0,0,0x18202d)))
-   }
-   return leads.get(key)
-  })
-  units.push({id,base,local,poses,cords,from,pos:new V(),shown:false,...extra})
+  const rest=extra.slot!=null
+   ?new M().makeRotationZ(-.35).multiply(new M().makeRotationY(.85)).setPosition(0,.27,.078)
+   :new M().makeRotationZ(side*1.08).multiply(new M().makeRotationY(-side*1.65)).setPosition(side*.13,-.018,.042)
+  const loosePose=local.multiply(rest)
+  const key=JSON.stringify([from,x,y,z,tilt,side,scale])
+  if(!leads.has(key)){
+   const p=new V(0,-.056,.044).applyMatrix4(loosePose)
+   const q=new V(0,-.085,.044).applyMatrix4(loosePose)
+   const path=new T.CatmullRomCurve3([...from.map(pt=>new V(...pt)),q,p])
+   leads.set(key,shape((box,disc,part)=>part(new T.TubeGeometry(path,24,.008,6,false),0,0,0,0x18202d)))
+  }
+  units.push({id,base,loosePose,cord:leads.get(key),from,pos:new V(),shown:false,...extra})
  }
  function rack(base,n){
   for(let i=0;i<5;i++){
@@ -80,17 +80,19 @@ export function outletScene(scene){
  const sources=new Map(),targets=new Map(),bodies=[],push=(mesh,m)=>mesh.setMatrixAt(mesh.count++,m)
  let state,stations
  const motion=cordMotion(scene,plug,()=>{if(state)sync(state,stations)})
- function zone(u,s){
-  if(u.room===3&&isSchool(s))return +(u.pos.x>7.05)
-  if(u.room===5)return +(u.pos.x>22.6)
-  return 0
+ function addWall(s,q){
+  const face=new M().makeRotationY(q.ry).scale(new V(1.30,1.30,1.30)).setPosition(q.x,q.y,q.z)
+  const pos=new V(0,0,.042).applyMatrix4(face)
+  const seat=face.clone().multiply(new M().makeTranslation(0,-.01,.041))
+  targets.set(q.id,{id:q.id,room:q.room,pos,face,seat,zone:powerZone(s,q),ry:q.ry})
+  push(voltage,face.clone().multiply(new M().makeTranslation(0,.117,.022)))
  }
  function addStrip(s,id,q){
   const matrix=new M().makeRotationY(q.ry).setPosition(q.x,q.y,q.z)
   const at=(x,y,z)=>new V(x,y,z).applyMatrix4(matrix)
   const pos=at(-.33,.135,0)
   const u={id,ext:true,room:q.room,pos,floor:q.y,stem:[at(-.5,.055,0),at(-.568,.032,.036)]}
-  u.zone=zone(u,s)
+  u.zone=powerZone(s,{room:u.room,x:u.pos.x})
   u.loose=matrix.clone().multiply(new M().makeRotationY(half).setPosition(-.66,.067,.08))
   sources.set(id,u);bodies.push(u)
   push(stripBody,matrix)
@@ -115,15 +117,14 @@ export function outletScene(scene){
    u.shown=!!(s.power?.sockets&&u.id&&u.base.visible&&(u.phone||present(s,u.id))&&(u.rack!==2||isSite2(s)))
    if(!u.shown)continue
    u.base.updateWorldMatrix(true,false)
-   u.face=u.base.matrixWorld.clone().multiply(u.local)
-   u.loose=u.face.clone().multiply(u.poses[0])
-   u.seat=u.face.clone().multiply(u.poses[1])
-   u.pos.set(0,0,.042).applyMatrix4(u.face)
+   u.loose=u.base.matrixWorld.clone().multiply(u.loosePose)
+   u.pos.setFromMatrixPosition(u.loose)
    u.floor=u.room===3?4.1:u.room===5 ? .034 : 0
-   u.zone=zone(u,s)
+   u.zone=powerZone(s,{room:u.room,x:u.pos.x})
    u.stem=u.from.map(p=>new V(...p).applyMatrix4(u.base.matrixWorld))
-   sources.set(u.id,u);targets.set(u.id,u)
+   sources.set(u.id,u)
   }
+  if(s.power?.sockets)for(const q of wallPower(s))addWall(s,q)
   for(const [id,q] of Object.entries(s.power?.strips||{}))addStrip(s,id,q)
   for(const u of targets.values()){
    const owner=occupant(s,u.id)
@@ -135,10 +136,10 @@ export function outletScene(scene){
   for(const u of sources.values()){
    const seated=targets.get(destination(s,u.id))
    u.current=seated?.seat||u.loose
-   u.external=!!u.ext||!!seated&&seated!==u
+   u.external=!!u.ext||!!seated
    if(motion.moving===u.id)continue
    push(plug,u.current)
-   if(!u.external)push(u.cords[+!!seated],u.base.matrixWorld)
+   if(!u.external)push(u.cord,u.base.matrixWorld)
   }
   motion.settled(sources)
   for(const mesh of batches)if(mesh.count){
@@ -152,13 +153,14 @@ export function outletScene(scene){
    if(u.room!==room)return
    const x=p.x-eye.x,y=p.y-eye.y,z=p.z-eye.z
    if(x*x+z*z>1.45**2)return
+   if(u.ry!=null&&x*Math.sin(u.ry)+z*Math.cos(u.ry)>=0)return
    const d=x*dir.x+y*dir.y+z*dir.z
    const miss=x*x+y*y+z*z-d*d
    if(d<0||miss>r*r||miss>=score)return
    score=miss
    best={id:u.id,name:powerName(u.id),x:p.x,y:p.y,z:p.z,power:kind,strip:u.strip||u.ext&&u.id}
   }
-  for(const u of targets.values())aim(u,u.pos,u.strip||u.rack ? .088 : .104,'socket')
+  for(const u of targets.values())aim(u,u.pos,u.strip ? .088 : .144,'socket')
   for(const u of bodies)aim(u,u.pos,.14,'strip')
   if(!motion.held)for(const u of sources.values())if(u.room===room&&!plugged(state,u.id)&&motion.moving!==u.id)
    aim(u,new V(0,0,.025).applyMatrix4(u.loose),.066,'lead')

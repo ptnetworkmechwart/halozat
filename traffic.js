@@ -1,6 +1,7 @@
 import {labNow} from './labClock.js'
 import {powered,client,dev,portname,allEndpoints,present} from './physical.js'
-import {wifiNetworks,network,tracePath,publicIP,dnsServers,diagnostics,resolveDNS,ipok,logNat,plan,hasWAN} from './sim.js'
+import {publicSite} from './provider.js'
+import {wifiNetworks,network,tracePath,externalIP,routerInternet,diagnostics,resolveDNS,ipok,logNat,plan} from './sim.js'
 import {ping6,status6,web6} from './ipv6.js'
 
 // Locally administered addresses are stable across save, reload and co-op.
@@ -104,12 +105,12 @@ function learn(s,net,legs,size,now){
 export function probe(s,id,ip,size=32,source='',now=labNow(),random=Math.random){
  if(!powered(s,id))return {ok:false,ms:1,ttl:0,rate:0}
  const l=s.live,net=network(s)
- const ios=!!s.devices[id],external=[...dnsServers,publicIP,'198.51.100.1'].includes(ip)
+ const ios=!!s.devices[id],external=externalIP(ip)
  const path=tracePath(s,ip,id,source,net,true)
  const src=path?.src||net.endpoints.find(e=>e.id===id)||net.rs.find(e=>e.id===id&&(!source||e.n.toLowerCase()===source.toLowerCase()||e.ip===source))
  const local=ip==='127.0.0.1'||src?.ip===ip
  const dst=external?net.rs.find(e=>src&&e.ip===src.gw&&src.domain===e.domain):[...net.endpoints,...net.rs].find(e=>e.ip===ip&&(!path||e.id===path.id))
- const internet=external&&(ios?id==='R1'&&hasWAN(s)&&!!src:id!=='SRV'&&diagnostics(s,id,net).internet)
+ const internet=external&&(ios?routerInternet(s,id,ip,net)&&!!src:id!=='SRV'&&diagnostics(s,id,net).internet)
  let ok=!!(local||path||internet)
  if(!ok||local||!src||!l)return {ok,ms:1,ttl:128,rate:1000}
  const {ports,cold,delivered}=dst?learn(s,net,path?.legs||[[src,dst]],size,now):{ports:[],delivered:true}
@@ -169,8 +170,8 @@ export function parseProbe(s,t,cmd){
   if(ip==='v6.netshift.test'&&status6(s,id).resolve)ip=web6
   v6=true
  }else if(!ipok(ip)){
-  if(ios||id==='SRV')return
-  const res=resolveDNS(s,id,ip)
+  if(id==='SRV')return
+  const res=ios?{ok:!!publicSite(ip),ip:publicSite(ip)?.ip}:resolveDNS(s,id,ip)
   if(!res.ok)return {error:'Could not resolve host '+ip}
   ip=res.ip
  }

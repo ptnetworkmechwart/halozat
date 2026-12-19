@@ -277,7 +277,7 @@ let face=texture(1024,214,(g,w,h)=>{
  txt(g,'#ecffff','Cisco',894,123,36)
 })
 let barcode=texture(256,96,g=>{rect(g,'#e2e8f0',0,0,256,96);for(let i=12;i<244;i+=4)rect(g,'#1e293b',i,6,rand()*4,47);txt(g,'#0f172a','DEB • MECHWART',10,85,26,'monospace')})
-const outlets=outletScene(scene)
+const outlets=outletScene(scene,label('230 V','#152d52','#ffca52',3.3,.77))
 const annexRacks=new Map(),annexStations=[]
 let hw,hw2,upstairsHw,activeHw,r2Group,marks=[],blocks=[],blinks=[]
 function obstacle(x,z,w,d,a=0){blocks.push({x,z,w,d,a})}
@@ -1446,7 +1446,7 @@ const prt2Station=stations.find(q=>q.id==='PRT2')
 function syncSandbox3D(s){
  site2Mode=isSite2(s)
  schoolMode=isSchool(s)
- backing.visible=s.variant==='lab'
+ backing.visible=betaWall(s)
  schoolGroup.visible=schoolMode
  site2Group.visible=site2Mode
  labSealNorth.visible=!schoolMode
@@ -1531,7 +1531,7 @@ function syncSandbox3D(s){
  })
  // True 3-state LEDs on Wall Outlets (F1-F8, E1-E8), Admin Wall Panels (A1-A16) & Wall Riser Plates
  for(let wo of wallOutletDefs){
-  wallCovers[wo.id].move(s.variant==='lab'&&s.wallRuns?.[wo.id]?.outlet||wo)
+  wallCovers[wo.id].move(s.wallRuns?.[wo.id]?.outlet||wo)
   wallCovers[wo.id].cap.visible=!installed(s,wo.id)
   let aid=adminForWall(wo.id)
   let wRoom=wire(s,'WO:'+wo.id),wAdm=wire(s,'WA:'+aid),wRack=wire(s,'WP:'+wo.id)
@@ -2081,7 +2081,7 @@ function status(s,owner){
  buildWall.sync(s)
  updatePages(s,owner)
  // Reopening an unchanged terminal or menu needs no network or texture rebuild.
- const signature=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
+ const signature=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.sandbox,s.cables,s.devices,s.rackSlots,s.power,s.autoMDIX,s.walls,s.pc,s.clients,s.verified,s.server,s.server6,s.ties,s.wireless,s.wirelessPos,s.cabinet,s.phonePos,s.printers])
  if(signature===lastScene)return
  lastScene=signature
  site2Mode=isSite2(s)
@@ -2097,7 +2097,7 @@ function status(s,owner){
  for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
  for(const b of blinks)b.userData.on=s.rackSlots[b.userData.rack]?.some(id=>powered(s,id))
  // Refresh live 2D Topology Whiteboard whenever cables, devices, IPs, or Wi-Fi change
- let topoKey=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
+ let topoKey=JSON.stringify([s.live?.ports,s.live?.boot,s.live?.blocked,s.live?.storm,s.variant,s.drilling,s.wallRuns,s.power,s.sandbox,s.walls,s.pc,s.cables,s.devices,s.rackSlots,s.pc.ip,s.clients,s.server?.ip,s.server?.services,s.wireless,s.cabinet,s.wirelessPos])
  const net=network(s)
  if(topoKey!==lastTopoKey){lastTopoKey=topoKey;drawTopology(topoCanvas,s,net);topoTex.needsUpdate=true}
  let srv=serverConf(s),sd=serverDiag(s,net)
