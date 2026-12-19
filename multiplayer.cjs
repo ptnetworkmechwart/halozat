@@ -137,6 +137,22 @@ try{
  await t.getByText('Mentés betöltve',{exact:false}).first().waitFor({timeout:6000})
  await t.screenshot({path:require('node:path').join(process.env.SCREEN_DIR||'.','teacher.jpg')})
 
+ // A restart replaces both clients' work even when one has the menu open.
+ const stale=await b.evaluate(()=>JSON.parse(sessionStorage.getItem('netshift.room')))
+ await a.keyboard.press('Escape');await a.click('#restartGame');await a.click('#confirmRestart')
+ for(const client of [a,b])await client.waitForFunction(old=>{
+  const s=JSON.parse(sessionStorage.getItem('netshift.room')).state
+  return s.resetId===old+1&&!s.cables.length&&!Object.keys(s.power.sockets).length&&
+   !Object.keys(s.power.strips||{}).length&&!s.pc.ip
+ },stale.state.resetId||0,{timeout:6000})
+ await wallSetting(b,stale.state.drilling)
+ for(const force of [false,true]){
+  const reply=await (await fetch(base+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({token:stale.token,state:stale.state,rev:stale.rev,force})})).json()
+  assert(reply.conflict&&!reply.state.cables.length&&!reply.state.pc.ip)
+ }
+ console.log('PASS shared restart, teacher settings and rejection of stale edits and imports')
+
  // The exit confirmation must not disconnect either player on cancel.
  await b.click('#returnHome')
  await b.click('#cancelExit')

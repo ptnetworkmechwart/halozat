@@ -16,6 +16,8 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 | T | Kézben tartott telefon |
 | G | A célzott eszköz vagy elosztó szabad tápkábelének felvétele |
 | Q | Kilépés a rackből a megfogott kábelvéggel. Az egérrel azonnal körülnézhetsz. A teremben újra megnyomva elteszi a kábelt vagy a hordozott tárgyat. |
+| L | Új négyes elosztó elővétele |
+| V | A célzott elosztó áthelyezése |
 | R | Elhelyezéskor forgatás, a lerakott elosztóra nézve ki- és bekapcsolás |
 | X | Kábel eltétele vagy üres, kihúzott elosztó elrakása |
 | Esc | Játékmenü a teremben vagy a rackben. Más eszköz használatakor az adott ablak bezárása. |
@@ -32,7 +34,8 @@ A falon **230 V** felirat jelöli a konnektorokat. A 101-es és 102-es gépterem
 
 **Négyes elosztó**
 
-- A kábeldobozban válaszd a négyes elosztót. Nézz egy üres padlórészre, az **R** gombbal forgasd, majd az **E** gombbal tedd le.
+- Nyomj **L**-t, vagy válaszd ki a négyes elosztót a kábeldobozból. Nézz egy üres padlórészre, az **R** gombbal forgasd, majd az **E** gombbal tedd le.
+- Áthelyezéshez nézz az elosztóra, és nyomj **V**-t. A kék előnézet szabad helyet jelez. Az **E** vagy a bal egérgomb véglegesíti a helyet, a **Q** megszakítja a műveletet. A bekötések és a kapcsoló állása megmaradnak. Ha a 7 méteres tápkábel vagy valamelyik 4 méteres készülékvezeték túl rövid, a játék pirossal jelzi, hogy oda nem teheted az elosztót.
 - Nézz az elosztóra, nyomj **G**-t, és a narancssárga, 7 méteres tápkábelt vidd egy fali konnektorhoz. Az **E** bedugja. A játékban az elosztók egymásba nem csatlakoztathatók.
 - A gépek vezetékeit egyesével vidd el a négy aljzathoz. A kapcsoló az **R** gombbal működik. Próbáld ki, melyik eszköz áll le, ha kihúzod az elosztót. Az összes vezeték kihúzása után az **X** elrakja az elosztót.
 
@@ -49,6 +52,8 @@ A játékállás megőrzi az elosztók helyét, a kapcsolók állását, a csatl
 Nyomd meg az **Esc** billentyűt. A **Folytatás** gombbal vagy újabb Esc lenyomásával ugyanoda térsz vissza. A rackben megfogott kábelvég nálad marad. Közös játékban a társad közben tovább dolgozhat.
 
 Az aktuális pálya neve az Esc menüben látszik. A **Grafika** listában választhatsz az automatikus, az iskolai gépre optimalizált és a részletes megjelenítés közül. A **Betöltés fájlból** csak az aktuális pálya mentését fogadja el. Közös laborban a betöltés a társad játékát is frissíti.
+
+Az **Esc → Újrakezdés → Pálya újrakezdése** az aktuális pályát állítja vissza. A játék kihúzza a kábeleket, kikapcsolja az eszközöket, eltávolítja az elosztókat, és törli a saját eszközbeállításokat és szereléseket. A kezdőhelyre kerülsz. Az automatikus mentés felülíródik, ezért ha később folytatnád a munkát, előbb válaszd a **Mentés fájlba** gombot. A többi pálya mentése, a hang és a grafika megmarad. Közös játékban az újrakezdés mindkét játékosra érvényes, a tanár fali hálózati beállítása megmarad.
 
 A **Kilépés a főmenübe** gomb és az Esc menüben lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
 

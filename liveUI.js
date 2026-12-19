@@ -36,7 +36,7 @@ export function setupLab({online,get,terms,playing,refresh,save,toast,close,mode
    }
   })
   enableLive(s)
-  lastState=s;leases.clear()
+  booting=lastStorm='';lastState=s;leases.clear()
  }
  function showBoot(id){
   const s=get()

@@ -50,12 +50,18 @@
     </select>
     <small id="graphicStatus"></small>
    </label>
+   <button id="restartGame"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.5 7"/></svg>Újrakezdés</button>
    <button id="returnHome"><svg viewBox="0 0 24 24"><path d="M9 4H4v16h5M9 12h12m-6-6 6 6-6 6"/></svg>Kilépés a főmenübe</button>
+   <small class="stripKeys">Teremben <kbd>L</kbd> Új elosztó <kbd>V</kbd> Áthelyezés</small>
   </div>
   <div class="gameActions" id="exitActions" hidden>
    <button id="saveExit" class="primary"><svg><use href="#i-save"/></svg>Mentés és kilépés</button>
    <button id="skipSave">Kilépés mentés nélkül</button>
    <button id="cancelExit">Mégse <kbd>Esc</kbd></button>
+  </div>
+  <div class="gameActions" id="restartActions" hidden>
+   <button id="cancelRestart">Mégse <kbd>Esc</kbd></button>
+   <button id="confirmRestart">Pálya újrakezdése</button>
   </div>
   <p id="menuStatus" role="status"></p>
  </div>

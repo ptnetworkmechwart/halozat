@@ -161,6 +161,14 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   return r
  }
 
+ function resetRoom(r,name){
+  const next=createSlot(r.variant==='lab'?'empty':r.variant)
+  next.resetId=(r.state.resetId||0)+1
+  commit(r,next)
+  log(r,name,'Labor visszaállítva üres állapotba')
+  pushStateToOthers(r,null)
+ }
+
  function commit(room,state,tick=false){
   need(state.variant===room.variant)
   if(!tick){
@@ -240,6 +248,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   if(data.state){
    let base=r.history.get(data.rev)
    try{
+    // A delayed edit or file import must never repopulate a restarted lab.
+    if((data.state.resetId||0)!==(r.state.resetId||0))throw Error('Újraindított labor')
     if(data.force&&data.state?.kind==='sandbox'){
      // Explicit user progress file import (validated!)
      let imp=data.state
@@ -381,9 +391,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     }
     if(url==='/teacher/lobby/reset'){
      let r=rooms.get(cleanCode(data.code));need(r,'A lobbi nem található.',404)
-     commit(r,createSlot(r.variant==='lab'?'empty':r.variant))
-     log(r,'Tanár','Labor visszaállítva üres állapotba')
-     pushStateToOthers(r,null)
+     resetRoom(r,'Tanár')
      return send({ok:true,lobbies:teacherLobbies()})
     }
     if(url==='/teacher/lobby/export'){
@@ -422,6 +430,10 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    need(p,'A munkamenet lejárt. Lépj be újra.',401)
    let r=p.room;p.seen=Date.now()
 
+   if(url==='/restart'){
+    if((data.resetId||0)===(r.state.resetId||0))resetRoom(r,p.name)
+    return send({rev:r.rev,state:r.state})
+   }
    if(url==='/leave'){leave(data.token,p,'Kilépett');return send({})}
    if(url==='/follow'){
     p.stream?.end()

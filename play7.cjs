@@ -27,6 +27,13 @@ for(const [slot,name] of [['school','Kis iskola'],['site2','Két telephely'],['e
   assert.deepEqual((await saveState()).extra.school.power,{sockets:{},breaker:{},battery:{}})
   await key('Escape')
  }
+ if(slot==='empty'){
+  await click('#restartGame')
+  await click('#confirmRestart')
+  await page.waitForSelector('#gameMenu',{state:'hidden',timeout:3500})
+  assert.equal((await saveState()).extra.school.pc.ip,'10.1.1.2')
+  await key('Escape')
+ }
  await click('#returnHome')
  await click('#skipSave')
  await page.waitForSelector('[data-do=level]')

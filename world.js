@@ -1357,9 +1357,9 @@ function snapToWall(tx,tz,fy,rIdx){
  }
  return bestD<4.8?best:null
 }
-let placingId=''
+let placingId='',placementError=''
 function setPlaceGhost(kind,rot=0,id=''){
- ghostPos=null;placeRot=rot
+ ghostPos=null;placeRot=rot;placementError=''
  if(kind&&kind===placeKind)return
  placingId=id||({wr:'WR1',srv:'SRV',ph1:'PH1',ph2:'PH2',ap1:'AP1',ap2:'AP2',ap3:'AP3',ap4:'AP4'})[kind]||''
  placeKind=kind;ghostMat.color.set(0x2563eb)
@@ -1396,13 +1396,19 @@ function touchesStation(x,z,y){
         furniture.some(b=>Math.abs(b.y-y)<1&&inside(b,x,z))||
         y>3&&upstairsBlocks.some(b=>(!b.rack2Only||!site2Mode)&&inside(b,x,z))
 }
+function currentRoom(){
+ return floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
+}
 function placement(gx,gz){
  const x=+gx.toFixed(2),z=+gz.toFixed(2),parts=footprint(placeKind,x,z,placeRot)
  const room=placementRoom(parts,floorY,site2Mode,schoolMode)
+ if(placeKind==='strip'&&(room!==currentRoom()||
+    room===3&&schoolMode&&(x>7.05)!==(pos.x>7.05)||
+    room===5&&(x>22.6)!==(pos.x>22.6)))return null
  const fixed=room===3?upstairsBlocks.filter(o=>!o.rack2Only||!site2Mode):blocks
  if(room<0||parts.some(b=>inside(b,pos.x,pos.z,.26)||overlaps(b,stairZone)||
    fixed.some(o=>overlaps(o,b))||
-   stripFootprints.some(o=>Math.abs(o.y-floorY)<1&&overlaps(o,b))||
+   stripFootprints.some(o=>o.id!==placingId&&Math.abs(o.y-floorY)<1&&overlaps(o,b))||
    furniture.some(o=>o.id!==placingId&&Math.abs(o.y-floorY)<1&&overlaps(o,b))||
    schoolMode&&schoolBlocks.some(o=>Math.abs(o.floor-floorY)<1&&overlaps(o,b))||
    site2Mode&&room===5&&site2Blocks.some(o=>overlaps(o,b))||
@@ -1922,6 +1928,8 @@ function update(dt,time,keys,work){
    const reach=placeKind==='strip'?T.MathUtils.clamp(1.48/Math.tan(Math.max(.4,-pitch)),.65,2.4):2.8
    let gx=pos.x-Math.sin(yaw)*reach,gz=pos.z-Math.cos(yaw)*reach
    ghostPos=placement(gx,gz)
+   placementError=ghostPos&&placeKind==='strip'&&placingId?outlets.stripError(placingId,ghostPos):''
+   if(placementError)ghostPos=null
    ghostMat.color.set(ghostPos?0x2563eb:0xe23e39)
    ghostGroup.position.set(gx,ghostPos?.y??floorY,gz)
    let turn=placeRot-ghostGroup.rotation.y
@@ -1998,7 +2006,7 @@ function update(dt,time,keys,work){
   for(let g of hidden)g.visible=true
  }else render(camera)
  hand.visible=showHand;phoneHand.visible=showPhone;liveTrail.visible=showTrail
- let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
+ const roomIdx=currentRoom()
  let subRoom=site2Mode&&floorY<2&&pos.z>5.85?9:floorY>=FL2/2?(schoolMode&&pos.x>=7.05?5:3):(site2Mode&&pos.z>=wallZ&&pos.x>=5.95?(pos.x<12.00?9:pos.x<18.35?6:pos.x<22.60?7:8):roomIdx)
  let aim=target()
  return {target:aim,yaw,pos,blocks,lab:roomIdx>0,room:roomIdx,subRoom,school:schoolMode,site2:site2Mode,floor:floorY>=FL2/2?2:1,ghostPos}
@@ -2018,7 +2026,7 @@ function available(st){
  return true
 }
 function target(){
- let roomIdx=floorY>=FL2/2?3:pos.z>=wallZ?(site2Mode&&pos.x>=18.20?5:schoolMode&&pos.x>=5.95?4:0):pos.x>=5.95?2:1
+ const roomIdx=currentRoom()
  let f=Math.cos(pitch),dir={x:-Math.sin(yaw)*f,y:Math.sin(pitch),z:-Math.cos(yaw)*f}
  let q=!carryRef&&outlets.hit(camera.position,dir,roomIdx)||selectTarget(dynamicStations.length?stations.concat(dynamicStations):stations,camera.position,dir,roomIdx,available)
  if(!q)return null
@@ -2092,7 +2100,7 @@ function status(s,owner){
  }
  eachRack((unit,n)=>{unit.sync(s,n);unit.hold(carryRef)})
  syncSandbox3D(s)
- stripFootprints=Object.values(s.power?.strips||{}).map(q=>({...footprint('strip',q.x,q.z,q.ry)[0],y:q.y}))
+ stripFootprints=Object.entries(s.power?.strips||{}).map(([id,q])=>({id,...footprint('strip',q.x,q.z,q.ry)[0],y:q.y}))
  outlets.sync(s,stations)
  for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
  for(const b of blinks)b.userData.on=s.rackSlots[b.userData.rack]?.some(id=>powered(s,id))
@@ -2163,5 +2171,5 @@ function status(s,owner){
  }
 }
 graphics.init();resize()
-return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
+return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

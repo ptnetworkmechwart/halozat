@@ -1,6 +1,6 @@
 // The dialog is independent of the current game view. Resuming must not
 // recreate a rack, cancel a loose wire, or disconnect a co-op session.
-export function gameMenu({online,description,pause,resume,save,load,graphics,leave,inGame}){
+export function gameMenu({online,description,pause,resume,save,load,restart,graphics,leave,inGame}){
  const $=id=>document.getElementById(id)
  const dialog=$('gameMenu')
  let busy=false,confirmed=false,fromPause=false,afterClose=0
@@ -34,6 +34,7 @@ export function gameMenu({online,description,pause,resume,save,load,graphics,lea
   $('menuContext').textContent=confirm
    ?'A mentést fájlként töltheted le a gépedre. '+(online?'A közös laborban végzett módosítások kilépés után is megmaradnak.':'A korábbi automatikus mentéseid megmaradnak.')
    :description()+(online?' · A társad közben tovább játszhat.':'')
+  $('restartActions').hidden=true
   $('pauseActions').hidden=confirm
   $('exitActions').hidden=!confirm
   $('menuExit').hidden=confirm
@@ -42,7 +43,7 @@ export function gameMenu({online,description,pause,resume,save,load,graphics,lea
  }
  function dismiss(){
   if(busy)return
-  if(!$('exitActions').hidden&&fromPause){show();return}
+  if(!$('restartActions').hidden||(!$('exitActions').hidden&&fromPause)){show();return}
   dialog.close()
   resume()
  }
@@ -88,6 +89,29 @@ export function gameMenu({online,description,pause,resume,save,load,graphics,lea
    setBusy(false)
   }
   dismiss()
+ }
+ $('restartGame').onclick=()=>{
+  $('pauseActions').hidden=$('menuExit').hidden=true
+  $('restartActions').hidden=false
+  $('gameMenuTitle').textContent=online?'Újrakezditek a közös pályát?':'Újrakezded a pályát?'
+  $('menuContext').textContent=(online?'A változás mindkettőtöket érint. ':'')+
+   'Minden eszköz kikapcsol. A kábelek, az elosztók és a saját beállítások törlődnek. Az automatikus mentést felülírjuk. A fájlba mentett játékok megmaradnak.'
+  status('')
+  $('cancelRestart').focus()
+ }
+ $('cancelRestart').onclick=dismiss
+ $('confirmRestart').onclick=async()=>{
+  if(busy)return
+  setBusy(true)
+  try{
+   if(online)status('A közös pálya újraindítása…')
+   await restart()
+  }catch{
+   status('Nem sikerült újrakezdeni a pályát. Próbáld újra.',true)
+   return
+  }finally{setBusy(false)}
+  dialog.close()
+  resume()
  }
  $('returnHome').onclick=$('menuExit').onclick=()=>show(true)
  $('saveExit').onclick=()=>finish(true)

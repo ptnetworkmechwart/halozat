@@ -46,6 +46,7 @@ export function connectionInfo(){
  return status+(remote?' · Társad: '+remote.name:'')
 }
 
+export let restartRoom
 export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  if(!online)return
  let token=online.token,ws=null,lost=false,syncing=false,syncTimer=0,localDirty=false,pendingForce=false,seq=0,pendingAck=null
@@ -61,11 +62,21 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
   return r.json()
  }
 
+ restartRoom=async()=>{
+  const result=await post('/restart',{resetId:online.state.resetId||0})
+  applyIncomingState(result.rev,result.state)
+ }
+
  function applyIncomingState(rev,incoming,conflict='',sentBase=null,tick=false){
   if(rev<online.rev)return
   if(incoming){
    let current=JSON.parse(JSON.stringify(snapshot())),next
-   if(sentBase){
+   if((incoming.resetId||0)!==(online.state.resetId||0)){
+    // Reset supersedes even local edits waiting for an acknowledgement.
+    next=incoming
+    localDirty=pendingForce=false
+    events=[];lastSentPose=null;lastBackupAt=0
+   }else if(sentBase&&(sentBase.resetId||0)===(incoming.resetId||0)){
     try{next=combine(sentBase,current,incoming)}
     catch{next=incoming;conflict=conflict||'Egyidejű módosítás, ellenőrizd a közös állapotot.'}
    }else{

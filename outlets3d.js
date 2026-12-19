@@ -87,22 +87,45 @@ export function outletScene(scene,sign){
   targets.set(q.id,{id:q.id,room:q.room,pos,face,seat,zone:powerZone(s,q),ry:q.ry})
   push(voltage,face.clone().multiply(new M().makeTranslation(0,.117,.022)))
  }
- function addStrip(s,id,q){
+ function stripLayout(s,id,q){
   const matrix=new M().makeRotationY(q.ry).setPosition(q.x,q.y,q.z)
   const at=(x,y,z)=>new V(x,y,z).applyMatrix4(matrix)
   const pos=at(-.33,.135,0)
   const u={id,ext:true,room:q.room,pos,floor:q.y,stem:[at(-.5,.055,0),at(-.568,.032,.036)]}
   u.zone=powerZone(s,{room:u.room,x:u.pos.x})
   u.loose=matrix.clone().multiply(new M().makeRotationY(half).setPosition(-.66,.067,.08))
+  const ports=[]
+  for(let i=0;i<4;i++){
+   const key=id+'.'+(i+1),x=-.155+i*.17
+   const face=matrix.clone().multiply(new M().makeRotationX(-half).setPosition(x,.12,0))
+   ports.push({id:key,strip:id,pos:at(x,.16,0),room:q.room,zone:u.zone,face,seat:face.clone().multiply(new M().makeTranslation(0,-.01,.041))})
+  }
+  return {matrix,u,ports}
+ }
+ function addStrip(s,id,q){
+  const {matrix,u,ports}=stripLayout(s,id,q)
   sources.set(id,u);bodies.push(u)
   push(stripBody,matrix)
   rocker.setColorAt(rocker.count,new T.Color(!q.on?0x5e2834:supplied(s,id)?0x21cd83:0xff4a29))
   push(rocker,matrix.clone().multiply(new M().makeRotationZ(q.on ? .15 : -.15).setPosition(-.33,.127,0)))
-  for(let i=0;i<4;i++){
-   const key=id+'.'+(i+1),x=-.155+i*.17
-   const face=matrix.clone().multiply(new M().makeRotationX(-half).setPosition(x,.12,0))
-   targets.set(key,{id:key,strip:id,pos:at(x,.16,0),room:q.room,zone:u.zone,face,seat:face.clone().multiply(new M().makeTranslation(0,-.01,.041))})
+  for(const port of ports)targets.set(port.id,port)
+ }
+ // Use the proposed plug positions, including rotation, for every attached lead.
+ function stripError(id,q){
+  if(!state.power.strips?.[id])return 'Az elosztó már nincs itt.'
+  const {u,ports}=stripLayout(state,id,q)
+  const dest=destination(state,id)
+  if(dest){
+   const error=reachError(u,targets.get(dest))
+   if(error)return powerName(id)+' · '+error
   }
+  for(const port of ports){
+   const owner=occupant(state,port.id)
+   if(!owner)continue
+   const error=reachError(sources.get(owner),port)
+   if(error)return powerName(owner)+' · '+error
+  }
+  return ''
  }
  function sync(s,list){
   state=s;stations=list
@@ -166,7 +189,9 @@ export function outletScene(scene,sign){
    aim(u,new V(0,0,.025).applyMatrix4(u.loose),.066,'lead')
   return best
  }
- return {add,rack,sync,hit,grip:id=>motion.grip(id,sources),tick:(dt,time,camera,walk,bob)=>motion.tick(dt,time,camera,sources,walk,bob),
+ return {add,rack,sync,hit,stripError,cancelMotion(s){
+   if(motion.moving){motion.finish();sync(s,stations)}
+  },grip:id=>motion.grip(id,sources),tick:(dt,time,camera,walk,bob)=>motion.tick(dt,time,camera,sources,walk,bob),
   canReach:(id,key)=>reachError(sources.get(id),targets.get(key)),has:id=>sources.has(id),
   get length(){return motion.length},get moving(){return motion.moving}}
 }
