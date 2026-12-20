@@ -117,6 +117,11 @@ export function optics(renderer,scene,floors){
  target.texture.minFilter=T.LinearMipmapLinearFilter
  const reflection={value:target.texture},projector={value:new T.Matrix4()},level={value:-20}
  const inverseFloor=new T.Matrix4()
+ // The old projector still maps world positions into the previous image.
+ // With a blurred floor this permits small head movements without a second
+ // scene render on every frame. Refresh immediately on cuts or shadow edits.
+ const eye=new T.Vector3(),rotation=new T.Quaternion(),projection=new T.Matrix4()
+ let stamp=-Infinity,lastFloor=-1
  function reflect(camera,closeup){
   level.value=-20
   if(closeup||camera.rotation.x>.7)return
@@ -124,6 +129,12 @@ export function optics(renderer,scene,floors){
   const y=p.y>5.1?4.1:p.x>18.35 ? .034 : 0
   if(p.y-y<.1)return
   level.value=y
+  const now=performance.now()
+  if(y===lastFloor&&!renderer.shadowMap.needsUpdate&&now-stamp<175&&
+     eye.distanceToSquared(p)<.14*.14&&Math.abs(rotation.dot(camera.quaternion))>.99975&&
+     projection.equals(camera.projectionMatrix))return
+  eye.copy(p);rotation.copy(camera.quaternion);projection.copy(camera.projectionMatrix)
+  stamp=now;lastFloor=y
   mirror.position.y=y+.008
   mirror.updateMatrixWorld()
   camera.updateMatrixWorld()
@@ -139,7 +150,8 @@ export function optics(renderer,scene,floors){
   const aw=Math.ceil(w/2),ah=Math.ceil(h/2)
   beauty.setSize(w,h)
   contact.setSize(aw,ah)
-  target.setSize(Math.min(768,aw),Math.min(512,ah))
+  const mw=Math.min(640,aw),mh=Math.min(416,ah)
+  if(target.width!==mw||target.height!==mh){target.setSize(mw,mh);lastFloor=-1}
   uniforms.pixel.value.set(1/w,1/h)
   uniforms.aoPixel.value.set(1/aw,1/ah)
   uniforms.inverseLens.value.copy(camera.projectionMatrixInverse)
@@ -155,6 +167,7 @@ export function optics(renderer,scene,floors){
   renderer.render(quad,screen)
  }
  function release(){
+  lastFloor=-1
   for(const rt of [beauty,contact,target])rt.dispose()
  }
  return {draw,reflection,projector,level,release,hdr}

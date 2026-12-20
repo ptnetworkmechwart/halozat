@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {optics} from './optics.js'
 import {cabinets,desktopSwitch} from './rackCabinet.js'
+import {equipment,updateDisplays} from './equipment.js'
 import {interior} from './interior.js'
 import {campus} from './campus.js'
 
@@ -131,7 +132,7 @@ function finishMaterial(original,kind,grain,lens){
  return m
 }
 
-export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf}){
+export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf,notebooks,prtGroups,srvDesk,schoolGroup,reduceMotion}){
  const grain=makeGrain(),outdoors=campus(texture,grain)
  const windows=[],floors=[],swaps=[],surfaces=new Map(),lights=[]
  const lens=optics(renderer,scene,floors)
@@ -144,7 +145,7 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
   environment=pmrem.fromScene(room,.02,.1,100,{size:128}).texture
   pmrem.dispose();room.dispose()
  }
- const panels=new Set(),mobileShadows=[],minis=[]
+ const panels=new Map(),mobileShadows=[],minis=[]
  const falloff=texture(256,256,(c,w,h)=>{
   const image=c.createImageData(w,h)
   for(let i=0;i<w*h;i++){
@@ -178,10 +179,18 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
      vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
      float light=smoothstep(.03,.54,r.y+.18*abs(r.x));
      float strip=1.-smoothstep(.032,.15,abs(r.y-.42-.08*r.x));
-     outgoingLight+=vec3(.74,.87,1.)*(.018*light+.014*strip+.004*(1.+r.x));
+     // Soft room reflections on the glass. Keep the centre clear for text.
+     vec2 uv=vEmissiveMapUv;
+     vec2 pane=(uv-.5)*vec2(.74,.5)+vec2(r.x*.5,r.y*.36);
+     float window=1.-smoothstep(.22,.31,abs(pane.y-.13));
+     float blinds=smoothstep(.02,.13,abs(fract(pane.x*5.)-.5));
+     float reflection=window*blinds*smoothstep(.22,.71,abs(pane.x));
+     float corner=smoothstep(.13,.74,length(uv-.5));
+     outgoingLight+=vec3(.74,.87,1.)*(.024*light+.013*strip+.008*corner+.042*reflection+.004*(1.+r.x));
      #include <opaque_fragment>
     `)
    }
+   panels.get(m.map).lcd=lcd
    return lcd
   }
   if(m===glassMat)return glazing(.185)
@@ -201,8 +210,9 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
   if(c===0x3f7d32||c===0x5d9b49)kind='grass'
   if(kind)return finishMaterial(m,kind,grain,lens)
  }
+ let gear
  function register(root,on=false){
-  for(const m of monitors)panels.add(m.tex)
+  for(const m of monitors)panels.set(m.tex,m)
   root.traverse(o=>{
    if(o.userData.switchFront){
     desktopSwitch(o)
@@ -226,8 +236,11 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
    }
    if(m.map===floorTile||m.map===tile||m===woodFloor)floors.push(o)
   })
+  gear?.syncNotebooks(on)
  }
  register(scene)
+ gear=equipment({texture,pcGroups,srvDesk,notebooks,prtGroups,schoolGroup,reduceMotion})
+ gear.syncNotebooks(false)
  const cabinetsVisible=cabinets({rackHousings,texture,wrGroup,wrShelf})
  const decorate=interior({windows,doors,pcGroups,chairs,texture,footShadow})
  scene.add(outdoors)
@@ -243,6 +256,7 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
  scene.add(sun,sun.target)
  function enable(on){
   lampTop.shadow.intensity=on ? .38 : 1
+  gear.enable(on)
   cabinetsVisible(on)
   for(const g of minis)g.visible=on
   decorate(on)
@@ -267,5 +281,5 @@ export function detailScene({scene,renderer,texture,tile,floorTile,city,woodFloo
    sun.shadow.map=null
   }
  }
- return {enable,register,render:lens.draw}
+ return {enable,register,render(camera,closeup){gear.update(camera);updateDisplays(monitors,texture);lens.draw(camera,closeup)}}
 }

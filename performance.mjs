@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {qualityController} from './film.js'
+import {qualityController,detailBudget} from './film.js'
 import {peerTrack,sampleMs} from './motion.js'
 
 // Explicit quality, deliberate idle and an isolated hitch must not trigger a downgrade.
@@ -18,6 +18,18 @@ for(let i=0;i<50;i++)q.sample(100,false)
 assert.equal(q.level,0)
 q.reset('fast')
 assert.equal(q.level,1)
+const detail=detailBudget()
+for(let i=0;i<100;i++)detail.sample(i===4?180:1000/60)
+assert.equal(detail.scale,1)
+for(let i=0;i<50;i++){detail.sample(0);detail.sample(65)}
+assert.equal(detail.scale,1)
+for(let i=0;i<110;i++)detail.sample(38)
+assert.equal(detail.scale,.78)
+for(let i=0;i<200;i++)detail.sample(16)
+assert.equal(detail.scale,.78)
+for(let i=0;i<900;i++)detail.sample(16)
+assert.equal(detail.scale,1)
+console.log('PASS detailed resolution hysteresis, interruptions and recovery')
 const software=qualityController(true)
 software.reset('auto')
 assert.equal(software.level,2)

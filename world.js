@@ -408,7 +408,7 @@ for(let i=0;i<9;i++)box(door,(i%3-1)*.04,-.015-Math.floor(i/3)*.035,.04,.027,.02
 light(scene,.67,2.85,-.14,0xfffdf8,2.0,5)
 light(scene,2.43,3.1,-3.9,0xfffbf2,3.4,7.5)
 light(scene,-2.6,3.1,-3.94,0xf5f9ff,3.4,7.5)
-const stations=[...annexStations],monitors=[],animCables=new Map(),anchors={},pcGroups=[],chairs=[]
+const stations=[...annexStations],monitors=[],notebooks=[],animCables=new Map(),anchors={},pcGroups=[],chairs=[]
 const powerLeds=[]
 function monitor(id,lt=false){
  let tex=texture(768,440,()=>{})
@@ -1105,8 +1105,9 @@ for(let i=0;i<3;i++){
  shadow(g,0,.002,0,1.12,.97)
  obj(g,0,.029,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.803,.05,.548,3,.017),mat(0x64748b)))
  box(g,0,.057,-.054,.729,.009,.265,black)
+ const caps=obj(g,0,0,0);caps.userData.mobile=new Map()
  for(let j=0;j<17;j++)for(let k=0;k<6;k++){
- box(g,-.333+j*.0415,.065,-.16+k*.042,.038,.012,.036,j===0&&k===0?0xb45309:dark)
+ box(caps,-.333+j*.0415,.065,-.16+k*.042,.038,.012,.036,j===0&&k===0?0xb45309:dark)
  }
  box(g,0,.055,.177,.275,.005,.151,steel)
  plane(g,-.279,.057,.184,.146,.054,label(names[id],'#1b3a6b','#ffffff',3),-PI/2)
@@ -1115,6 +1116,7 @@ for(let i=0;i<3;i++){
  obj(lid,0,0,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.811,.509,.031,4,.014),mat(black)))
  plane(lid,0,.003,.017,.779,.458,monitor(id,true))
  plane(lid,0,-.239,.017,.099,.017,label('MECHWART','#1e293b','#94a3b8',5))
+ notebooks.push({base:g,lid,caps,model:0})
  circleDot(lid)
  let pos=g.localToWorld(new V(0,.29,-.246))
  stations.push({name:names[id],id,room:0,x:pos.x,y:pos.y,z:pos.z})
@@ -1223,6 +1225,9 @@ function updatePages(s,owner){
   const top=sheetsAt(s,id).at(-1)
   if(top&&top.id!==tray.userData.key)tray.userData.start=performance.now()
   drawPage(tray,top)
+  const mode=prtGroups[id].userData
+  mode.remaining=printerConf(s,id).paper
+  mode.lcd=!powered(s,id)?'off':top?'paper':!mode.remaining?'empty':linkReady(s,id+':LAN')?'ready':'offline'
  }
 }
 const bins=[
@@ -1262,6 +1267,7 @@ let lt4Group=obj(scene,21.55,.034,.55,0,0);lt4Group.userData.mobile=new Map()
  cyl(lt4Group,0,.835,-.12,.018,.44,black,0,PI/2)
  let lid4=obj(lt4Group,0,.995,-.155,-.18)
  obj(lid4,0,0,0,0,0,0,new T.Mesh(new RoundedBoxGeometry(.52,.33,.022,3,.008),mat(black)))
+ notebooks.push({base:lt4Group,lid:lid4,model:1})
  plane(lid4,0,.002,.014,.49,.295,monitor('LT4',true))
  box(lt4Group,.255,.81,-.04,.024,.016,.038,black)
  outlets.add('LT4',lt4Group,-.401,.892,.002,[[-.25,.81,-.03],[-.29,.819,-.022],[-.30,.816,.15],[-.413,.809,.173]],-.5,1,.82)
@@ -1338,6 +1344,7 @@ function fieldUnit(id){
   part(0,.799,0,.68,.038,.442,0x64748b)
   const lid=obj(g,0,1.015,-.228,-.14)
   dynBox(lid,0,0,0,.68,.413,.023,black)
+  notebooks.push({base:g,lid,model:2})
   plane(lid,0,0,.013,.644,.37,monitor(id,true))
   plane(g,0,.82,-.056,.578,.205,texture(600,200,c=>{
    rect(c,'#516078',0,0,600,200)
@@ -1818,7 +1825,7 @@ function addBoxes(parent,m,list){
  }
  parent.add(inst)
 }
-for(let base of [...pcGroups,srvDesk,...Object.values(prtGroups),lt4Group,r2Group,southSeal,labSealNorth,labSealEast,schoolGroup,site2Group]){
+for(let base of [...pcGroups,srvDesk,...notebooks.map(o=>o.caps).filter(Boolean),...Object.values(prtGroups),lt4Group,r2Group,southSeal,labSealNorth,labSealEast,schoolGroup,site2Group]){
  for(let [m,list] of base.userData.mobile)addBoxes(base,m,list)
  delete base.userData.mobile
 }
@@ -1973,6 +1980,10 @@ function paintStartup(m,now){
  rect(g,'#f3b73b',48,337,670*progress,14)
  m.tex.needsUpdate=true
 }
+const hiddenFloor=[]
+function hideOtherFloor(g,upper){
+ if(g.visible&&upper!==(floorY>=2)){hiddenFloor.push(g);g.visible=false}
+}
 function update(dt,time,keys,work){
  if(startingMonitors.size&&time>=nextBootFrame){
   nextBootFrame=time+.5
@@ -2107,13 +2118,16 @@ function update(dt,time,keys,work){
  if(detailed())for(const h of rackHousings)h.spin(time,h.active&&!reduceMotion.matches)
  eachRack(unit=>unit.tick(time,graphics.fast))
  for(let [inst,simple,full] of fineDetails)inst.count=graphics.fast?simple:full
- // The solid slab hides workstations on the other floor away from the stairwell.
- if(graphics.fast&&pos.z<3.5&&(floorY===0||floorY===FL2)){
-  const hidden=pcGroups.filter(g=>g.visible&&(g.position.y>=2)!==(floorY>=2))
-  for(let g of hidden)g.visible=false
-  render(camera)
-  for(let g of hidden)g.visible=true
- }else render(camera)
+ // Keep all casters when regenerating the sun map and at the stairwell.
+ if(pos.z<3.5&&(floorY===0||floorY===FL2)&&(graphics.fast||!renderer.shadowMap.needsUpdate)){
+  for(const g of pcGroups)hideOtherFloor(g,g.position.y>=2)
+  for(const h of rackHousings)hideOtherFloor(h.parent,!!h.upper)
+  for(const g of [desk,srvDesk,lt4Group,prtGroups.PRT1,prtGroups.PRT2])hideOtherFloor(g,g.position.y>=2)
+ }
+ try{render(camera)}finally{
+  for(const g of hiddenFloor)g.visible=true
+  hiddenFloor.length=0
+ }
  hand.visible=showHand;phoneHand.visible=showPhone;liveTrail.visible=showTrail
  const roomIdx=currentRoom()
  let subRoom=site2Mode&&floorY<2&&pos.z>5.85?9:floorY>=FL2/2?(schoolMode&&pos.x>=7.05?5:3):(site2Mode&&pos.z>=wallZ&&pos.x>=5.95?(pos.x<12.00?9:pos.x<18.35?6:pos.x<22.60?7:8):roomIdx)
@@ -2212,6 +2226,8 @@ function status(s,owner){
  syncSandbox3D(s)
  stripFootprints=Object.entries(s.power?.strips||{}).map(([id,q])=>({id,...footprint('strip',q.x,q.z,q.ry)[0],y:q.y}))
  outlets.sync(s,stations)
+ for(const [i,g] of pcGroups.entries())g.userData.running=powered(s,allClients[i])
+ srvDesk.userData.running=powered(s,"SRV")
  for(const [id,m,color] of powerLeds)m.material=mat(!supplied(s,id)?0x172135:powered(s,id)?color:amberLed)
  for(const h of rackHousings){
   const slot=h.upper&&site2Mode?5:h.id
@@ -2256,6 +2272,8 @@ function status(s,owner){
   txt(g,sd.link?'#15803d':'#b45309',sd.link?(sd.gateway?'ONLINE · ÁTJÁRÓ OK':'LINK UP · '+sd.peer):'NINCS KÁBEL',32,232,34,'monospace')
   txt(g,'#334155','IP: '+(srv.ip||'Nincs beállítva'),32,292,32,'monospace')
   let badges=[['DHCP',srv.services.dhcp.enabled],['DNS',srv.services.dns.enabled],['HTTP',srv.services.http.enabled]]
+  m.info={name:'SRV-01',heading:'MECHWART  /  SZERVER',ok:sd.link,services:badges,
+   line:sd.link?(sd.gateway?'ONLINE · ÁTJÁRÓ OK':'LINK UP · '+sd.peer):'NINCS KÁBEL',detail:srv.ip||'Nincs beállítva'}
   badges.forEach(([name,on],idx)=>{
    let bx=32+idx*236
    rect(g,on?'#15803d':'#cbd5e1',bx,336,210,64)
@@ -2277,13 +2295,16 @@ function status(s,owner){
  txt(g,'#0f172a',dispName,30,170,74)
  let ok=lt?target:(d.online||d.localDns||v6)
  let col=ok?'#15803d':'#b45309'
- txt(g,col,lt?(target?'COM1  →  '+target:'NINCS KONZOLKÁBEL'):ok?(v6?(d.online?'IPv4 + IPv6  ·  ONLINE':'IPv6  ·  ONLINE'):d.online?'INTERNET  ·  ONLINE':'HELYI HÁLÓZAT  ·  OK'):d.link?'LAN  ·  KORLÁTOZOTT':'KÁBEL KIHÚZVA',31,250,36,'monospace')
- txt(g,'#334155',lt?'9600 baud   8N1   COM1':(target||'0.0.0.0'),32,316,32,'monospace')
+ const line=lt?(target?'COM1  →  '+target:'NINCS KONZOLKÁBEL'):ok?(v6?(d.online?'IPv4 + IPv6  ·  ONLINE':'IPv6  ·  ONLINE'):d.online?'INTERNET  ·  ONLINE':'HELYI HÁLÓZAT  ·  OK'):d.link?'LAN  ·  KORLÁTOZOTT':'KÁBEL KIHÚZVA'
+ const detail=lt?'9600 baud   8N1   COM1':(target||'0.0.0.0')
+ m.info={name:dispName,heading:(site2Mode&&['PC13','PC14','LT4'].includes(id)?'BURGUNDIA':'MECHWART')+'  /  '+(lt?'KONZOL':'MUNKAÁLLOMÁS'),line,detail,lt,ok}
+ txt(g,col,line,31,250,36,'monospace')
+ txt(g,'#334155',detail,32,316,32,'monospace')
  rect(g,'#e2e8f0',32,368,700,20)
  rect(g,col,32,368,ok?700:120,20)
  tex.needsUpdate=true
  }
 }
-graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf:cabShelf.WR1}));resize()
+graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf:cabShelf.WR1,notebooks,prtGroups,srvDesk,schoolGroup,reduceMotion}));resize()
 return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

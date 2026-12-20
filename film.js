@@ -25,6 +25,27 @@ export function qualityController(software=false){
  return {reset,sample,get level(){return level},get fps(){return fps}}
 }
 
+// Adjust only the 3D drawing buffer in detailed mode. Use distinct down/up
+// thresholds and long recovery windows so an isolated stutter has no effect.
+export function detailBudget(){
+ let tier=0,frames=0,total=0,slow=0,quick=0
+ function clear(){frames=total=slow=quick=0}
+ function sample(ms){
+  if(!(ms>0)||ms>250){clear();return false}
+  frames++;total+=ms
+  if(ms>25)slow++
+  if(ms<19)quick++
+  if(total<1500||frames<8)return false
+  if(slow>=frames*.63&&tier<2){tier++;clear();return true}
+  if(quick>frames*.9&&tier>0){
+   if(total<6000)return false
+   tier--;clear();return true
+  }
+  clear();return false
+ }
+ return {sample,reset(){tier=0;clear()},get scale(){return [1,.88,.78][tier]}}
+}
+
 export function film(canvas,scene){
  let mode='auto'
  try{const value=localStorage.getItem(storageKey);if(profiles.includes(value))mode=value}catch{}
@@ -36,7 +57,7 @@ export function film(canvas,scene){
  const renderer=new WebGLRenderer({canvas,...options,context:context||null,antialias:false})
  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!(debug&&/swiftshader|llvmpipe|software renderer|basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))
- const quality=qualityController(software)
+ const quality=qualityController(software),budget=detailBudget()
  let rack=false,fast=false,advanced,buildDetail,active=false
  const shapes=[],surfaces=[],lambert=new Map()
  function collectDetails(o){
@@ -63,7 +84,7 @@ export function film(canvas,scene){
  function resize(){
   // Keep the rack readable and the HTML interface at native resolution.
   const pixels=rack&&fast?1150000:[2950000,760000,360000,205000][quality.level]
-  const ratio=Math.min(devicePixelRatio,fast?1:1.6,Math.sqrt(pixels/Math.max(1,innerWidth*innerHeight)))
+  const ratio=Math.min(devicePixelRatio,fast?1:1.6,Math.sqrt(pixels/Math.max(1,innerWidth*innerHeight)))*(active&&!rack?budget.scale:1)
   if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio)){
    renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
   }
@@ -91,11 +112,12 @@ export function film(canvas,scene){
  }
  function select(value){
   if(!profiles.includes(value))return
-  mode=value;quality.reset(mode);apply()
+  mode=value;budget.reset();quality.reset(mode);apply()
   try{localStorage.setItem(storageKey,mode)}catch{}
  }
  function measure(ms){
   if(quality.sample(ms,mode!=='detail'))apply()
+  if(active&&budget.sample(rack?0:ms))resize()
  }
  function render(camera,closeup=false){
   if(rack!==closeup){rack=closeup;resize()}
