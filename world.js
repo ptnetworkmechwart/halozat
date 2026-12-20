@@ -1028,7 +1028,8 @@ function buildPhone(id,name,x,y0,z,ry,roomIdx){
 buildPhone('PH1','TEL-01',.48,0,2.55,-.35,0)
 buildPhone('PH2','TEL-02',2.8,FL2,2.15,.25,3)
 // Physical 3D Equipment Cabinet (ESZKÖZSZEKRÉNY) in Szerverlabor — holds WR1, TEL-01, TEL-02, access points
-const cabShelf={}
+const cabShelf={},shipment=new T.Group()
+let readyAt=0
 {
  let cab=obj(scene,4.95,0,4.65,0,-PI/2)
  obstacle(4.95,4.65,.54,.98)
@@ -1071,6 +1072,14 @@ const cabShelf={}
   cyl(g,0,.025,0,.08,.01,0x2563eb)
   cabShelf[id]=g
  }
+ // The parcel fits on the bottom shelf, clear of the cabinet controls.
+ cab.add(shipment);shipment.position.set(0,.27,.11);shipment.visible=false
+ dynBox(shipment,0,0,0,.7,.36,.35,0xb87b3d)
+ dynBox(shipment,0,.002,0,.087,.363,.354,0xe6b46a)
+ dynBox(shipment,0,.182,0,.695,.004,.008,0x71431f)
+ plane(shipment,-.171,.015,.178,.265,.123,label('NETSHIFT','#f8f2de','#29374c',2.2,.46))
+ plane(shipment,.184,0,.179,.172,.095,label('↑ ↑','#f2ca8b','#513a29',1.8,.72))
+ stations.push({name:'CSOMAG · ÁTVÉTEL',id:'shipment',room:0,x:4.61,y:.27,z:4.65})
  stations.push({name:'ESZKÖZSZEKRÉNY',id:'cabinet',room:0,x:4.52,y:1.45,z:4.65})
 }
 // First-person held iPhone in left hand when carrying TEL-01 / TEL-02!
@@ -1691,6 +1700,7 @@ function syncSandbox3D(s){
   const key=JSON.stringify([s.variant,w.a,w.b,w.type,a,b])
   if(!animCables.has(key))animCables.set(key,floorCable(w,a,b,nextLane()))
   const rec=animCables.get(key)
+  rec.a=w.a;rec.b=w.b
   rec.target=1;rec.active=state(s,w)==='COM'||linkReady(s,w.a)
  }
  let dSig=JSON.stringify([s.variant,wallOutletDefs.map(w=>s.wallRuns?.[w.id]?.outlet),wp,sb?.placed,s.rackSlots,s.ties,s.cables.filter(w=>w.via?.length)])
@@ -2029,7 +2039,17 @@ const hiddenFloor=[]
 function hideOtherFloor(g,upper){
  if(g.visible&&upper!==(floorY>=2)){hiddenFloor.push(g);g.visible=false}
 }
+const locatorMat=new T.MeshBasicMaterial({color:0xffcb16})
+let traced=null,traceUntil=0
+function traceWire(w){
+ for(const rec of animCables.values())if(rec.target&&rec.a===w.a&&rec.b===w.b){
+  traced=rec;traceUntil=performance.now()+20000;return true
+ }
+ return false
+}
 function update(dt,time,keys,work){
+ if(traced&&performance.now()>traceUntil)traced=null
+ shipment.visible=!!readyAt&&labNow()>=readyAt
  if(startingMonitors.size&&time>=nextBootFrame){
   nextBootFrame=time+.5
   const now=labNow()
@@ -2090,6 +2110,9 @@ function update(dt,time,keys,work){
  outlets.tick(dt,time,camera,walk,sway)
  // Animate floor cables unrolling + data packet pulses traveling along active floor cables
  for(let [key,c] of animCables){
+  if(c===traced&&c.target){
+   c.normalMat??=c.mesh.material;c.mesh.material=locatorMat
+  }else if(c.normalMat){c.mesh.material=c.normalMat;delete c.normalMat}
   if(!c.target&&(c.progress<=0||reduceMotion.matches)){
    scene.remove(c.mesh,...c.pulses);c.path.dispose();animCables.delete(key);continue
   }
@@ -2156,6 +2179,7 @@ function update(dt,time,keys,work){
  return {target:aim,yaw,pos,blocks,lab:roomIdx>0,room:roomIdx,subRoom,school:schoolMode,site2:site2Mode,floor:floorY>=FL2/2?2:1,ghostPos}
 }
 function available(st){
+ if(st.id==='shipment')return shipment.visible
  let {id,pcIdx}=st
  if(pcIdx!==undefined)return pcGroups[pcIdx].visible
  if(id==='SRV')return srvDesk.visible
@@ -2230,6 +2254,7 @@ function jump(lab){
 let lastScene=''
 const buildWall=wallScene({scene,camera,wallOutletDefs,adminWallDefs,mounts:[...apMountPoints,...riserDefs],mat,texture,noise,reduceMotion})
 function status(s,owner){
+ readyAt=s.market?.parcel?.ready||0
  buildWall.sync(s)
  updatePages(s,owner)
  // Reopening an unchanged terminal or menu needs no network or texture rebuild.
@@ -2327,5 +2352,5 @@ function status(s,owner){
  }
 }
 graphics.init(()=>detailScene({scene,renderer,texture,tile,floorTile,city,woodFloor,ao,key,lampTop,monitors,glassMat,deskTop,doors,pcGroups,chairs,rackHousings,wrGroup,wrShelf:cabShelf.WR1,notebooks,prtGroups,srvDesk,schoolGroup,reduceMotion}));resize()
-return {position,pose,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
+return {position,pose,traceWire,buildWall,graphics,outlets,placementPoint:()=>ghostPos,placementError:()=>placementError,restore,target,peerView,peerMoving,leap,anchor,update,look,status,wiring,closeup,ghost:(...a)=>(activeHw||hw).ghost(...a),jump,setCarry,setCarryPhone,setPlaceGhost}
 }

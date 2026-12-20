@@ -1,3 +1,4 @@
+import {shortage,cableKind} from './market.js'
 import {wallPower,supplyArea,sameArea,maxStrips,migrateSockets} from './mains.js'
 export const accessPoints=['AP1','AP2','AP3','AP4']
 import {labNow} from './labClock.js'
@@ -101,6 +102,7 @@ export function patch(s,a,b,type,previous){
  if(!(wanSer(a)&&wanSer(b)))return 'A Serial (WAN) kábel két soros WAN port (Se0/0/0, Se0/0/1 vagy WAN-S1/S2) közé való.'
  }else if(serial(a)||serial(b))return 'Ehhez az aljzathoz válaszd a konzolkábelt.'
  else if(wanSer(a)||wanSer(b))return 'Soros WAN porthoz (Se0/0/0, Se0/0/1) válaszd a piros Serial (WAN) kábelt!'
+ const missing=shortage(s,cableKind(type));if(missing)return missing
  let rec={a,b,type}
  if(type==='ser'){
   if(s.devices[dev(a)]&&s.devices[dev(b)])rec.dce=a

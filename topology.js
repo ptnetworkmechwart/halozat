@@ -435,7 +435,7 @@ export function drawTopology(canvas,s,net=network(s)){
   let st=state(s,w)
   let ok=st==='COM'||st==='UP'&&linkReady(s,w.a)
   let isRiser=dev(w.a)==='RISER'||dev(w.b)==='RISER'
-  edges.push({a:w.a,b:w.b,type:isRiser?'riser':w.type,ok,st,dce:dceEnd(s,w)})
+  edges.push({a:w.a,b:w.b,tag:w.tag,type:isRiser?'riser':w.type,ok,st,dce:dceEnd(s,w)})
  }
 
  // Helper to compute clean start/end anchor on exact port chip or device border
@@ -498,6 +498,7 @@ export function drawTopology(canvas,s,net=network(s)){
    else if(e.dce===e.b)bb+=' ⏱'
   }
   let txt=ba&&bb?(ba+' ↔ '+bb):(ba||bb)
+  if(e.tag)txt=e.tag+' · '+txt
   if(txt)pillQueue.push({pa,pb,cx,cy,txt,col})
  }
 

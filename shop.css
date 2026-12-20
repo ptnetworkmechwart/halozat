@@ -1,0 +1,57 @@
+.ruleTabs,.supTabs{display:flex;gap:8px}
+.ruleTabs button,.supTabs button,.kit nav button{border:1px solid #d0dae6;border-radius:6px;padding:12px 14px;text-align:left;background:#fff;color:#2d496d;font-weight:600;flex:1}
+.ruleTabs b{display:block;font:700 22px Cond,sans-serif}
+.ruleTabs button[aria-pressed=true],.supTabs .current,.kit nav button.current{background:#193965;color:white;border-color:#193965;box-shadow:inset 4px 0 #f1b643}
+.hub .ruleHelp{margin:12px 2px 18px;font-size:15px}
+#window.supply{width:min(980px,95vw);max-height:92vh;height:auto;color:#183558;background:#f1f5fa}
+.supTabs{padding:15px 20px 0}
+.supTabs button{text-align:center}
+#supBody{overflow:auto;min-height:0;padding:16px 20px 0;line-height:1.4;font:16px/1.45 Barlow,system-ui}
+#supBody h2{color:#193659;font:700 28px Cond,sans-serif}
+#supBody p{margin:11px 0 16px}
+.supHeader,.delivery,.receipt,.orderBar,.pinRow,#tagForm{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.supHeader>div+div{text-align:right}
+.supHeader b{display:block;color:#12654e;font-size:22px}
+.supHeader small,.product span{font:600 12px var(--mono);letter-spacing:.35px;color:#516684}
+.supGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.product,.receipt,.kit section{padding:14px;background:white;border-radius:8px;border:1px solid #d5dfe9}
+.product{display:flex;gap:12px;align-items:center}
+.productIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:#e6eff9;color:#1c5285;flex:none}
+.productIcon svg{fill:none;width:29px;height:29px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.product:nth-child(n+5) .productIcon{background:#e2f5ef;color:#116954}
+.product:nth-child(n+8) .productIcon{background:#fff1d4;color:#884d14}
+.product strong{font-size:18px}
+.product small{display:block;color:#506481;letter-spacing:0;font:15px/1.4 Barlow,sans-serif}
+.amount{margin-left:auto;text-align:right;font-size:16px;white-space:nowrap}
+.amount div{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:3px}
+.amount div button,.wireColors button{background:#edf3fa;border:1px solid #d3deec;border-radius:5px;color:#143661;padding:4px 10px;font-weight:600}
+.amount button:disabled,.wireColors button:disabled{opacity:.42}
+.amount output{min-width:18px;text-align:center}
+.amount button[data-refund]{color:#8e4a19;font-size:14px;text-decoration:underline}
+.receipt,.delivery{margin:8px 0}
+.delivery{background:#d6f5eb;color:#0d5845;padding:10px 14px;border-radius:6px}
+.orderBar{position:sticky;bottom:0;background:#18365c;color:white;margin:0 -20px;padding:12px 20px}
+.orderBar .action{background:#f9c155;color:#192f4c;min-width:188px}
+#supBody .action:disabled{opacity:.55}
+.kit{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;margin-bottom:20px}
+.kit nav button{display:block;margin-bottom:7px;width:100%}
+.kit section{padding:20px;min-height:325px;overflow-wrap:anywhere}
+.kit input,.kit select{width:100%;padding:10px;color:#142d49;background:#f4f7fb;border:1px solid #bfcede;border-radius:5px}
+.kit ol{list-style:decimal inside;margin:16px 0}
+.kit li{padding:7px 0;border-bottom:1px solid #dfebf7}
+.lcdRead{background:#0f273b;border-radius:9px;color:#95f8dc;padding:20px;font:15px/1.55 var(--mono);margin:14px 0}
+.lcdRead>b{display:block;font-size:38px}
+.lcdRead small{color:white;display:block;margin-bottom:8px}
+.pinRow{margin:7px 0}
+.pinRow b{display:block;flex:1;text-align:center;padding:7px 0;border-radius:4px;background:#184653;animation:pinOn .33s ease calc(var(--step)*.27s) forwards}
+@keyframes pinOn{to{background:#43ddb1;color:#0e2937}}
+@media(prefers-reduced-motion:reduce){.pinRow b{animation:none;background:#276055}}
+.pinSlots,.wireColors{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 0}
+.pinSlots div{background:#e9eff7;border-radius:4px;height:56px;padding:7px;text-align:center}
+.kit i{display:block;height:13px;border:1px solid #52688266;border-radius:3px;margin:4px auto;min-width:14px}
+.wireColors{grid-template-columns:repeat(4,1fr);margin:14px 0}
+.wireColors button{padding:6px;font-size:14px}
+#tagForm{margin:14px 0}
+#tagForm input{flex:1}
+@media(max-width:850px){.supGrid{grid-template-columns:1fr}.kit{grid-template-columns:1fr}.kit nav{display:flex;flex-wrap:wrap;gap:4px}.kit nav button{padding:6px;white-space:nowrap;margin:0}.supTabs button{padding:7px 4px;font-size:14px}.wireColors{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.productIcon{display:none}.product{padding:8px}.orderBar{flex-wrap:wrap}.pinRow{gap:4px}.kit section{padding:10px}.kit i{min-width:5px}.amount div button{padding:4px 8px}}

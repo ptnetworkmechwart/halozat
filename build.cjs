@@ -8,7 +8,7 @@ for(let [name,family,weights] of [['Barlow','barlow',[400,600]],['Cond','barlow-
  css+='@font-face{font-family:'+name+';font-weight:'+w+';src:url(data:font/woff2;base64,'+file.toString('base64')+');unicode-range:'+(lang==='latin'?'U+0000-00FF,U+2000-206F':'U+0100-024F')+'}'
  }}
 let code=require('esbuild').buildSync({entryPoints:['app.js'],bundle:true,minify:true,write:false,target:'es2020'}).outputFiles[0].text
-const path=require('path'),outHtml=read('page.html').replace('/*STYLE*/',()=>css+read('style.css')+read('cable.css')+read('modes.css')+read('shift.css')).replace('/*GAME*/',()=>code.replace(/<\/script/gi,'<\\/script'))+'\n<!--'+licenses.replaceAll('--','—')+'-->'
+const path=require('path'),outHtml=read('page.html').replace('/*STYLE*/',()=>css+read('style.css')+read('cable.css')+read('modes.css')+read('shift.css')+read('shop.css')).replace('/*GAME*/',()=>code.replace(/<\/script/gi,'<\\/script'))+'\n<!--'+licenses.replaceAll('--','—')+'-->'
 const distDir=path.resolve('dist')
 fs.mkdirSync(distDir,{recursive:true})
 fs.writeFileSync(path.join(distDir,'NetShift.html'),outHtml)

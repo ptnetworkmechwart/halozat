@@ -8,6 +8,8 @@ A webes főmenüben kattints a kívánt pályára. Közös játékban a lobbi p�
 
 | Billentyű | Funkció |
 | --- | --- |
+| I | Webshop, raktárkészlet, bizonylatok |
+| K | Szerszámosláda |
 | WASD, egér | Mozgás és körülnézés |
 | E | Kijelölt eszköz használata, kábelvég csatlakoztatása vagy eszköz lerakása |
 | M | Topológia és kábelvizsgáló |
@@ -272,6 +274,29 @@ A belső hálózatra csatlakozó PC-nek állíts be `192.168.10.2` címet, `255.
 A NetShift helyi tesztoldalakat jelenít meg. A `facebook.com`, `cisco.com`, `google.com`, `wikipedia.org`, `youtube.com`, `microsoft.com`, `github.com` és `netshift.test` címek `www.` előtaggal is működnek. A játékban a DHCP-s ISP automatikusan kezeli a címfordítást, amíg nem állítasz be kézi NAT-ot. Kézi NAT esetén az inside és az outside portot, az ACL-t és az overload interfészt is be kell állítanod.
 
 **Hibakeresés.** Töröld az alapértelmezett útvonalat. Ellenőrizd külön az ISP átjáróját és a külső IP-címet. Ezután állítsd vissza az útvonalat, töröld a PC DNS-címét és ürítsd a gyorsítótárat az `ipconfig /flushdns` paranccsal. Melyik esetben működik még az IP-címes elérés?
+
+## Webshop és szerszámosláda
+
+**Sandbox** módban kötelező feladat, pénzkeret és várakozás nélkül építkezhetsz mindhárom pályán. A fizikai feltételek, az áramellátás és az eszközök férőhelyei továbbra is számítanak. A korábbi egyjátékos mentések itt folytathatók.
+
+**Gazdálkodás** módban pályánként külön mentés és 500 000 Ft virtuális pénz jár. Az induló eszközökön felül nyolc UTP- és két konzolkábelt kapsz. A tanár a lobbi létrehozásakor választhatja ezt a szabályt. A csapat közös keretet és raktárt használ. Az újrakezdés visszaállítja a kezdőkészletet és a pénzt. Az ügyeleti feladat alatt az eredeti készlet és egyenleg félre van téve, a kör lezárásakor visszakapod.
+
+1. Az **I** billentyűvel, a telefon **Webshop** ikonjával vagy az Esc menüből nyisd meg a boltot. A plusz és mínusz gombokkal állítsd össze a kosarat. Az árak a játékhoz kitalált összegek.
+2. A rendeléskor a játék levonja az összeget. Öt másodperc múlva megjelenik a doboz az adminterem eszközszekrényének alsó polcán. Nézz rá közelről, majd nyomj **E**-t. A szekrényből is átveheted. Egyszerre egy rendelés lehet úton. Átvétel előtt a lemondás visszaadja a teljes árat.
+3. A mini switchet az **N**, a konzollaptopot a **H**, az elosztót az **L** gombbal helyezheted el. Az AP és a Wi-Fi-router a szekrényben, a kábelek a kábeldobozban, a routerek és switchek a rack **Eszközök** menüjében érhetők el.
+4. Áthelyezésért nem kell újra fizetni. Ha kiszerelsz egy rackeszközt vagy kihúzol egy kábelt, újra felhasználhatod. Az **1 db vissza** a szabad vásárolt készletből egy darab árát írja jóvá. A **Bizonylatok** az utolsó 25 műveletet tartja meg. Közös játékban a fájlbetöltés a lobbi meglévő keretével és készletével ellenőrzi a betöltendő hálózatot.
+
+### Szerszámok
+
+A **K** gomb mindkét változatban használható. A szerszámok a labor aktuális hálózatával dolgoznak.
+
+- A kábelteszter a kábel típusából mutatja az érintkezők sorrendjét. A kapcsolat állapotát és az esetleges hibát külön jelzi.
+- A kábelkereső végigköveti az aljzatokat. A külön megrajzolt padlókábeleket 20 másodpercre sárgán kiemeli.
+- A krimpelőfogóval egy meglévő UTP-kábel egyik végét kötheted át. Az első vég T568B. Válaszd ki a nyolc eret sorrendben. A T568B egyenes, a T568A keresztkábelt ad. A hibás sorrendet javítani kell a krimpelés előtt.
+- A címkenyomtató legfeljebb 18 karakteres szöveget helyez a kábelre. A címke az **M** topológián is megjelenik.
+- A multiméter a szimulált fali aljzatok és elosztók feszültségét, az áramkör terhelését és a megszakító állapotát mutatja.
+
+**Páros feladat.** Rendeljetek egy mini switchet, egy rack switchet és két elosztót. Az egyik diák vegye át a csomagot, a másik telepítse az eszközöket. Ellenőrizzétek a betápot, nevezzétek el az uplinket, majd keressétek meg a topológián. Ha egy elosztó fölösleges, adjátok vissza. A végén 418 000 Ft marad.
 
 ## Közös labor és tanári nézet
 

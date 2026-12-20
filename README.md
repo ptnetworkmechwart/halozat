@@ -1,5 +1,7 @@
 # NetShift – Mechwart Labor
 
+A főmenüben kétféle szabállyal játszhatsz. A **Sandbox** szabad építést ad. A **Gazdálkodás** 500 000 Ft virtuális kerettel indul, külön mentéssel. A tanár új lobbi létrehozásakor választhat a kettő közül. Az **I** a webshopot, a **K** a szerszámosládát nyitja. A [beszerzési útmutató](LABOR.md#webshop-és-szerszámosláda) egy rövid páros feladatot is tartalmaz.
+
 Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát, az újrakezdést és a kilépést. Az **Újrakezdés** megerősítés után felülírja az aktuális pálya automatikus mentését. Közös játékban minden játékos a kezdőhelyre kerül, a kábelek és az eszközbeállítások törlődnek. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
 
 A **J** billentyű, a telefon **Ügyelet** ikonja és az **Esc → Ügyelet és hibajegyek** menüpont ugyanazt a felületet nyitja. Egyedül négy időzített feladat és egy véletlen hiba közül választhatsz. A [tanári ügyeleti verseny](LABOR.md#ügyeleti-verseny) több csapatot indít egyszerre, legfeljebb négy fővel lobbinként.
@@ -145,6 +147,7 @@ A böngészős próbák helyben telepített Google Chrome-ot használnak.
     node preview.cjs playRack.cjs
     node preview.cjs playEquipment.cjs
     node preview.cjs playDispatch.cjs
+    node preview.cjs playShop.cjs
     node playClass.cjs
     node preview.cjs modes.cjs
     node preview.cjs journey.cjs

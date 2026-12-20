@@ -1,3 +1,4 @@
+import {enableBudget,transact,validMarket} from './market.js'
 import {startShift,planShift,evaluate,message,inject,jobs,scenarios} from './shift.js'
 import {enableLive,advance,due} from './live.js'
 import {inHand,putSheet,releaseSheets} from './paper.js'
@@ -113,7 +114,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  const compressed=html&&gzipSync(html)
 
  function saveLobbiesMeta(){
-  let list=[...rooms.values()].map(r=>({code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,createdAt:r.createdAt}))
+  let list=[...rooms.values()].map(r=>({code:r.code,label:r.label,funded:r.funded,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,createdAt:r.createdAt}))
   try{writeFileSync(lobbyFile+'.tmp',JSON.stringify(list),{mode:0o600});renameSync(lobbyFile+'.tmp',lobbyFile)}catch{}
  }
  function loadRoom(meta){
@@ -130,7 +131,8 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   initRuns(state)
   releaseSheets(state)
   enableLive(state)
-  let r={code,drilling,reserve,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
+  if(meta.funded&&!state.exercise&&!state.market)enableBudget(state)
+  let r={code,drilling,reserve,funded:!!meta.funded,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
  }
@@ -152,13 +154,13 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    .finally(()=>{room.writing=false;if(room.dirtyDisk)flushRoomDisk(room)})
  }
 
- function createLobby(rawCode,rawLabel='',rawVariant='lab',drilling){
+ function createLobby(rawCode,rawLabel='',rawVariant='lab',drilling,funded=false){
   let code=cleanCode(rawCode),variant=['school','site2'].includes(rawVariant)?rawVariant:'lab'
   need(validCode(code),'3–24 karakteres szobakód szükséges (A–Z, 0–9, -).')
   need(!rooms.has(code),'Ez a lobbi már létezik: '+code,409)
   let file=join(folder,code+'.json')
   try{if(existsSync(file))rmSync(file)}catch{}
-  let r=loadRoom({code,drilling,label:String(rawLabel||'').trim().slice(0,60),variant,locked:false,createdAt:Date.now()})
+  let r=loadRoom({code,drilling,funded,label:String(rawLabel||'').trim().slice(0,60),variant,locked:false,createdAt:Date.now()})
   r.dirtyDisk=true;flushRoomDisk(r)
   saveLobbiesMeta()
   return r
@@ -167,6 +169,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  function resetRoom(r,name){
   need(!r.state.exercise,'Előbb a tanár zárja le a gyakorlatot.',409)
   const next=createSlot(r.variant==='lab'?'empty':r.variant)
+  if(r.funded){cabinetState(next);rackSlots(next);initPower(next);enableBudget(next)}
   next.resetId=(r.state.resetId||0)+1
   commit(r,next)
   log(r,name,'Labor visszaállítva üres állapotba')
@@ -184,6 +187,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    state.riserVersion=1
    initRuns(state)
    cabinetState(state);rackSlots(state);initPower(state)
+   need(validMarket(state),'A készlet megváltozott, nincs elég eszköz.',409)
    need(validPower(state),`Foglalt vagy hibás konnektor.`)
    enableLive(state);advance(state)
   }
@@ -256,6 +260,10 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     if((data.state.resetId||0)!==(r.state.resetId||0))throw Error('Újraindított labor')
     // Round clock, evidence, hints and points are server-owned.
     if(!same(data.state.exercise,r.state.exercise))data.compactAck=false
+    if(!same(data.state.market,r.state.market))data.compactAck=false
+    delete data.state.market
+    const market=data.force?r.state.market:base?.market
+    if(market)data.state.market=market
     delete data.state._reserve
     delete data.state.exercise
     if(r.state.exercise){
@@ -337,11 +345,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  sweepTimer.unref?.()
 
  const publicLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
+  code:r.code,label:r.label,funded:r.funded,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
  }))
  const teacherLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,maxPlayers:MAX_PLAYERS,
-  now:Date.now(),exercise:r.state.exercise,players:inRoom(r).map(info),events:r.events,devices:Object.keys(r.state.devices),cables:r.state.cables.length,rev:r.rev
+  code:r.code,label:r.label,funded:r.funded,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,maxPlayers:MAX_PLAYERS,
+  balance:r.state.market?.balance,now:Date.now(),exercise:r.state.exercise,players:inRoom(r).map(info),events:r.events,devices:Object.keys(r.state.devices),cables:r.state.cables.length,rev:r.rev
  }))
 
  let server=http.createServer(async(req,res)=>{
@@ -416,11 +424,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
       for(let item of data.codes.slice(0,30)){
        let code=cleanCode(typeof item==='string'?item:item.code)
        let v=typeof item==='object'&&item.variant?item.variant:(data.variant||'lab')
-       if(validCode(code)&&!rooms.has(code))createLobby(code,typeof item==='object'?item.label:'',v,data.drilling)
+       if(validCode(code)&&!rooms.has(code))createLobby(code,typeof item==='object'?item.label:'',v,data.drilling,data.funded===true)
       }
       return send({ok:true,lobbies:teacherLobbies()})
      }
-     let r=createLobby(data.code,data.label,data.variant,data.drilling)
+     let r=createLobby(data.code,data.label,data.variant,data.drilling,data.funded===true)
      return send({ok:true,code:r.code,lobbies:teacherLobbies()})
     }
     if(url==='/teacher/lobby/walls'){
@@ -484,6 +492,17 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    need(p,'A munkamenet lejárt. Lépj be újra.',401)
    let r=p.room;p.seen=Date.now()
 
+   if(url==='/market'){
+    need(r.state.market&&data.resetId===(r.state.resetId||0),'A pálya már megváltozott.',409)
+    const next=structuredClone(r.state)
+    if(data.action==='receive')need(p.pos&&Math.hypot(p.pos.x-4.61,p.pos.z-4.65)<1.9&&p.pos.y<2,'Menj az admintermi eszközszekrényhez.',409)
+    const error=transact(next,data,Date.now(),p.name)
+    need(!error,error,409)
+    commit(r,next)
+    log(r,p.name,'Raktár · '+({buy:'rendelés',receive:'átvétel',refund:'visszáru',cancel:'lemondás'})[data.action]+' · '+next.market.balance+' Ft maradt')
+    pushStateToOthers(r,null,true)
+    return send({ok:true})
+   }
    if(url==='/exercise'){
     const next=structuredClone(r.state)
     need(data.start===next.exercise?.start&&message(next.exercise,data.action,data.value,p.name,Date.now()),'A kör lezárult vagy a választás már foglalt.')

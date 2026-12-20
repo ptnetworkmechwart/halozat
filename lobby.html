@@ -77,7 +77,11 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
    <div>
     <small>EGYJÁTÉKOS MÓD &nbsp; / &nbsp; SINGLE PLAYER</small>
     <h2>Válassz pályát</h2>
-    <p>A játék automatikusan ment ezen a gépen.</p>
+    <p>A két változat külön mentést használ ezen a gépen.</p>
+    <select id="soloRule" aria-label="Egyjátékos szabály" style="color:#142f52;margin-bottom:0;background:#fff">
+     <option value="free">Sandbox · szabad építés</option>
+     <option value="paid">Gazdálkodás · 500 000 Ft</option>
+    </select>
    </div>
    <div class="soloMaps">
     <a class="soloBtn" href="/single?map=empty">Kis labor</a>
@@ -133,7 +137,9 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
      <input id="newCode" placeholder="Szobakód (pl. LAB-01 / ISK-01)" maxlength="24" autocomplete="off">
      <input id="newLabel" placeholder="Megnevezés (pl. 11.B · 1. pár)" maxlength="60" autocomplete="off">
     </div>
-    <div class="wallChoice">
+    <label for="newFunding">Játékszabály</label>
+   <select id="newFunding"><option value="free">Sandbox · szabad építés</option><option value="paid">Gazdálkodás · 500 000 Ft közös keret</option></select>
+   <div class="wallChoice">
      <label for="newDrilling">Fali hálózat</label>
      <select id="newDrilling">
       <option value="manual">Fúrás és kábelezés a diákoknak</option>
@@ -177,6 +183,14 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
 <script>
 const $=q=>document.querySelector(q),teacher=location.pathname==='/tanar'
 let teacherSecret='',pollTimer=0
+function soloLinks(){
+ for(const link of document.querySelectorAll('.soloBtn')){
+  const path=link.getAttribute('href').split('&')[0]
+  link.setAttribute('href',path+($('#soloRule').value==='paid'?'&funded=1':''))
+ }
+}
+$('#soloRule').onchange=soloLinks
+window.addEventListener('pageshow',soloLinks)
 
 async function request(path,data){
  let r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{method:'GET'})
@@ -208,7 +222,7 @@ async function refreshPublicLobbies(){
    btn.disabled=disabled
    let left=el(btn,'div')
    el(left,'b',r.code)
-   el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:'')+' · '+wallMode(r))
+   el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:'')+' · '+wallMode(r)+' · '+(r.funded?'Gazdálkodás':'Sandbox'))
    let badgeCls=r.locked?'locked':full?'full':r.players?'one':'open'
    let badgeTxt=r.locked?'🔒 Zárolva':`${r.players}/${r.maxPlayers} · ${full?'Megtelt':(r.maxPlayers-r.players)+' hely'}`
    el(btn,'span',badgeTxt,'pill '+badgeCls)
@@ -314,6 +328,7 @@ function renderTeacher(list){
   el(titleWrap,'h2',r.code+(r.label?' — '+r.label:''))
   let badgeWrap=el(topRow,'div',undefined,'row')
   el(badgeWrap,'span',r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor','pill '+(r.variant==='lab'?'lab':'school'))
+  el(badgeWrap,'span',r.exercise?'Ügyelet':r.funded?'Keret · '+r.balance.toLocaleString('hu-HU')+' Ft':'Sandbox','pill open')
   let badgeCls=r.locked?'locked':r.players.length>=r.maxPlayers?'full':r.players.length?'one':'open'
   let badgeTxt=r.locked?'🔒 Zárolva':`${r.players.length}/${r.maxPlayers} ${r.players.length>=r.maxPlayers?'Megtelt':r.players.length?'Aktív':'Üres'}`
   el(badgeWrap,'span',badgeTxt,'pill '+badgeCls)
@@ -379,7 +394,7 @@ const createOneLobby=async()=>{
  }
  $('#createErr').textContent=''
  try{
-  let res=await request('/teacher/lobby/create',{secret:teacherSecret,code,label:$('#newLabel').value.trim(),variant,drilling:drilling()})
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,code,label:$('#newLabel').value.trim(),variant,funded:$('#newFunding').value==='paid',drilling:drilling()})
   $('#newCode').value='';$('#newLabel').value=''
   renderTeacher(res.lobbies)
  }catch(e){$('#createErr').textContent=e.message}
@@ -396,7 +411,7 @@ $('#batchLobbyBtn').onclick=async()=>{
   n++
  }
  try{
-  let res=await request('/teacher/lobby/create',{secret:teacherSecret,codes,variant,drilling:drilling()})
+  let res=await request('/teacher/lobby/create',{secret:teacherSecret,codes,variant,funded:$('#newFunding').value==='paid',drilling:drilling()})
   renderTeacher(res.lobbies)
  }catch(e){$('#createErr').textContent=e.message}
 }

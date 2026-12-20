@@ -1,3 +1,4 @@
+import {shortage} from './market.js'
 import {updateISP,publicSite,publicServer,ispIP,ispMask,ispGateway} from './provider.js'
 import {labNow} from './labClock.js'
 import {saveStartup,bootText,advance,restart,portInfo} from './live.js'
@@ -87,6 +88,8 @@ export function movePortable(s,id,point){
  const item=mobilePlace(s,id)
  if(item)Object.assign(item,point)
  else{
+  const missing=shortage(s,isMini(id)?'mini':'laptop')
+  if(missing)return missing
   if(isMini(id))s.devices[id]=makeDevice(id)
   sandboxConf(s).placed.push({...point,targetId:id,kind:id===fieldLaptop?'notebook':'mini'})
  }
@@ -179,6 +182,8 @@ export function addRackDevice(s,rackId,kind){
  let prefix=kind==='router'?'R':'SW',maxN=rackNumbers(s).length*5,nextId=''
  for(let i=1;i<=maxN;i++){let cand=prefix+i;if(!s.devices[cand]){nextId=cand;break}}
  if(!nextId)return {ok:false,reason:'Elérted a maximális '+(kind==='router'?'router':'switch')+' számot.'}
+ const reason=shortage(s,kind)
+ if(reason)return {ok:false,reason}
  s.devices[nextId]=makeDevice(nextId)
  slots.push(nextId)
  if(s.kind==='sandbox'){
