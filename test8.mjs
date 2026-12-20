@@ -47,9 +47,11 @@ try{
  assert.equal((await post('/join',{name:'A',code:'ROOM1'})).status,403)
  assert.equal((await post('/teacher/lobby/toggle',{secret:teacher,code:'ROOM1'})).status,200)
 
- // 4. Max 2 players per lobby enforcement
+ // 4. Max 4 players per lobby enforcement
  let a=await enter('A'),b=await enter('B'),c=await enter('C','ROOM2')
- assert.equal((await post('/join',{name:'Third',code:'ROOM1'})).status,409)
+ const more=[await enter('Third'),await enter('Fourth')]
+ assert.equal((await post('/join',{name:'Fifth',code:'ROOM1'})).status,409)
+ for(const {token} of more)await post('/leave',{token})
 
  // 5. Public lobby list exposes counts accurately
  let pub=await (await fetch(addr+'/lobbies')).json()
@@ -82,7 +84,7 @@ try{
  await post('/leave',{token:a.token})
  assert.equal(await line(),null)
  await follow.cancel()
- console.log('PASS teacher lobbies, max-2 cap, lock, streamed positions, isolation, ordering and disconnect')
+ console.log('PASS teacher lobbies, max-4 cap, lock, streamed positions, isolation, ordering and disconnect')
 }finally{
  server.closeAllConnections();server.close()
  rmSync(dirpath,{recursive:true})

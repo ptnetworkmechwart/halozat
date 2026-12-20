@@ -1,6 +1,8 @@
 # NetShift – Mechwart Labor
 
-Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát, az újrakezdést és a kilépést. Az **Újrakezdés** megerősítés után felülírja az aktuális pálya automatikus mentését. Közös játékban mindkét játékos a kezdőhelyre kerül, a kábelek és az eszközbeállítások törlődnek. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
+Az aktuális [használati útmutató](LABOR.md) tartalmazza a vezérlést, a hálózati gyakorlatokat és az ellenőrző parancsokat. A főoldalról közvetlenül elindíthatod a pályát. Közös játékban a lobbi határozza meg a pályát. A teremben és a rackben az Esc menüben találod a mentést, a betöltést, a grafikát, az újrakezdést és a kilépést. Az **Újrakezdés** megerősítés után felülírja az aktuális pálya automatikus mentését. Közös játékban minden játékos a kezdőhelyre kerül, a kábelek és az eszközbeállítások törlődnek. Az M a topológiát mutatja. A rackből a Q billentyűvel vagy a Vissza gombbal viheted magaddal a megfogott kábelvéget. Az elrakáshoz a teremben nyomj Q-t vagy X-et.
+
+A **J** billentyű, a telefon **Ügyelet** ikonja és az **Esc → Ügyelet és hibajegyek** menüpont ugyanazt a felületet nyitja. Egyedül négy időzített feladat és egy véletlen hiba közül választhatsz. A [tanári ügyeleti verseny](LABOR.md#ügyeleti-verseny) több csapatot indít egyszerre, legfeljebb négy fővel lobbinként.
 
 Az **Esc → Grafika → Részletes** beállítás bekapcsolja az ablakon beeső napfényt, a padló tükröződését, a részletes anyagokat és a térbeli iskolaudvart. A rackeken számozott síneket és működő ventilátorokat látsz. A routerek és switchek aljzatait az egérgörgővel közelről is megvizsgálhatod.
 
@@ -142,6 +144,8 @@ A böngészős próbák helyben telepített Google Chrome-ot használnak.
     node preview.cjs playDetail.cjs
     node preview.cjs playRack.cjs
     node preview.cjs playEquipment.cjs
+    node preview.cjs playDispatch.cjs
+    node playClass.cjs
     node preview.cjs modes.cjs
     node preview.cjs journey.cjs
     node preview.cjs roomtest.cjs

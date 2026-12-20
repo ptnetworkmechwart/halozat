@@ -1,0 +1,26 @@
+#window.dispatch{width:min(910px,95vw);height:auto;max-height:92vh;background:#f3f6fa;color:#192f4c}
+#shiftBody{overflow:auto;padding:clamp(14px,2.1vw,28px);font:16px/1.45 Barlow,system-ui}
+#shiftBody p{margin:10px 0 15px;color:#425675;overflow-wrap:anywhere}
+.dispatchHero,.lesson,.jobRole,#jobForm{display:flex;align-items:center;gap:12px}
+.dispatchHero{justify-content:space-between;color:#142e53}
+.dispatchHero h2{font:700 clamp(24px,3vw,34px)/1.1 Cond,sans-serif}
+.dispatchHero>strong{font:600 23px var(--mono);white-space:nowrap;color:#12654e}
+#shiftBody small,#shiftBadge{font:600 12px var(--mono);letter-spacing:.5px}
+#shiftBody small,.lesson em{color:#855414}
+.lesson,.jobRole,#shiftBody article,.jobMemo{background:white;border:1px solid #d5dfe9;border-radius:8px;margin:9px 0;padding:14px;text-align:left;width:100%;color:#304768}
+.lesson b{background:#e5eef7;padding:8px;color:#25436a;font:600 16px var(--mono);border-radius:4px}
+.lesson strong,.jobRole{display:block;color:#19375c;font-weight:600;font-size:18px}
+.lesson em,.jobRole b{margin-left:auto;white-space:nowrap;font:600 14px var(--mono)}
+.shiftChecks{display:flex;gap:7px;flex-wrap:wrap;margin-top:18px}
+.shiftChecks b{background:#ffe5cb;color:#933a13;padding:9px;border-radius:5px;font:600 14px var(--mono);flex:1;text-align:center;white-space:nowrap}
+.shiftChecks .pass{background:#d6f4ea;color:#086045}
+.dispatchCols{display:grid;grid-template-columns:1.28fr 1fr;gap:22px}
+.dispatchCols h3{margin:0;font:600 22px Cond,sans-serif}
+.jobRole{display:flex;font-size:16px;padding:9px;justify-content:space-between;flex-wrap:wrap}
+.jobRole b{color:#116855;white-space:normal;overflow-wrap:anywhere}
+.jobAction{font-weight:600;color:#1c558f;text-decoration:underline}
+#shiftBody .jobHint{border-left:3px solid #da982d;padding-left:9px;font-weight:600}
+#jobForm input{min-width:0;flex:1;background:white;padding:10px;color:#192f4c}
+.lesson:hover,.jobRole:enabled:hover{border-color:#b67d19;background:#fff9ed}
+#shiftBadge{position:absolute;top:clamp(68px,10vh,96px);right:var(--edge);color:white;background:#122e51ed;border-left:4px solid #f6b840;border-radius:5px;padding:10px 13px}
+@media(max-width:680px){.dispatchCols{grid-template-columns:1fr}.lesson{flex-wrap:wrap}.lesson b{display:none}.dispatchHero{flex-wrap:wrap}}

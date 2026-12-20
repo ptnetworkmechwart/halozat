@@ -1898,6 +1898,8 @@ function restore(p){
  if(collide())jump(false)
 }
 function pose(){return {...position(),y:floorY+height}}
+const avatars=new Map(),idleAvatars=[]
+function createAvatar(){
 let partner=new T.Group(),track=peerTrack(),legs=[],stride=0,partnerSettled=true
 let head=new T.Group()
 head.position.y=1.60
@@ -1918,9 +1920,9 @@ for(let sign of [-1,1]){
 }
 let badge=new T.Sprite(new T.SpriteMaterial({transparent:true}))
 badge.scale.set(1.3,.24,1);badge.position.y=2.06;partner.add(badge)
-function peerView(peer){
+function receive(peer){
  if(!peer?.pos){
-  partner.visible=false;track=peerTrack();partner.name='';partnerSettled=true;return
+  legs[0].rotation.x=legs[1].rotation.x=0;partner.visible=false;track=peerTrack();partner.name='';partnerSettled=true;return
  }
  let p=peer.pos
  if(partner.name!==peer.name){
@@ -1934,8 +1936,51 @@ function peerView(peer){
  partnerSettled=false
  track.push(p,performance.now())
 }
+function tick(dt){
+ let p=track.read(performance.now())
+ if(p){
+  let ox=partner.position.x,oz=partner.position.z
+  let err=Math.hypot(p.x-ox,p.y-partner.position.y,p.z-oz)
+  if(err>2.5){
+   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw;head.rotation.x=p.pitch*.7
+  }else{
+   let k=1-Math.exp(-42*dt)
+   partner.position.x+=(p.x-ox)*k
+   partner.position.y+=(p.y-partner.position.y)*k
+   partner.position.z+=(p.z-oz)*k
+   let dy=p.yaw-partner.rotation.y
+   partner.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k
+   head.rotation.x+=(p.pitch*.7-head.rotation.x)*k
+  }
+  let remErr=Math.hypot(p.x-partner.position.x,p.y-partner.position.y,p.z-partner.position.z)
+  let remYaw=Math.abs(Math.atan2(Math.sin(p.yaw-partner.rotation.y),Math.cos(p.yaw-partner.rotation.y)))
+  partnerSettled=!track.moving()&&remErr<.003&&remYaw<.005
+  let distance=Math.hypot(partner.position.x-ox,partner.position.z-oz)
+  partner.visible=Math.hypot(partner.position.x-pos.x,partner.position.y-floorY,partner.position.z-pos.z)>.37
+  stride+=distance*4.4
+  let swing=Math.min(1,distance/Math.max(.001,dt*2.7))*Math.sin(stride)*.49
+  legs[0].rotation.x+=(swing-legs[0].rotation.x)*Math.min(1,dt*24)
+  legs[1].rotation.x=-legs[0].rotation.x
+ }
+}
+return {receive,tick,moving:()=>!partnerSettled||track.moving()||Math.abs(legs[0].rotation.x)>.005}
+}
+function peerView(peer){
+ if(!peer||peer.roster){
+  for(const [name,avatar] of avatars)if(!peer?.roster.includes(name)){
+   avatar.receive(null);avatars.delete(name);idleAvatars.push(avatar)
+  }
+  for(const p of peer?.group||[])peerView(p)
+  return
+ }
+ if(!peer.pos)return
+ if(!avatars.has(peer.name))avatars.set(peer.name,idleAvatars.pop()||createAvatar())
+ avatars.get(peer.name).receive(peer)
+}
 let smoothVx=0,smoothVz=0
-function peerMoving(){return !partnerSettled||track.moving()||Math.abs(legs[0].rotation.x)>.005||Math.abs(smoothVx)>.02||Math.abs(smoothVz)>.02||height>0||hand.visible&&handLift<1||phoneHand.visible&&phoneLift<1||doors.some(d=>d.open>.001&&d.open<.999)||[...animCables.values()].some(c=>c.progress!==c.target)}
+function peerMoving(){
+ for(const avatar of avatars.values())if(avatar.moving())return true
+ return Math.abs(smoothVx)>.02||Math.abs(smoothVz)>.02||height>0||hand.visible&&handLift<1||phoneHand.visible&&phoneLift<1||doors.some(d=>d.open>.001&&d.open<.999)||[...animCables.values()].some(c=>c.progress!==c.target)}
 function move(dt,keys){
  height=Math.max(0,height+vertical*dt-4.905*dt*dt)
  vertical=height?vertical-9.81*dt:0
@@ -1990,31 +2035,7 @@ function update(dt,time,keys,work){
   const now=labNow()
   for(const m of startingMonitors)paintStartup(m,now)
  }
- let p=track.read(performance.now())
- if(p){
-  let ox=partner.position.x,oz=partner.position.z
-  let err=Math.hypot(p.x-ox,p.y-partner.position.y,p.z-oz)
-  if(err>2.5){
-   partner.position.set(p.x,p.y,p.z);partner.rotation.y=p.yaw;head.rotation.x=p.pitch*.7
-  }else{
-   let k=1-Math.exp(-42*dt)
-   partner.position.x+=(p.x-ox)*k
-   partner.position.y+=(p.y-partner.position.y)*k
-   partner.position.z+=(p.z-oz)*k
-   let dy=p.yaw-partner.rotation.y
-   partner.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*k
-   head.rotation.x+=(p.pitch*.7-head.rotation.x)*k
-  }
-  let remErr=Math.hypot(p.x-partner.position.x,p.y-partner.position.y,p.z-partner.position.z)
-  let remYaw=Math.abs(Math.atan2(Math.sin(p.yaw-partner.rotation.y),Math.cos(p.yaw-partner.rotation.y)))
-  partnerSettled=!track.moving()&&remErr<.003&&remYaw<.005
-  let distance=Math.hypot(partner.position.x-ox,partner.position.z-oz)
-  partner.visible=Math.hypot(partner.position.x-pos.x,partner.position.y-floorY,partner.position.z-pos.z)>.37
-  stride+=distance*4.4
-  let swing=Math.min(1,distance/Math.max(.001,dt*2.7))*Math.sin(stride)*.49
-  legs[0].rotation.x+=(swing-legs[0].rotation.x)*Math.min(1,dt*24)
-  legs[1].rotation.x=-legs[0].rotation.x
- }
+ for(const avatar of avatars.values())avatar.tick(dt)
  let distance=0,steps=Math.ceil(dt*60)
  for(let i=0;i<steps;i++)distance+=move(dt/steps,keys)
  walk+=distance*5.5

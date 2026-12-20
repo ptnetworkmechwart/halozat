@@ -51,6 +51,23 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
 .wallChoice span{font-size:13px;color:#425d77;flex:1;min-width:190px}
 .wallState{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 14px;background:#f1f6fc;border-left:3px solid #d59c37;border-radius:4px;margin:12px 0}
 .wallState button{margin:0 0 0 auto;padding:7px 12px;width:auto;font-size:13px}
+#roundPanel{margin:16px 0;border-top:4px solid #c78d2a}
+#roundPanel .row{margin:12px 0}
+#roundPanel select{flex:1;min-width:170px}
+#roundPanel label{font-size:14px}
+#roundPanel #minutes{flex:none;width:84px;min-width:0}
+#teams{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#teams label{display:flex;align-items:center;padding:7px 10px;background:#eff4fb;border-radius:6px;gap:7px;cursor:pointer}
+#teams input{margin:0;width:17px;height:17px;accent-color:#19487b}
+#ranking{background:#102b4b;border-radius:8px;color:#e5effe;padding:10px 18px;font-variant-numeric:tabular-nums}
+#ranking>div{display:grid;grid-template-columns:30px minmax(120px,1fr) 1fr 1fr 1fr;align-items:center;gap:12px;padding:12px 0}
+#ranking>div+div{border-top:1px solid #ffffff30}
+#ranking b{color:#ffcb6e}
+#ranking em{color:#a7eada;font-style:normal;text-align:right;font-weight:700}
+#ranking span{overflow-wrap:anywhere}
+#ranking small{display:block;color:#b1c8e3;font-size:10px}
+#ranking progress{accent-color:#58d4af;width:100%;height:10px}
+@media(max-width:680px){#ranking>div{grid-template-columns:22px 1fr 1fr}#ranking progress{display:none}}
 </style>
 <header><b>NET<span>SHIFT</span></b><nav class="navLinks"><a href="/#solo">Egyjátékos mód</a><a href="/tanar" id="link">Tanári nézet →</a></nav></header>
 <main>
@@ -70,9 +87,9 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
   </section>
   <div class="joinWrap">
   <form id="joinForm">
-   <small>KÖZÖS LABOR &nbsp; / &nbsp; CO-OP (MAX 2 FŐ)</small>
+   <small>KÖZÖS LABOR &nbsp; / &nbsp; CO-OP (MAX 4 FŐ)</small>
    <h1>Csatlakozás lobbihoz</h1>
-   <p>Dolgozz együtt a társaddal élő szinkronizációval. Egy lobbiban legfeljebb <strong>2 fő</strong> lehet.</p>
+   <p>Dolgozz együtt a csapatoddal élő szinkronizációval. Egy lobbiban legfeljebb <strong>4 fő</strong> lehet.</p>
    <label>Játékos neve<input id="player" required maxlength="24" autocomplete="off" placeholder="Pl. Dóra"></label>
    <label>Szobakód<input id="code" required minlength="3" maxlength="24" placeholder="Válassz a listából vagy írd be" autocomplete="off"></label>
    <p style="font-size:13.5px">A tanár látja a neved, a tevékenységed és a laborparancsokat. A haladást a játékon belül fájlba is mentheted a saját eszközödre.</p>
@@ -80,7 +97,7 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
    <div id="error" role="alert"></div>
   </form>
   <div class="card">
-   <small>ELÉRHETŐ TANÁRI LOBBIK &nbsp; (MAX 2 FŐ / LOBBI)</small>
+   <small>ELÉRHETŐ TANÁRI LOBBIK &nbsp; (MAX 4 FŐ / LOBBI)</small>
    <h2>Aktív lobbik</h2>
    <div id="publicLobbies" class="lobbyList"><div class="emptyNote">Lobbik betöltése…</div></div>
   </div>
@@ -102,7 +119,7 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
   <div class="card">
    <small>MECHWART &nbsp; / &nbsp; TANÁRI LOBBIKEZELŐ</small>
    <h1>Tanári vezérlőpult</h1>
-   <p id="teacherMeta">Élő frissítés · Max. 2 fő / lobbi</p>
+   <p id="teacherMeta">Élő frissítés · Max. 4 fő / lobbi</p>
    <div class="createBox">
     <h3>Új lobbi létrehozása</h3>
     <div class="row">
@@ -131,6 +148,29 @@ strong.playerRow{display:flex;justify-content:space-between;background:#e5f4ec;p
     <div id="createErr" class="err" style="margin-top:8px"></div>
    </div>
   </div>
+  <section id="roundPanel" class="card">
+   <small>Élő tanóra &nbsp; / &nbsp; 01</small>
+   <div class="cardHead"><h2>Ügyeleti verseny</h2><button class="ghost" style="width:auto;margin:0" id="report">Jelentés letöltése</button></div>
+   <p>Jelöld ki a csapatokat. Azonos, előre bekötött gyakorlóhálózatot kapnak. A saját laborjukat a kör után visszaállíthatod. A diákok a J billentyűvel nyithatják meg a hibajegyeket.</p>
+   <div id="teams"></div>
+   <div class="row"><select id="challenge" aria-label="Gyakorlat">
+    <option value="exam">Érettségi előtt 30 perccel · 4 jegy</option>
+    <option value="entry">Első munkanap · 2 jegy</option>
+    <option value="campus">Iskolai ügyelet · 2 jegy</option>
+    <option value="outage">Leállt a külső kapcsolat · 3 jegy</option>
+    <option value="random">Véletlen hiba · azonos minden csapatnak</option>
+   </select><label for="minutes">Perc</label><input id="minutes" type="number" min="1" max="60" value="30">
+   <button id="beginRound">Közös indítás</button></div>
+   <div class="row"><select id="fault" aria-label="További hiba">
+    <option value="dns">PC-02 · hibás DNS</option><option value="wire">PC-03 · kihúzott kábel</option>
+    <option value="vlan">PC-04 · rossz VLAN</option><option value="trunk">SW1 · trunk szűrés</option>
+    <option value="wan">R1 · hiányzó útvonal</option><option value="power">PC-01 · áramkimaradás</option>
+    <option value="paper">PRT-01 · üres tálca</option><option value="dhcp">R1 · hibás DHCP-készlet</option>
+   </select><button class="ghost" id="sendFault">Új hiba a futó körbe</button>
+   <button class="ghost" id="endRound">Saját labor visszaállítása</button></div>
+   <div id="roundError" class="err" role="alert"></div>
+   <div id="ranking" hidden></div>
+  </section>
   <div id="teacherList"></div>
  </section>
 </main>
@@ -169,8 +209,8 @@ async function refreshPublicLobbies(){
    let left=el(btn,'div')
    el(left,'b',r.code)
    el(left,'span',(r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor')+(r.label?' · '+r.label:'')+' · '+wallMode(r))
-   let badgeCls=r.locked?'locked':full?'full':r.players===1?'one':'open'
-   let badgeTxt=r.locked?'🔒 Zárolva':full?`${r.players}/${r.maxPlayers} Megtelt`:r.players===1?`1/${r.maxPlayers} · 1 hely`:`0/${r.maxPlayers} Szabad`
+   let badgeCls=r.locked?'locked':full?'full':r.players?'one':'open'
+   let badgeTxt=r.locked?'🔒 Zárolva':`${r.players}/${r.maxPlayers} · ${full?'Megtelt':(r.maxPlayers-r.players)+' hely'}`
    el(btn,'span',badgeTxt,'pill '+badgeCls)
    btn.onclick=()=>{
     $('#code').value=r.code
@@ -197,9 +237,66 @@ $('#newVariant').onchange=()=>{
 }
 wallHelp()
 let lastTeacherList=[]
+for(const o of $('#fault').options)$('#challenge').add(new Option(o.text,o.value))
+const picked=()=>[...document.querySelectorAll('#teams :checked')].map(i=>i.value)
+function standings(list){
+ const box=$('#teams'),old=picked()
+ if(box.dataset.codes!==JSON.stringify(list.map(r=>r.code))){
+  box.dataset.codes=JSON.stringify(list.map(r=>r.code));box.replaceChildren()
+  for(const r of list){
+   const label=el(box,'label'),c=el(label,'input')
+   c.type='checkbox';c.checked=old.includes(r.code);c.value=r.code
+   el(label,'span',r.code)
+  }
+ }
+ const rank=$('#ranking')
+ rank.replaceChildren()
+ const rows=list.filter(r=>r.exercise).sort((a,b)=>b.exercise.points-a.exercise.points||a.code.localeCompare(b.code))
+ rank.hidden=!rows.length
+ rows.forEach((r,i)=>{
+  const m=r.exercise,row=el(rank,'div'),n=m.checks.filter(Boolean).length
+  const secs=Math.max(0,Math.ceil((m.deadline-(m.end||r.now))/1000))
+  el(row,'b',String(i+1).padStart(2,'0'))
+  const title=el(row,'span',r.code)
+  el(title,'small',[...$('#challenge').options].find(o=>o.value===m.code)?.text.split(' · ')[0]||'')
+  const bar=el(row,'progress');bar.max=5;bar.value=n;bar.setAttribute('aria-label',n+' sikeres ellenőrzés')
+  el(row,'span',n+'/5 · '+(m.end?m.success?'Kész · '+Math.ceil((m.end-m.start)/1000)+' mp':'Lejárt':Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')))
+  el(row,'em',m.points+' pont')
+ })
+}
+async function exercise(action){
+ const codes=picked(),error=$('#roundError')
+ error.textContent=''
+ if(!codes.length){error.textContent='Jelölj ki legalább egy lobbit.';return}
+ if(action==='return'&&!confirm('A kijelölt csapatok korábbi laborja visszaáll. A kör eredményét előtte a jelentésben mentheted. Folytatod?'))return
+ try{
+  const result=await request('/teacher/exercise',{secret:teacherSecret,codes,action,key:$(action==='start'?'#challenge':'#fault').value,minutes:Number($('#minutes').value)})
+  renderTeacher(result.lobbies)
+ }catch(e){error.textContent=e.message}
+}
+$('#beginRound').onclick=()=>exercise('start')
+$('#sendFault').onclick=()=>exercise('fault')
+$('#endRound').onclick=()=>exercise('return')
+$('#report').onclick=()=>{
+ const body=lastTeacherList.filter(r=>r.exercise).map(r=>{
+  const m=r.exercise
+  return [r.code+' · '+r.label+' · '+m.points+' pont · '+(m.success?'Sikeres':m.end?'Lejárt':'Folyamatban'),
+   'Hibajegyek: '+m.jobs.map(k=>[...$('#fault').options].find(o=>o.value===k)?.text).join(' / '),
+   'Idő: '+Math.ceil(((m.end||r.now)-m.start)/1000)+' mp · Tipp: '+m.hints.length,
+   m.checks.map((v,i)=>(i===4?'PRT-01':'PC-0'+(i+1))+' '+(v?'OK':'HIBA')).join(' / '),
+   ...Object.entries(m.roles).map(([k,v])=>k.slice(1)+' — '+v),
+   ...m.notes.map(n=>n.author+' — '+n.text),
+   ...r.events.filter(e=>e.round===m.start).reverse().map(e=>e.time+' · '+e.name+' · '+e.msg)].join('\n')
+ }).join('\n\n')
+ if(!body){$('#roundError').textContent='Még nincs aktív vagy befejezett kör.';return}
+ const a=document.createElement('a');a.download='NetShift-ertekeles.txt'
+ a.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
 function renderTeacher(list){
+ standings(list)
  lastTeacherList=list
- $('#teacherMeta').textContent=`Élő frissítés · ${new Date().toLocaleTimeString('hu-HU')} · Aktív lobbik: ${list.length} · Max. 2 fő / lobbi`
+ $('#teacherMeta').textContent=`Élő frissítés · ${new Date().toLocaleTimeString('hu-HU')} · Aktív lobbik: ${list.length} · Max. 4 fő / lobbi`
  let root=$('#teacherList')
  let oldScrolls=new Map([...root.querySelectorAll('article[data-code]')].map(a=>[a.dataset.code,a.querySelector('pre')?.scrollTop||0]))
  root.replaceChildren()
@@ -217,16 +314,16 @@ function renderTeacher(list){
   el(titleWrap,'h2',r.code+(r.label?' — '+r.label:''))
   let badgeWrap=el(topRow,'div',undefined,'row')
   el(badgeWrap,'span',r.variant==='site2'?'Mechwart ↔ Burgundia':r.variant==='school'?'Kis iskola':'Kis labor','pill '+(r.variant==='lab'?'lab':'school'))
-  let badgeCls=r.locked?'locked':r.players.length>=r.maxPlayers?'full':r.players.length===1?'one':'open'
-  let badgeTxt=r.locked?'🔒 Zárolva':r.players.length>=r.maxPlayers?'2/2 Megtelt':r.players.length===1?'1/2 Aktív':'0/2 Üres'
+  let badgeCls=r.locked?'locked':r.players.length>=r.maxPlayers?'full':r.players.length?'one':'open'
+  let badgeTxt=r.locked?'🔒 Zárolva':`${r.players.length}/${r.maxPlayers} ${r.players.length>=r.maxPlayers?'Megtelt':r.players.length?'Aktív':'Üres'}`
   el(badgeWrap,'span',badgeTxt,'pill '+badgeCls)
 
   el(card,'p',`${r.devices.join(' · ')}   /   ${r.cables} kábel   /   ${r.rev}. verzió`)
 
   const wall=el(card,'div',undefined,'wallState')
-  el(wall,'b',wallMode(r))
+  el(wall,'b',r.exercise?'Gyakorlóhálózat · előre szerelt':wallMode(r))
   const change=el(wall,'button',r.drilling?'Kiépített portok használata':'Fúrás előírása')
-  change.dataset.wallMode=r.code
+  change.disabled=!!r.exercise;change.dataset.wallMode=r.code
   change.onclick=async()=>{
    if(!confirm((r.drilling?'A fali portok azonnal használhatók lesznek.':'Csak a diákok által már kiépített fali szakaszok működnek majd.')+' A korábbi szerelési munka megmarad. Átváltasz a(z) '+r.code+' lobbiban?'))return
    try{
@@ -250,6 +347,7 @@ function renderTeacher(list){
    setTimeout(()=>URL.revokeObjectURL(u),3000)
   }
   let resetBtn=el(acts,'button','↺ Üresre állítás','ghost')
+  resetBtn.disabled=!!r.exercise
   resetBtn.onclick=async()=>{
    if(!confirm(`Visszaállítod a(z) ${r.code} lobbit üres állapotba?`))return
    let res=await request('/teacher/lobby/reset',{secret:teacherSecret,code:r.code})
@@ -264,7 +362,7 @@ function renderTeacher(list){
 
   for(let p of r.players){
    let pr=el(card,'strong',undefined,'playerRow')
-   el(pr,'span',p.name)
+   el(pr,'span',[p.name,r.exercise?.roles['@'+p.name]].filter(Boolean).join(' · '))
    el(pr,'span',p.activity)
   }
   let log=el(card,'pre',r.events.length?r.events.map(e=>`${e.time}   ${e.name}   ${e.msg}`).join('\n'):'Még nincs esemény ebben a lobbiban.')

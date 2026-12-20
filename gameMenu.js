@@ -1,6 +1,6 @@
 // The dialog is independent of the current game view. Resuming must not
 // recreate a rack, cancel a loose wire, or disconnect a co-op session.
-export function gameMenu({online,description,pause,resume,save,load,restart,graphics,leave,inGame}){
+export function gameMenu({online,description,pause,resume,save,load,restart,graphics,leave,inGame,exercise}){
  const $=id=>document.getElementById(id)
  const dialog=$('gameMenu')
  let busy=false,confirmed=false,fromPause=false,afterClose=0
@@ -29,11 +29,12 @@ export function gameMenu({online,description,pause,resume,save,load,restart,grap
    pause()
    dialog.showModal()
   }
+  $('restartGame').disabled=$('menuLoad').disabled=exercise()
   $('sessionLabel').textContent=online?'Co-op · '+online.code:'Egyjátékos mód'
   $('gameMenuTitle').textContent=confirm?'Szeretnéd menteni a játékot?':'Játékmenü'
   $('menuContext').textContent=confirm
    ?'A mentést fájlként töltheted le a gépedre. '+(online?'A közös laborban végzett módosítások kilépés után is megmaradnak.':'A korábbi automatikus mentéseid megmaradnak.')
-   :description()+(online?' · A társad közben tovább játszhat.':'')
+   :description()+(online?' · A többiek közben tovább játszhatnak.':'')
   $('restartActions').hidden=true
   $('pauseActions').hidden=confirm
   $('exitActions').hidden=!confirm
@@ -94,7 +95,7 @@ export function gameMenu({online,description,pause,resume,save,load,restart,grap
   $('pauseActions').hidden=$('menuExit').hidden=true
   $('restartActions').hidden=false
   $('gameMenuTitle').textContent=online?'Újrakezditek a közös pályát?':'Újrakezded a pályát?'
-  $('menuContext').textContent=(online?'A változás mindkettőtöket érint. ':'')+
+  $('menuContext').textContent=(online?'A változás az egész csapatot érint. ':'')+
    'Minden eszköz kikapcsol. A kábelek, az elosztók és a saját beállítások törlődnek. Az automatikus mentést felülírjuk. A fájlba mentett játékok megmaradnak.'
   status('')
   $('cancelRestart').focus()

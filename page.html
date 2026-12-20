@@ -15,7 +15,7 @@
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v13H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h9V3M7 21v-7h10v7"/></symbol>
 </defs></svg>
 <canvas id="world"></canvas><div id="vignette"></div>
-<div id="hud">
+<div id="hud"><button id="shiftBadge" hidden></button>
  <header><div class="brand"><svg viewBox="0 0 54 36"><path fill="currentColor" stroke="none" d="M0 33 11 3h10l10 17 6-17h11L37 33H27L17 16l-6 17z"/></svg>NET<span>SHIFT</span></div>
  <div class="location"><svg><use href="#i-pin"/></svg>DEBRECEN <b>/</b> MECHWART LABOR</div><time id="clock"></time>
  <button id="audio" title="Hang be- és kikapcsolása"></button><button id="full" title="Teljes képernyő"><svg><use href="#i-full"/></svg></button>
@@ -41,6 +41,7 @@
   <p id="menuContext"></p>
   <div class="gameActions" id="pauseActions">
    <button id="resumeGame" class="primary"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z" fill="currentColor"/></svg>Folytatás <kbd>Esc</kbd></button>
+   <button id="menuDispatch"><svg><use href="#i-menu"/></svg>Ügyelet és hibajegyek <kbd>J</kbd></button>
    <button id="menuSave"><svg><use href="#i-save"/></svg>Mentés fájlba</button>
    <button id="menuLoad"><svg viewBox="0 0 24 24"><path d="M3 19v2h18v-2M12 16V3m-6 7 6 6 6-6"/></svg>Betöltés fájlból</button>
    <input type="file" id="progressFile" accept=".json,application/json" hidden>

@@ -1,3 +1,4 @@
+import {startShift,planShift,evaluate,message,inject,jobs,scenarios} from './shift.js'
 import {enableLive,advance,due} from './live.js'
 import {inHand,putSheet,releaseSheets} from './paper.js'
 import {initPower,validPower} from './physical.js'
@@ -17,7 +18,7 @@ import {combine,same} from './shared.js'
 const dir=fileURLToPath(new URL('.',import.meta.url))
 const game=[resolve(dir,'dist/NetShift.html'),resolve(dir,'../outputs/NetShift.html'),resolve(dir,'../NetShift.html')].find(existsSync)
 const rand=()=>randomBytes(20).toString('hex')
-const MAX_PLAYERS=2
+const MAX_PLAYERS=4
 const WS_GUID='258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 const need=(ok,msg='Érvénytelen kérés',status=400)=>{if(!ok)throw Object.assign(Error(msg),{status})}
@@ -52,13 +53,14 @@ function attachWebSocket(socket,onMessage,onClose){
  }
  // Motion is replaceable. While the TCP buffer drains keep just the latest
  // sample, including the final position. Saves still use ordered delivery.
- let pendingMotion=null
- const motion=payload=>{
-  if(socket.writableNeedDrain)pendingMotion=payload
+ const pendingMotion=new Map()
+ const motion=(name,payload)=>{
+  if(socket.writableNeedDrain)pendingMotion.set(name,payload)
   else send(payload)
  }
  socket.on('drain',()=>{
-  if(pendingMotion!==null){send(pendingMotion);pendingMotion=null}
+  for(const value of pendingMotion.values())send(value)
+  pendingMotion.clear()
  })
  const close=(code=1000)=>{
   if(closed)return
@@ -120,14 +122,15 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   let state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):createSlot(variant==='lab'?'empty':variant)
   if(!state.variant)state.variant=variant
   const drilling=typeof meta.drilling==='boolean'?meta.drilling:variant==='lab'
-  state.drilling=drilling
+  const reserve=state._reserve;delete state._reserve
+  state.drilling=state.exercise?false:drilling
   if(!drilling){state.wallRuns??={};state.riserVersion=1}
   cabinetState(state);rackSlots(state)
   initPower(state,!!(state.live||state.cables.length))
   initRuns(state)
   releaseSheets(state)
   enableLive(state)
-  let r={code,drilling,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
+  let r={code,drilling,reserve,label:String(meta.label||'').slice(0,60),variant:state.variant,locked:!!meta.locked,createdAt:meta.createdAt||Date.now(),file,state,rev:1,events:[],history:new Map([[1,state]]),members:new Set(),writing:false,dirtyDisk:false}
   rooms.set(code,r)
   return r
  }
@@ -142,7 +145,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  function flushRoomDisk(room){
   if(room.writing||!room.dirtyDisk)return
   room.writing=true;room.dirtyDisk=false
-  let payload=JSON.stringify(room.state)
+  let payload=JSON.stringify(room.reserve?{...room.state,_reserve:room.reserve}:room.state)
   writeFile(room.file+'.tmp',payload,{mode:0o600})
    .then(()=>rename(room.file+'.tmp',room.file))
    .catch(()=>{})
@@ -162,6 +165,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  }
 
  function resetRoom(r,name){
+  need(!r.state.exercise,'Előbb a tanár zárja le a gyakorlatot.',409)
   const next=createSlot(r.variant==='lab'?'empty':r.variant)
   next.resetId=(r.state.resetId||0)+1
   commit(r,next)
@@ -175,7 +179,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    // combine() may share branches with the revision history.
    state=structuredClone(state)
    // The lobby owns this switch, including on imports and stale client merges.
-   state.drilling=room.drilling
+   state.drilling=state.exercise?false:room.drilling
    state.wallRuns??={}
    state.riserVersion=1
    initRuns(state)
@@ -183,6 +187,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    need(validPower(state),`Foglalt vagy hibás konnektor.`)
    enableLive(state);advance(state)
   }
+  if(state.exercise)evaluate(state)
   room.state=state;room.history.set(++room.rev,state)
   if(room.history.size>60)room.history.delete(room.rev-60)
   room.dirtyDisk=true
@@ -190,32 +195,29 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  }
 
  function log(room,name,msg){
-  room.events.unshift({time:new Date().toLocaleTimeString('hu-HU'),name,msg:String(msg).slice(0,160)})
+  room.events.unshift({round:room.state.exercise?.start,time:new Date().toLocaleTimeString('hu-HU'),name,msg:String(msg).slice(0,160)})
   room.events.length=Math.min(120,room.events.length)
  }
 
  const inRoom=r=>[...r.members]
- const otherInRoom=(r,p)=>{for(let q of r.members)if(q!==p)return q;return null}
  const info=p=>({name:p.name,pos:p.pos,activity:p.activity})
- function peerMotion(p){
-  let peer=otherInRoom(p.room,p)
-  return peer?.pos?{name:peer.name,pos:peer.pos}:null
+ function peerInfo(p){
+  const others=inRoom(p.room).filter(q=>q!==p)
+  return others.length?{...info(others[0]),roster:others.map(q=>q.name),group:others.map(info)}:null
  }
-
- function pushMotion(target){
-  let peer=otherInRoom(target.room,target)
-  let pos=peer?.pos
+ // Send only the moving player's pose on the high frequency path.
+ function pushMotion(target,peer){
+  const pos=peer?.pos
   if(target.ws){
-   if(pos)target.ws.motion('{"type":"m","n":'+JSON.stringify(peer.name)+',"p":['+pos.x+','+pos.y+','+pos.z+','+pos.yaw+','+pos.pitch+','+pos.t+']}')
-   else target.ws.motion('{"type":"m","peer":null}')
+   if(pos)target.ws.motion(peer.name,JSON.stringify({type:'m',n:peer.name,p:[pos.x,pos.y,pos.z,pos.yaw,pos.pitch,pos.t]}))
+   else target.ws.send({type:'m',peer:peerInfo(target)})
   }
-  let out=target.stream
-  if(out&&!out.destroyed&&!out.writableEnded&&!out.writableNeedDrain)out.write(JSON.stringify(pos?{name:peer.name,pos}:null)+'\n')
+  const out=target.stream
+  if(out&&!out.destroyed&&!out.writableEnded&&!out.writableNeedDrain)out.write(JSON.stringify(pos?{name:peer.name,pos}:inRoom(target.room).some(q=>q!==target&&q.pos)?peerInfo(target):null)+'\n')
  }
  function pushPeerStatus(room){
-  for(let q of room.members){
-   let peer=otherInRoom(room,q)
-   if(q.ws)q.ws.send({type:'peer',peer:peer?info(peer):null})
+  for(const q of room.members){
+   if(q.ws)q.ws.send({type:'peer',peer:peerInfo(q)})
    pushMotion(q)
   }
  }
@@ -231,9 +233,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
   players.delete(key)
   let r=p.room
   r.members.delete(p)
-  if(inHand(r.state,p.name)){
+  const assigned=r.state.exercise?.roles['@'+p.name]&&!r.state.exercise.end
+  if(inHand(r.state,p.name)||assigned){
    const next=structuredClone(r.state)
-   putSheet(next,p.name)
+   if(assigned)delete next.exercise.roles['@'+p.name]
+   if(inHand(next,p.name))putSheet(next,p.name)
    commit(r,next)
    pushStateToOthers(r,p)
   }
@@ -250,6 +254,14 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    try{
     // A delayed edit or file import must never repopulate a restarted lab.
     if((data.state.resetId||0)!==(r.state.resetId||0))throw Error('Újraindított labor')
+    // Round clock, evidence, hints and points are server-owned.
+    if(!same(data.state.exercise,r.state.exercise))data.compactAck=false
+    delete data.state._reserve
+    delete data.state.exercise
+    if(r.state.exercise){
+     if(data.force||!base?.exercise)throw Error('Érvénytelen betöltés')
+     data.state.exercise=base.exercise
+    }
     if(data.force&&data.state?.kind==='sandbox'){
      // Explicit user progress file import (validated!)
      let imp=data.state
@@ -286,14 +298,13 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    let act=String(data.activity||'Terem').slice(0,80)
    if(act!==p.activity){
     p.activity=act
-    for(let q of inRoom(r))if(q!==p&&q.ws)q.ws.send({type:'peer',peer:info(p)})
+    pushPeerStatus(r)
    }
   }
-  let peer=inRoom(r).find(q=>p!==q)
   // Only elide the echo when the authoritative result exactly matches
   // the submitted state. Concurrent merges and conflicts still send it.
   const accepted=data.compactAck&&data.state&&!conflict&&(r.state===data.state||same(r.state,data.state))
-  return {clock:Date.now(),rev:r.rev,accepted:accepted||undefined,state:!accepted&&(conflict||data.rev!==r.rev)?r.state:undefined,conflict,peer:peer?info(peer):null}
+  return {clock:Date.now(),rev:r.rev,accepted:accepted||undefined,state:!accepted&&(conflict||data.rev!==r.rev)?r.state:undefined,conflict,peer:peerInfo(p)}
  }
 
  function sweepIdle(){
@@ -308,6 +319,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  const labTimer=setInterval(()=>{
   const now=Date.now()
   for(const room of rooms.values()){
+   const m=room.state.exercise
+   if(m&&!m.end&&now>=m.deadline){
+    commit(room,structuredClone(room.state),true)
+    pushStateToOthers(room,null,true);continue
+   }
    if(!room.members.size||!due(room.state,now))continue
    const next=structuredClone(room.state)
    advance(next,now)
@@ -321,11 +337,11 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
  sweepTimer.unref?.()
 
  const publicLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
+  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,players:inRoom(r).length,maxPlayers:MAX_PLAYERS
  }))
  const teacherLobbies=()=>[...rooms.values()].map(r=>({
-  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.drilling,locked:!!r.locked,maxPlayers:MAX_PLAYERS,
-  players:inRoom(r).map(info),events:r.events,devices:Object.keys(r.state.devices),cables:r.state.cables.length,rev:r.rev
+  code:r.code,label:r.label,variant:r.variant||'lab',drilling:r.state.drilling,locked:!!r.locked,maxPlayers:MAX_PLAYERS,
+  now:Date.now(),exercise:r.state.exercise,players:inRoom(r).map(info),events:r.events,devices:Object.keys(r.state.devices),cables:r.state.cables.length,rev:r.rev
  }))
 
  let server=http.createServer(async(req,res)=>{
@@ -358,6 +374,43 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    if(url.startsWith('/teacher')){
     need(data.secret===teacher,'Hibás tanári kulcs.',403)
     if(url==='/teacher')return send(teacherLobbies())
+    if(url==='/teacher/exercise'){
+     const now=Date.now(),action=data.action,key=data.key
+     need(Array.isArray(data.codes)&&data.codes.length>0)
+     const targets=[...new Set(data.codes.map(cleanCode))].map(code=>rooms.get(code))
+     need(targets.every(Boolean),'Ismeretlen lobbi.')
+     if(action==='start'){
+      need(Number.isInteger(data.minutes)&&data.minutes>=1&&data.minutes<=60,'Az időkeret 1–60 perc.')
+      need(targets.every(r=>!r.state.exercise&&!r.reserve),'Az egyik csapat már gyakorol.',409)
+      need(key==='random'||Object.hasOwn(scenarios,key)||Object.hasOwn(jobs,key))
+      const faults=planShift(key)
+      const states=targets.map(r=>startShift(r.state,key,data.minutes,now,faults))
+      targets.forEach((r,i)=>{
+       r.reserve=structuredClone(r.state);releaseSheets(r.reserve)
+       commit(r,states[i])
+       log(r,'Tanár','Gyakorlat indult · '+data.minutes+' perc')
+       pushStateToOthers(r,null)
+      })
+     }else if(action==='return'){
+      need(targets.every(r=>r.state.exercise&&r.reserve),'Nincs visszaállítható labor.')
+      for(const r of targets){
+       const state={...r.reserve,resetId:r.state.resetId+1}
+       log(r,'Tanár','Gyakorlat vége · '+r.state.exercise.points+' pont')
+       const reserve=r.reserve
+       r.reserve=null
+       try{commit(r,state)}catch(e){r.reserve=reserve;throw e}
+       pushStateToOthers(r,null)
+      }
+     }else if(action==='fault'){
+      const states=targets.map(r=>{
+       const next=structuredClone(r.state)
+       need(next.exercise&&inject(next,key,now),'A hiba már aktív, ütközik egy másik jeggyel, vagy a kör véget ért.')
+       return next
+      })
+      targets.forEach((r,i)=>{commit(r,states[i]);log(r,'Tanár','Új hibajegy');pushStateToOthers(r,null)})
+     }else need(false)
+     return send({ok:true,lobbies:teacherLobbies()})
+    }
     if(url==='/teacher/lobby/create'){
      if(Array.isArray(data.codes)){
       for(let item of data.codes.slice(0,30)){
@@ -372,6 +425,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     }
     if(url==='/teacher/lobby/walls'){
      const r=rooms.get(cleanCode(data.code));need(r,'A lobbi nem található.',404)
+     need(!r.state.exercise,'A gyakorlóhálózat előre szerelt.',409)
      need(typeof data.drilling==='boolean')
      if(r.drilling!==data.drilling){
       const previous=r.drilling
@@ -418,7 +472,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     let r=rooms.get(code)
     need(r,'Ez a lobbi nem létezik. Csak a tanár által létrehozott lobbikba lehet csatlakozni!',404)
     need(!r.locked,'Ez a lobbi jelenleg le van zárva a tanár által.',403)
-    need(inRoom(r).length<MAX_PLAYERS,'A lobbi megtelt (2/2). Egy lobbiban legfeljebb 2 játékos lehet.',409)
+    need(inRoom(r).length<MAX_PLAYERS,'A lobbi megtelt (4/4). Egy lobbiban legfeljebb 4 játékos lehet.',409)
     need(!inRoom(r).some(p=>p.name.toLowerCase()===name.toLowerCase()),'Foglalt név ebben a lobbiban.',409)
     let token=rand(),p={name,room:r,seen:Date.now(),activity:'Belépés',ws:null}
     players.set(token,p);r.members.add(p);log(r,name,'Belépett')
@@ -430,6 +484,14 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    need(p,'A munkamenet lejárt. Lépj be újra.',401)
    let r=p.room;p.seen=Date.now()
 
+   if(url==='/exercise'){
+    const next=structuredClone(r.state)
+    need(data.start===next.exercise?.start&&message(next.exercise,data.action,data.value,p.name,Date.now()),'A kör lezárult vagy a választás már foglalt.')
+    commit(r,next)
+    log(r,p.name,data.action==='role'?'Szerepkör · '+data.value:data.action==='hint'?'Segítséget kért':'Csapatüzenet')
+    pushStateToOthers(r,null,true)
+    return send({ok:true})
+   }
    if(url==='/restart'){
     if((data.resetId||0)===(r.state.resetId||0))resetRoom(r,p.name)
     return send({rev:r.rev,state:r.state})
@@ -450,7 +512,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
     if(!p.pos?.t||pos.t>p.pos.t){
      let {x,y,z,yaw,pitch,t}=pos
      p.pos={x,y,z,yaw,pitch,t}
-     for(let q of inRoom(r))if(q!==p)pushMotion(q)
+     for(let q of inRoom(r))if(q!==p)pushMotion(q,p)
     }
     res.writeHead(204);return res.end()
    }
@@ -485,8 +547,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
      if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)&&Number.isFinite(yaw)&&Number.isFinite(pitch)&&Number.isFinite(t)){
       if(!p.pos?.t||t>p.pos.t){
        p.pos={x,y,z,yaw,pitch,t}
-       let q=otherInRoom(r,p)
-       if(q)pushMotion(q)
+       for(const q of r.members)if(q!==p)pushMotion(q,p)
       }
      }
      return
@@ -501,8 +562,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
      let act=String(msg.activity||'Terem').slice(0,80)
      if(act!==p.activity){
       p.activity=act
-      let q=otherInRoom(r,p)
-      if(q?.ws)q.ws.send({type:'peer',peer:info(p)})
+      pushPeerStatus(r)
      }
      return
     }
@@ -520,8 +580,7 @@ export function makeServer(folder=process.env.ROOMS_DIR||join(dir,process.env.RE
    })
    p.ws=ws
    // Immediately send authoritative snapshot + peer info upon connect/reconnect!
-   let peer=inRoom(r).find(q=>q!==p)
-   ws.send({type:'hello',clock:Date.now(),rev:r.rev,state:r.state,peer:peer?info(peer):null,motion:peerMotion(p)})
+   ws.send({type:'hello',clock:Date.now(),rev:r.rev,state:r.state,peer:peerInfo(p),motion:peerInfo(p)})
    pushPeerStatus(r)
   }catch{try{socket.destroy()}catch{}}
  })

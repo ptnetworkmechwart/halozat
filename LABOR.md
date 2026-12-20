@@ -98,7 +98,7 @@ Az **Esc → Grafika** menüben játék közben is válthatsz. A böngésző meg
 
 A szekrények közelnézetében görgővel nagyíthatsz, a jobb egérgombot lenyomva tartva elfordíthatod a nézetet. A részletes módban a router soros WAN-aljzatán két sor érintkező és két oldalsó rögzítőcsavar látszik. Az Ethernet-aljzatban nyolc érintkezőt, a konzolport körül türkiz keretet találsz. A szekrény ventilátorai akkor indulnak el, ha legalább egy beépített eszköz áramot kap.
 
-Az **Esc → Újrakezdés → Pálya újrakezdése** az aktuális pályát állítja vissza. A játék kihúzza a kábeleket, kikapcsolja az eszközöket, eltávolítja az elosztókat, és törli a saját eszközbeállításokat és szereléseket. A kezdőhelyre kerülsz. Az automatikus mentés felülíródik, ezért ha később folytatnád a munkát, előbb válaszd a **Mentés fájlba** gombot. A többi pálya mentése, a hang és a grafika megmarad. Közös játékban az újrakezdés mindkét játékosra érvényes, a tanár fali hálózati beállítása megmarad.
+Az **Esc → Újrakezdés → Pálya újrakezdése** az aktuális pályát állítja vissza. A játék kihúzza a kábeleket, kikapcsolja az eszközöket, eltávolítja az elosztókat, és törli a saját eszközbeállításokat és szereléseket. A kezdőhelyre kerülsz. Az automatikus mentés felülíródik, ezért ha később folytatnád a munkát, előbb válaszd a **Mentés fájlba** gombot. A többi pálya mentése, a hang és a grafika megmarad. Közös játékban az újrakezdés minden játékosra érvényes, a tanár fali hálózati beállítása megmarad.
 
 A **Kilépés a főmenübe** gomb és az Esc menüben lévő **×** is rákérdez a mentésre. A **Mentés és kilépés** letölt egy saját `.netshift.json` fájlt. A **Kilépés mentés nélkül** kihagyja a letöltést. Az automatikus mentések és a közös labor módosításai megmaradnak. A **Mégse** gombbal visszaléphetsz. Online játékban kilépés után újra választhatsz az egyéni és a közös játék között. Az önálló HTML-fájlban a pályaválasztó nyílik meg.
 
@@ -277,11 +277,30 @@ A NetShift helyi tesztoldalakat jelenít meg. A `facebook.com`, `cisco.com`, `go
 
 A közös laborhoz a forráscsomag és Node.js is kell. A kibontott **NetShift** könyvtárban futtasd az `npm ci`, majd az `npm run build` parancsot.
 
-- Egy gépen az `npm run coop` indítja a szervert. Nyisd meg a [belépőoldalt](http://127.0.0.1:8787/). Két játékoshoz használj két külön böngészőablakot, eltérő névvel és azonos szobakóddal. A szobát a tanári oldalon kell létrehozni.
-- Két géphez az `npm run coop -- --lan` paranccsal indítsd a szervert. A második gépen a terminálban kiírt helyi hálózati címet nyisd meg. Az indítóablak maradjon nyitva. Leállításhoz nyomj Ctrl+C-t.
-- A [tanári oldalon](http://127.0.0.1:8787/tanar) az indításkor megjelenő külön kulcs szükséges. A megfigyelő nem foglal játékoshelyet. Látszik a név, az aktuális nézet, a bekötések és a konzolparancsok. A legutóbbi 100 esemény szobánként a szerver memóriájában marad az újraindításig. Valódi jelszót ne írj be.
-- A labor a szerver .netshift-rooms mappájába ment, az offline játéktól függetlenül. Ugyanazzal a kóddal folytatható. A két játékos különböző mezőkön végzett módosításai összeolvadnak. Ütközéskor a szerver korábban elfogadott állapota marad meg, és a játék figyelmeztet.
+- Egy gépen az `npm run coop` indítja a szervert. Nyisd meg a [belépőoldalt](http://127.0.0.1:8787/). Egy lobbiban legfeljebb négyen játszhattok. Minden játékos külön böngészőablakot használjon, eltérő névvel és azonos szobakóddal. A szobát a tanári oldalon kell létrehozni.
+- Több géphez az `npm run coop -- --lan` paranccsal indítsd a szervert. A többi gépen a terminálban kiírt helyi hálózati címet nyisd meg. Az indítóablak maradjon nyitva. Leállításhoz nyomj Ctrl+C-t.
+- A [tanári oldalon](http://127.0.0.1:8787/tanar) az indításkor megjelenő külön kulcs szükséges. A megfigyelő nem foglal játékoshelyet. Látszik a név, az aktuális nézet, a bekötések és a konzolparancsok. A legutóbbi 120 esemény szobánként a szerver memóriájában marad az újraindításig. Valódi jelszót ne írj be.
+- A labor a szerver .netshift-rooms mappájába ment, az offline játéktól függetlenül. Ugyanazzal a kóddal folytatható. A játékosok különböző mezőkön végzett módosításai összeolvadnak. Ütközéskor a szerver korábban elfogadott állapota marad meg, és a játék figyelmeztet.
 - Kilépéshez használd a **Esc → Kilépés a főmenübe → Mentés és kilépés** gombot. Bezárt ablak után a hely 45 másodperc múlva szabadul fel. Az oldal helyi HTTP-t és szobakódot használ. Csak megbízható helyi hálózaton használd, nyilvános internetre ne tedd ki.
+
+### Ügyeleti verseny
+
+1. A tanári vezérlőpulton hozz létre lobbikat. Csapatonként legfeljebb négy diák csatlakozhat. Az **Ügyeleti verseny** alatt jelöld be azokat a csapatokat, amelyeknek ugyanazt a feladatot szánod.
+2. Válassz feladatot és időkeretet (1–60 perc), majd kattints a **Közös indítás** gombra. A véletlen hibát is egyszer sorsolja ki a szerver az összes kijelölt csapatnak. A saját pálya állapotát félreteszi. Mindhárom térképen az első négy PC és a PRT-01 vesz részt a gyakorlatban, előre szerelt fali hálózattal.
+3. A diákok a teremben a **J** billentyűvel, a telefon **Ügyelet** ikonjával vagy az Esc menüből érik el a hibajegyeket. Választhatnak szerepet és megoszthatják a méréseiket. A szerepek a munkamegosztást segítik, mindenki szerelhet és konfigurálhat. A visszaszámlálás a menüben és kijelentkezés után is folytatódik.
+4. Menet közben a kijelölt csapatoknak az **Új hiba a futó körbe** gombbal adhatsz újabb feladatot. Egy hibát körönként egyszer lehet kiküldeni. A PC-02 DNS- és DHCP-hibája külön körbe kerüljön. Azonos körülményekhez jelöld ki az összes versenyző csapatot.
+5. A rangsor a szerver által mért állapotot követi. A pontszám sikeres teljesítéskor vagy az idő lejártakor rögzül. A **Jelentés letöltése** a még megnyitott körök eredményét, a szerepeket, az üzeneteket és az aktuális körből a szerver memóriájában megmaradt eseményeket adja ki. A jelentést a **Saját labor visszaállítása** előtt töltsd le. Az utóbbi gomb visszahozza a korábbi hálózatot és a tanári falbeállítást.
+
+| Feladat | Tanári megoldókulcs |
+| --- | --- |
+| Első munkanap | PC-03 kábelének pótlása, PRT-01 feltöltése és tesztoldal |
+| Iskolai ügyelet | SW1 trunk VLAN-listája, R1 DHCP-készlete és PC-02 bérlete |
+| Leállt a külső kapcsolat | R1 alapértelmezett útvonala, PC-04 VLAN-ja, PC-03 kábele |
+| Érettségi előtt 30 perccel | PC-01 tápellátása, PC-02 DNS-beállítása, PC-04 VLAN-ja és tesztnyomtatás |
+
+A PC-k egyenként 160 pontot érnek, ha elérik a belső szervert és működik az internetes névfeloldás. A DHCP-jegynél a PC-02 automatikus címkérését is ellenőrzi a játék. A nyomtatóért további 160 pont jár. A papírhibánál ténylegesen nyomtass tesztlapot egy PC-ről a `print 172.16.8.119` paranccsal. A már működő eszközök az első pillanattól pontot érnek. Az időbónusz legfeljebb 200 pont, kizárólag mind az öt ellenőrzés teljesítésekor. Egy tipp 40 pontba kerül. A pontszám csapatszintű.
+
+Egyéni játékban a feladatonkénti legjobb sikeres eredmény adja az XP-t. A rang 600, 1600 és 3200 pontnál változik. A **Vissza a saját laborba** gombbal lezárható a gyakorlás. A fájlba exportált hálózat önálló gyakorlópéldány, az óra és a pontozás az automatikus mentésben marad meg.
 
 ### Tanári beállítás a fali hálózathoz
 
@@ -290,9 +309,9 @@ A **/tanar → Új lobbi létrehozása → Fali hálózat** listában válassz a
 - **Fúrás és kábelezés a diákoknak** esetén az F1–F8, E1–E8 és G1–G2 vezetékeket a diákok építik ki és tesztelik a 3D térben.
 - **Előre kiépített fali portok** esetén az aljzatpárok azonnal használhatók. A diákoknak az eszközök tápkábeleit és az UTP-kábeleket továbbra is be kell dugniuk.
 
-A lobbik kártyáján menet közben is átválthatsz. A két diák ugyanazt a beállítást kapja, a félkész munkák megmaradnak. Kézi szerelésre visszaváltva csak a már elkészített szakaszok továbbítanak adatot. A választást mentés betöltése, pálya-visszaállítás és a szerver újraindítása után is a lobbi határozza meg.
+A lobbik kártyáján menet közben is átválthatsz. Minden diák ugyanazt a beállítást kapja, a félkész munkák megmaradnak. Kézi szerelésre visszaváltva csak a már elkészített szakaszok továbbítanak adatot. A választást mentés betöltése, pálya-visszaállítás és a szerver újraindítása után is a lobbi határozza meg.
 
-A mozgás és a nézés iránya külön adatfolyamon frissül. A másik játékos mozgását rövid puffer simítja. Frissítéskor mindkét játékos lépjen ki, a gép gazdája indítsa újra a szervert, majd mindketten lépjetek be újra az eredeti szobakóddal.
+A mozgás és a nézés iránya külön adatfolyamon frissül. A másik játékos mozgását rövid puffer simítja. Frissítéskor minden játékos lépjen ki, a gép gazdája indítsa újra a szervert, majd lépjetek be újra az eredeti szobakóddal.
 
 ## Kábelezés és konzol
 

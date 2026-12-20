@@ -43,7 +43,7 @@ export function sessionEnding(){return leaving}
 export function connectionInfo(){
  if(!online)return ''
  const status=wsOpen?(rttMs!==null?'Élő kapcsolat · '+rttMs+' ms':'Élő kapcsolat'):httpOpen?'Tartalék kapcsolat':'Újracsatlakozás…'
- return status+(remote?' · Társad: '+remote.name:'')
+ return status+(remote?' · '+(remote.roster||[remote.name]).join(', '):'')
 }
 
 export let restartRoom
@@ -97,10 +97,10 @@ export function connect(get,snapshot,position,activity,refresh,notify,peerView){
  }
 
  function handlePeerUpdate(nextPeer){
-  let changed=remote?.name!==nextPeer?.name
-  if(changed){
-   notify(nextPeer?nextPeer.name+' csatlakozott a lobbiba.':'A társad kilépett.')
-  }
+  const before=remote?.roster||[],after=nextPeer?.roster||[]
+  for(const name of after)if(!before.includes(name))notify(name+' csatlakozott a lobbiba.')
+  for(const name of before)if(!after.includes(name))notify(name+' kilépett.')
+  if(nextPeer?.roster)peerView({roster:after})
   remote=nextPeer
   if(!remote)peerView(null)
  }

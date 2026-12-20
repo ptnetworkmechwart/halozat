@@ -57,13 +57,20 @@ try{
  for(const p of [a,b])await wallSetting(p,false)
  await a.waitForSelector('#wallJob',{state:'hidden',timeout:4400})
  console.log('PASS live teacher wall toggle and cancelling an active 3D installation')
- // 4. A 3rd student MUST be blocked (max 2 players!)
+ // 4. Fill all four seats, then check rejection of a fifth.
+ const extra=[]
+ for(const name of ['Csaba','Dia']){
+  const joined=await fetch(base+'/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code:'LAB-17'})})
+  assert.equal(joined.status,200)
+  extra.push((await joined.json()).token)
+ }
  let third=await browser.newPage({viewport:{width:1280,height:860}})
  await third.goto(base+'/')
  await third.waitForSelector('.lobbyItem:disabled')
  await third.fill('#player','Harmadik');await third.fill('#code','LAB-17');await third.click('#joinBtn')
  await third.waitForFunction(()=>document.querySelector('#error').textContent.includes('megtelt'))
  await third.close()
+ for(const token of extra)await fetch(base+'/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
 
  // 5. Track live WebSocket motion frames (zero HTTP polling lag!)
  let wsMotions=0,wsStates=0
@@ -223,6 +230,6 @@ try{
  }finally{restarted.server.close()}
  console.log('PASS batch drilling choice, reset, export and server restart')
  assert.equal(issues.length,0)
- console.log('PASS teacher lobbies, max-2 cap, WebSocket instant sync ('+syncMs+'ms), file progress export and clean exit')
+ console.log('PASS teacher lobbies, max-4 cap, WebSocket instant sync ('+syncMs+'ms), file progress export and clean exit')
 }finally{await browser.close();server.close();require('node:fs').rmSync(dir,{recursive:true})}
 })()

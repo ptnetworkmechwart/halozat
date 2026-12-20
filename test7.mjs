@@ -113,7 +113,7 @@ if(!process.env.SKIP_COOP){
   await enter('A',404)
   await post('teacher/lobby/create',{secret:teacher,code:'PROBA',label:'Teszt lobbi'})
   let a=await enter('A'),b=await enter('B')
-  await enter('C',409)
+  await enter('D');await enter('E');await enter('C',409)
   for(const force of [false,true]){
    const changed=await post('sync',{...a,force,state:createSlot('school')})
    assert(changed.conflict)
@@ -126,7 +126,7 @@ if(!process.env.SKIP_COOP){
   assert.equal(c.state.pc.ip,a.state.pc.ip)
   assert.equal(c.state.server.ip,b.state.server.ip)
   let view=await post('teacher',{secret:teacher})
-  assert.equal(view[0].players.length,2)
+  assert.equal(view[0].players.length,4)
   assert.match(view[0].events[0].msg,/spanning-tree/)
   b.state.pc.ip='10.1.1.99'
   assert((await post('sync',b)).conflict)

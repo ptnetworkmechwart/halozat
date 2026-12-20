@@ -1,3 +1,5 @@
+import {startShift,evaluate,message,remaining} from './shift.js'
+import {dispatch} from './shiftUI.js'
 import {maxStrips} from './mains.js'
 import {powerHint,changePlug} from './powerUI.js'
 import {monitor} from './monitor.js'
@@ -67,6 +69,7 @@ let clock=0,number=i=>'0'+(i+1)
 let saveTimer=0,playing=!!online||maps.includes(requestedMap)
 const wallJob=installation({view:()=>room.buildWall,state:()=>s,save,hud,record,clickSound,toast,beep})
 const pauseMenu=gameMenu({
+ exercise:()=>!!s.exercise,
  online,description:()=>[modeName(),mode==='cable'?'Kábelezés':'',connectionInfo()].filter(Boolean).join(' · '),
  inGame:()=>playing&&!sessionEnding(),
  pause(){
@@ -81,6 +84,7 @@ const pauseMenu=gameMenu({
  },
  save:exportProgress,load:importProgress,graphics:()=>room?.graphics,
  restart(){
+  if(s.exercise)throw Error('Aktív gyakorlat')
   if(online)return restartRoom()
   s=data.extra[data.slot]=createSlot(data.slot)
   prepareLab(s)
@@ -98,7 +102,7 @@ const pauseMenu=gameMenu({
   }
  }
 })
-function resetView(){
+function resetView(note){
  cable?.dispose(true);cable=null;carry=null;placing=null;placeRot=0
  mode='';keys={};drag=null;wallJob.stop()
  terms={};term='PC';rack=false;tab=0;hint=-1;showCode=false
@@ -111,7 +115,7 @@ function resetView(){
  syncCarry();syncPlaceBar()
  room?.jump(isSchool(s)?'school':0)
  close(true)
- toast('Pálya újrakezdve · Minden kábel kihúzva.')
+ toast(note||'Pálya újrakezdve · Minden kábel kihúzva.')
 }
 function snapshot(){
  if(mode!=='cable'||!cable)return s
@@ -132,6 +136,7 @@ function save(){
 }
 function exportProgress(){
  let snap=JSON.parse(JSON.stringify(snapshot()))
+ delete snap.exercise
  releaseSheets(snap)
  if(!online){saveTimer=1;flush()}
  let code=(online?.code||'egyeni').replace(/[^A-Z0-9_-]/gi,'')
@@ -153,14 +158,16 @@ function exportProgress(){
  }catch{toast('Nem sikerült a mentési fájl letöltése.');return false}
 }
 async function importProgress(file){
+ if(s.exercise)return 'Előbb fejezd be a gyakorlatot.'
  const resetId=s.resetId
  if(file.size>2*1024*1024)return 'A mentési fájl túl nagy.'
  const parsed=JSON.parse(await file.text(),(k,v)=>['__proto__','constructor','prototype'].includes(k)?undefined:v)
- if(online&&s.resetId!==resetId)return 'Betöltés közben újraindult a közös pálya. Válaszd ki újra a fájlt.'
+ if(s.exercise||online&&s.resetId!==resetId)return 'Betöltés közben újraindult a közös pálya. Válaszd ki újra a fájlt.'
  const imported=parsed?.state??parsed
  if(!imported?.devices||!imported.pc||!Array.isArray(imported.cables)||!Number.isInteger(imported.index))return 'Érvénytelen NetShift mentési fájl.'
  imported.variant??='lab'
  if(imported.variant!==(s.variant??'lab'))return 'Ez a mentés másik pályához tartozik. A főmenüben válaszd ki a hozzá tartozó pályát.'
+ delete imported.exercise;delete imported._reserve
  imported.kind='sandbox'
  if(online){
   imported.drilling=s.drilling
@@ -1790,6 +1797,7 @@ function phoneWin(id,screen='home',note=''){
    <div class="iosGrid">
     <button class="iosIcon" id="goWifi"><b style="background:linear-gradient(145deg,#64748b,#334155)">⚙</b><span>Beállítások</span></button>
     <button class="iosIcon" id="goSafari"><b style="background:linear-gradient(145deg,#38bdf8,#1d4ed8)">🧭</b><span>Safari</span></button>
+    <button class="iosIcon" id="goJobs"><b style="background:#b36b10">J</b><span>Ügyelet</span></button>
     <button class="iosIcon" id="goTerm"><b style="background:linear-gradient(145deg,#1e293b,#0f172a)">&gt;_</b><span>Terminál</span></button>
    </div>
    <div class="iosCarryRow">
@@ -1856,6 +1864,7 @@ function phoneWin(id,screen='home',note=''){
  if($('dockWifi'))$('dockWifi').onclick=()=>phoneWin(id,'wifi')
  if($('goSafari'))$('goSafari').onclick=()=>phoneWin(id,'safari')
  if($('dockSafari'))$('dockSafari').onclick=()=>phoneWin(id,'safari')
+ if($('goJobs'))$('goJobs').onclick=desk.show
  if($('goTerm'))$('goTerm').onclick=()=>phoneWin(id,'term')
  if($('dockTerm'))$('dockTerm').onclick=()=>phoneWin(id,'term')
  if($('toggleWifi'))$('toggleWifi').onclick=()=>{p.wifiOff=wifiOn;if(p.wifiOff)delete p.wifi;refresh();phoneWin(id,'wifi')}
@@ -2024,12 +2033,81 @@ document.addEventListener('mousemove',e=>{
  if(document.pointerLockElement===canvas||lookWithoutLock&&wantLock&&!drag)room.look(e.movementX*.00235,e.movementY*.00235)
  else if(drag){room.look((e.clientX-drag[0])*.004,(e.clientY-drag[1])*.004);moved=true;drag=[e.clientX,e.clientY]}
 })
+const desk=dispatch({
+ win,online,esc,top,open,get:()=>s,bests:()=>data.bests||{},
+ launch(code,minutes){
+  if(online||s.exercise)return
+  const next=startShift(s,code,minutes)
+  data.reserve??={};data.reserve[data.slot]=s
+  swapPractice(next,'Új hibajegyek érkeztek · J az ügyelethez')
+ },
+ back(){
+  const previous=data.reserve?.[data.slot]
+  if(online||!previous)return
+  delete data.reserve[data.slot]
+  swapPractice(previous,'A saját laborod visszaállt.')
+ },
+ async send(action,value){
+  const m=s.exercise
+  if(!m)return false
+  if(online){
+   try{
+    const r=await fetch('/exercise',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:online.token,action,value,start:m.start})})
+    if(!r.ok)throw Error('Elutasítva')
+   }catch{toast('Az üzenet vagy a választás nem fogadható el.');return false}
+  }else{
+   if(!message(m,action,value,'Saját jegyzet',labNow()))return false
+   evaluate(s);save();desk.paint()
+  }
+  return true
+ }
+})
+function swapPractice(next,note){
+ s=data.extra[data.slot]=next
+ resetView(note);save();flush()
+}
+function openDesk(){
+ if(mode||placing||carry||wallJob.active||inHand(s,playerName))return toast('Előbb zárd be a nézetet, és tedd le a kézben lévő tárgyat.')
+ desk.show()
+}
+$('shiftBadge').onclick=openDesk
+$('menuDispatch').onclick=()=>{pauseMenu.dismiss();openDesk()}
+let lastDispatch='',lastCheck=0
+setInterval(()=>{
+ const m=s.exercise,badge=$('shiftBadge')
+ badge.hidden=!m||!playing
+ if(!playing||!m){lastDispatch='';return}
+ const now=labNow()
+ if(!online&&!m.end&&(now-lastCheck>=900||now>=m.deadline)){
+  lastCheck=now
+  const before=m.points
+  evaluate(s,now)
+  if(m.success){
+   data.bests??={}
+   data.bests[m.code]=Math.max(m.points,data.bests[m.code]||0)
+  }
+  if(m.end||m.points!==before)save()
+ }
+ const note=m.end?m.success?'Teljesítve':'Lejárt':remaining(m,now)
+ const caption='J · Ügyelet   '+note+'   /   '+m.points+' pont'
+ if(badge.textContent!==caption)badge.textContent=caption
+ const key=[m.start,m.jobs.length,m.end,m.notes[0]?.time].join('/')
+ if(key!==lastDispatch){
+  if(mode!=='dispatch'&&(lastDispatch||online))toast(m.end?note+' · '+m.points+' pont':m.notes.length?'Ügyeleti frissítés · J':'Új hibajegy érkezett · J')
+  lastDispatch=key;beep(820,.08,.15)
+ }
+ if(mode==='dispatch')desk.paint()
+},350)
+
 window.addEventListener('keydown',e=>{
  if(pauseMenu.open){
   if(e.key==='Escape'){e.preventDefault();if(!e.repeat)pauseMenu.dismiss()}
   return
  }
  if(mode==='menu')return
+ if(e.code==='KeyJ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&(!mode||mode==='dispatch'&&e.target.tagName!=='INPUT')){
+  e.preventDefault();if(mode)close(true);else openDesk();return
+ }
  if(e.repeat&&e.key==='Escape'){e.preventDefault();return}
  if(e.key==='Escape'&&(!mode||mode==='cable'||!room)){
   e.preventDefault();pauseMenu.show();return
@@ -2120,7 +2198,7 @@ try{
 $('loading').hidden=true
 
 const leaveLab=connect(()=>s,snapshot,()=>room?.pose(),()=>pauseMenu.open?'Játékmenü':mode==='cable'?'Rack · kábelezés':mode?win.querySelector('.top h2')?.textContent||mode:['Adminterem','Gépterem 1','Gépterem 2','Emelet'][frame?.room||0],(passive,previous)=>{
- if(previous.resetId!==s.resetId){resetView();return}
+ if(previous.resetId!==s.resetId){resetView(s.exercise?'Gyakorlat indult · J az ügyelethez':previous.exercise?'A saját labor visszaállt.':'');return}
  if(movingStrip&&!s.power.strips?.[movingStrip]){
   placing=null;syncPlaceBar();toast('A társad elrakta az elosztót.')
  }
